@@ -1,0 +1,103 @@
+name: PR Checks
+
+on:
+  push:
+    branches-ignore:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  migration-safety:
+    name: Migration Safety
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase stack
+        run: supabase start
+
+      - name: Apply migrations locally
+        run: supabase db reset --local
+
+      - name: Lint migrations
+        run: supabase db lint
+
+      - name: Diff against staging
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase db diff \
+            --linked \
+            --project-ref ${{ vars.SUPABASE_STAGING_PROJECT_ID }} \
+            --schema private,api
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop
+
+  edge-function-checks:
+    name: Edge Function Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: denoland/setup-deno@v1
+        with:
+          deno-version: v1.x
+
+      - name: Lint Edge Functions
+        run: deno lint supabase/functions/
+
+      - name: Type-check Edge Functions
+        run: deno check supabase/functions/**/*.ts
+
+      - name: Test shared utilities
+        run: |
+          deno test supabase/functions/_shared/ \
+            --allow-env \
+            --allow-net \
+            --coverage=coverage/
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs:
+      - migration-safety
+      - edge-function-checks
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Start local Supabase stack
+        run: supabase start
+
+      - name: Apply migrations
+        run: supabase db reset --local
+
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        run: npx playwright test
+        env:
+          SUPABASE_URL: http://127.0.0.1:54321
+          SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop

@@ -1,0 +1,180 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  pre-deploy:
+    name: Pre-deploy Checks
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      has_destructive: ${{ steps.destructive-check.outputs.has_destructive }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Verify staging smoke tests passed for this SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATUS=$(gh run list \
+            --branch develop \
+            --workflow deploy-staging.yml \
+            --json headSha,conclusion \
+            --jq ".[] | select(.headSha == \"${{ github.sha }}\") | .conclusion" \
+            | head -1)
+          echo "Staging result for ${{ github.sha }}: $STATUS"
+          [ "$STATUS" = "success" ] \
+          || (echo "Staging deploy did not pass for this SHA — aborting" && exit 1)
+
+      - name: Check for destructive migrations
+        id: destructive-check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase link --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+          DIFF=$(supabase db diff --linked --schema private,api 2>&1)
+          echo "$DIFF"
+
+          if echo "$DIFF" | grep -qiE "DROP TABLE|DROP COLUMN|DROP SCHEMA"; then
+            echo "has_destructive=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Destructive migration detected — manual approval required"
+          else
+            echo "has_destructive=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  approve-destructive:
+    name: Approve Destructive Migration
+    runs-on: ubuntu-latest
+    needs: pre-deploy
+    if: needs.pre-deploy.outputs.has_destructive == 'true'
+    environment: production-destructive   # requires manual approval in GitHub Environments
+    steps:
+      - name: Destructive migration approved
+        run: echo "Destructive migration manually approved — proceeding"
+
+  migrate-production:
+    name: Apply Migrations to Production
+    runs-on: ubuntu-latest
+    needs:
+      - pre-deploy
+    # Run after approval step if destructive, otherwise run directly after pre-deploy
+    if: |
+      always() &&
+      needs.pre-deploy.result == 'success' &&
+      (needs.pre-deploy.outputs.has_destructive == 'false' ||
+       needs.approve-destructive.result == 'success')
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link to production project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase link --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+
+      - name: Push migrations to production
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase db push --linked
+
+      - name: Verify schema applied
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+        run: |
+          psql "$SUPABASE_DB_URL" -c \
+            "SELECT table_name FROM information_schema.tables
+             WHERE table_schema = 'private'
+             ORDER BY table_name;" \
+          | grep -E "organisations|users|api_keys|comparisons|token_usage|sdk_fetch_log|billing_hourly_ledger"
+
+  deploy-functions-production:
+    name: Deploy Edge Functions to Production
+    runs-on: ubuntu-latest
+    needs: migrate-production
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Deploy all Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase functions deploy \
+            --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+
+  smoke-tests-production:
+    name: Smoke Tests — Production
+    runs-on: ubuntu-latest
+    needs: deploy-functions-production
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Health check
+        run: |
+          curl -sf \
+            "${{ vars.SUPABASE_PRODUCTION_FUNCTIONS_URL }}/health-check" \
+          || (echo "Health check failed" && exit 1)
+
+      - name: Verify model_configurations populated
+        run: |
+          COUNT=$(curl -sf \
+            "${{ vars.SUPABASE_PRODUCTION_URL }}/rest/v1/available_models?select=count" \
+            -H "apikey: ${{ secrets.SUPABASE_PRODUCTION_PUBLISHABLE_KEY }}" \
+            -H "Accept: application/vnd.pgrst.object+json" \
+            | jq '.[0].count // 0')
+          echo "Active models: $COUNT"
+          [ "$COUNT" -gt "0" ] || (echo "No active models found" && exit 1)
+
+      - name: Verify rate limit headers present
+        run: |
+          HEADERS=$(curl -sI \
+            "${{ vars.SUPABASE_PRODUCTION_FUNCTIONS_URL }}/validate-request" \
+            -H "apikey: ${{ secrets.SUPABASE_PRODUCTION_PUBLISHABLE_KEY }}")
+          echo "$HEADERS" | grep -i "x-ratelimit-limit" \
+          || (echo "Rate limit headers missing" && exit 1)
+
+  rollback-on-failure:
+    name: Rollback on Smoke Test Failure
+    runs-on: ubuntu-latest
+    needs: smoke-tests-production
+    if: failure()
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Re-deploy Edge Functions from previous tag
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^)
+          echo "Rolling back Edge Functions to $PREV_TAG"
+          git checkout "$PREV_TAG" -- supabase/functions/
+          supabase functions deploy \
+            --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+
+      - name: Notify rollback occurred
+        run: |
+          echo "::error::Production smoke tests failed — Edge Functions rolled back to previous tag. Migrations are NOT rolled back (fix-forward only)."
