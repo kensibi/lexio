@@ -1,0 +1,272 @@
+
+LEXIO
+Frontend and Vercel Document
+Next.js UI + Supabase-inspired Design + Auth + Rate Limit UX | Version 2.0 - June 2026
+
+Framework
+Next.js 15 App Router
+Design
+Supabase-inspired - dark sidebar - Inter + JetBrains Mono - emerald accent
+Auth
+GitHub OAuth + email/password only - no Google - no magic links
+Components
+shadcn/ui themed with Lexio palette
+Deployment
+Vercel - app.lexio.dev - Cloudflare DNS + Full Strict SSL
+
+
+
+
+1. Design Language - Supabase-Inspired UI
+1.1 Visual Design Direction
+The Lexio dashboard UI is inspired directly by Supabase's design language: dark sidebar navigation, clean neutral grey backgrounds, monospace fonts for technical content, and a preference for density over whitespace. The goal is to feel immediately familiar to developers who use Supabase daily.
+Element
+Specification
+Colour palette
+Dark sidebar: #1c1c1c (Supabase uses near-black). Main content: #f8f9fa light grey background. Cards: white (#ffffff). Accent: emerald green (#3ecf8e - Supabase's signature green) for primary actions and active states. Destructive: red #cc4b4b. Border: #e5e7eb.
+Typography
+UI text: Inter (same as Supabase). Code and monospace content: JetBrains Mono (model IDs, prompt slugs, API keys, variable names, JSON output). Font sizes: 13px body, 12px secondary, 11px table content.
+Sidebar
+Fixed 240px wide left sidebar. Dark background. Icon + text nav items. Active item: green left border + slightly lighter background. Grouped sections with small category labels. Bottom section: org switcher + user avatar + settings icon.
+Content area
+Right of sidebar. Light grey background. Page content in white cards with 1px border and 4px border-radius. Page header with title + description + action button (top right). Consistent 24px padding inside cards.
+Tables
+Supabase-style data tables: alternating row shading, compact row height, monospace for IDs and keys, status badges as coloured pills. Column headers in small caps, light grey.
+Forms
+Labels above inputs, not inline. Input border: 1px #d1d5db, focus: 1px emerald. Error states: red border + red helper text below. Helper text in grey below inputs (same as Supabase).
+Buttons
+Primary: emerald background, white text. Secondary: white background, grey border. Destructive: red background. Icon buttons: transparent, icon only. All: 6px border-radius.
+shadcn/ui
+Use shadcn/ui as the component library. Theme it with the Lexio colour palette via CSS variables in globals.css. This gives Supabase-quality table, dialog, dropdown, tooltip, and command palette components without building from scratch.
+1.2 Authentication Pages
+Authentication is intentionally minimal. Only two methods are supported: GitHub OAuth and email/password. No Google, no Microsoft, no magic links. This matches what most developers prefer and keeps the auth surface area small.
+Page
+Specification
+Sign in page (/login)
+Centred card on dark background (full-screen dark, not white). Lexio logo + wordmark at top. Two sections separated by "or" divider: (1) "Continue with GitHub" button - GitHub icon, dark button. (2) Email + password inputs with "Sign in" button. "Forgot password?" link below. "Create an account" link at bottom. No social login carousel, no "Sign in with Google".
+Sign up page (/signup)
+Same layout as sign in. "Continue with GitHub" (creates account automatically via OAuth). Or: email, password, confirm password. "Create account" button. "Already have an account? Sign in" link. On submit: Supabase Auth sends confirmation email. User directed to "Check your email" page.
+GitHub OAuth flow
+User clicks Continue with GitHub. Supabase Auth redirects to GitHub OAuth. On return: on-user-signup Edge Function creates org and user record if first login. Session established. Redirect to /app/dashboard.
+Password reset
+/reset-password - email input only. Supabase Auth sends reset link. /reset-password/confirm - new password + confirm. Standard Supabase Auth flow.
+Auth pages styling
+Dark full-page background (#0f0f0f). Card: white, 400px max width, centred vertically and horizontally. Subtle border. Lexio logo above card. No illustration, no marketing copy on auth pages - pure function.
+NOTE: No Google OAuth. No social login other than GitHub. GitHub is the right choice for a developer tool - nearly all developers have GitHub accounts. Email/password is the fallback for those who prefer it.
+
+2. Application Layout
+2.1 Sidebar Navigation
+The sidebar is fixed on the left, 240px wide, dark background. It persists across all /app/* pages. Identical pattern to Supabase's sidebar - icon, label, active state with green left border.
+Section
+Contents
+Top section - org context
+Organisation name + plan badge (Free/Pro/Team tag). Dropdown arrow to switch org (if user belongs to multiple orgs). Clicking opens org switcher modal.
+Main navigation items
+Dashboard (grid icon), Prompts (document icon), Compare (columns icon), Usage (chart icon). Each with icon + label. Active item: emerald left border, slightly lighter background.
+Settings section (labelled)
+API Keys (key icon), Webhooks (webhook icon), Team (users icon), Billing (credit card icon).
+Bottom of sidebar
+Docs link (external, opens docs.lexio.dev in new tab). User avatar + email (truncated). Clicking avatar opens dropdown: Profile, Sign out.
+Mobile
+Sidebar hidden on mobile. Top hamburger menu reveals slide-in drawer. Same items.
+2.2 Page Header Pattern
+Every page inside /app/ follows the same header pattern: page title (large, semi-bold), subtitle (grey, smaller), and a primary action button aligned right. Matching Supabase's page header pattern exactly.
+Page
+Header content
+Prompts page header
+Title: "Prompts". Subtitle: "Manage and version your prompt library". Button: "New Prompt" (emerald).
+Compare page header
+Title: "Compare". Subtitle: "Run prompts across multiple models and score the results". No persistent action button (action is inline).
+API Keys page header
+Title: "API Keys". Subtitle: "Manage keys for programmatic access and SDK authentication". Button: "Generate new key".
+Usage page header
+Title: "Usage". Subtitle: "Token consumption and cost breakdown". Date range selector aligned right (replaces action button).
+
+3. Page Specifications
+3.1 Dashboard (/app/dashboard)
+Four metric cards across the top row. Two charts below. Recent activity table at the bottom. Matches Supabase's dashboard density and layout.
+Section
+Contents
+Metric cards (top row)
+Total tokens this month (with % change vs last month). API requests today. Active comparisons (running right now). Monthly cost (USD). Each card: icon, large number, label, trend indicator (green up / red down).
+Usage chart
+LineChart (Recharts). Daily token usage for past 30 days. Two lines: input tokens and output tokens. Toggle between daily/weekly view. X-axis: dates. Y-axis: token count formatted as K/M.
+Cost by model chart
+BarChart (Recharts). Horizontal bars per model, sorted by cost descending. Last 30 days. Shows which models are most expensive. Clicking a bar filters the usage table below.
+Recent comparisons table
+Columns: Status (badge), Models (comma-separated), Best model, Score, Created, Duration. Last 5 comparisons. "View all" link to /app/compare.
+Rate limit status
+Only shown when org is at >80% of any limit. Yellow banner below metric cards: "You have used 84% of your daily comparison limit (4 of 5). Upgrade to Pro for 10x more comparisons." Dismissable per session.
+3.2 Prompts (/app/prompts)
+List page with search, tag filter, and a card grid. Supabase-style: clean table-like list, not a visual card grid.
+Section
+Contents
+Filter bar
+Search input (full-text, debounced 300ms). Tag filter pills generated from all tags in use by the org. "My prompts / All" toggle (shows org + public library). Count badge showing filtered result count.
+Prompt list
+Table-style list. Columns: Prompt name + slug (monospace slug below name), Tags (pills), Status (Stable/Draft badge), Versions count, Updated date. Row click navigates to /app/prompts/[slug].
+New prompt button
+Top right. Opens /app/prompts/new.
+Empty state
+Centred illustration-free empty state (Supabase style - just icon + message + button). "No prompts yet. Create your first prompt to get started." + New Prompt button.
+Free tier limit notice
+When approaching 10-prompt limit: sticky bottom banner "You are using 9 of 10 prompts on the Free plan. Upgrade to Pro for 500 prompts."
+3.3 New Prompt (/app/prompts/new)
+Two-panel layout. Left panel: metadata form. Right panel: prompt editor. Both visible simultaneously on desktop. Mobile: tabbed.
+Section
+Contents
+Metadata panel (left)
+Slug input (monospace font, auto-generates from name, editable). Name input. Description textarea. Tags input (comma-separated with pill display). Public toggle (with description "Make this prompt visible in the community library").
+Editor panel (right)
+Split vertically: system prompt pane (top, collapsible) and user prompt pane (bottom, main). CodeMirror 6 editor in both panes. Custom Lexio extension highlights {{variable_name}} in yellow. Variable definitions auto-detected and listed in right sidebar as the user types.
+Variable sidebar
+Appears inside editor panel when {{}} syntax detected. Lists each variable with: name, type selector (string/number/boolean), required checkbox, default value input. Live-updates as template changes.
+Actions
+Save as Draft button (emerald). Cancel link. Character count and estimated token count below editor.
+3.4 Prompt Detail (/app/prompts/[slug])
+Three-column layout (wide screens) or tabbed (narrow). Matches Supabase's resource detail page pattern: metadata on left, main content centre, actions right.
+Section
+Contents
+Version timeline (left column)
+Vertical timeline of all versions. Current stable highlighted in green. Each entry: version number, label badge, change note (if any), relative date, author avatar. Click to load that version in the centre panel.
+Version detail (centre)
+Current selected version displayed. System prompt (collapsed by default if present). User prompt template with syntax highlighting for {{variables}}. Variable definitions table below. Model hint, temperature, max_tokens shown as metadata pills.
+Actions (right column)
+Promote to Stable button (green, admin/owner only, disabled if already stable). Archive Version button. Edit (create new version) button. Compare This Version button. Delete Prompt button (destructive, red, admin/owner only).
+Quick-run panel
+Below the version detail. "Run this version" section. Variable value inputs auto-generated from variable definitions. Model selector (single select). Run button. Response appears inline below with latency and token count. Not saved as a comparison.
+3.5 Compare Workspace (/app/compare)
+Full-width layout. Two horizontal sections: input panel (top) and results grid (bottom, appears after submission).
+Section
+Contents
+Input panel
+Left: prompt source selector - toggle between "Select a prompt version" (dropdown of org prompts) and "Enter text directly" (raw textarea). When prompt version selected: variable value inputs appear below. Right: model multi-select (checkboxes, grouped by provider Anthropic/OpenAI/Google, each shows display_name + cost badge). Below models: eval criteria section (add criteria button, drag-and-drop list of criteria cards each with name, description, weight slider).
+Eval criteria (Pro+ only)
+On Free plan: eval criteria section is greyed out with a lock icon. Hovering shows tooltip: "Eval criteria scoring is available on Pro plan." Upgrade link inline.
+Run button
+Emerald. "Run Comparison". Disabled until at least one model selected and prompt text present. Shows model count: "Compare across 3 models".
+Results grid
+Appears below input on submission. One column per model. Sticky header row with model name + provider logo. Result rows fill in as they arrive via Supabase Realtime: output text, latency badge, cost badge, score bars (if eval criteria). Winner column gets green header background. Sticky summary bar below grid: Best Quality / Cheapest / Fastest (different models may win each).
+Rate limit state
+If concurrent comparison limit reached: Run button disabled with tooltip "1 comparison running at a time on Free plan." If daily limit reached: Run button disabled with tooltip "5 comparisons used today. Resets at midnight UTC. Upgrade for more."
+3.6 Compare Detail (/app/compare/[id])
+Section
+Contents
+Header
+Status badge. Created date. "Re-run" button (pre-fills workspace with same config). "Export" button (CSV or JSON, Pro+ only).
+Summary cards
+Best quality model (highest composite score). Cheapest model (lowest cost_usd). Fastest model (lowest latency_ms). Three cards in a row.
+Output cards
+One card per model. Model name header. Full output_text in scrollable pre block (monospace font). Footer: input tokens, output tokens, latency, cost, composite score. Error state if model failed.
+Score breakdown
+Only shown if eval_criteria non-empty. Table: criterion name, weight percentage, score per model. Final row: composite score per model. Score bars as coloured progress bars.
+Comparison history
+Free: last 7 days of comparisons accessible. Pro+: last 30 days. Enterprise: 1 year. Older comparisons show "Upgrade to access" placeholder.
+3.7 Usage (/app/usage)
+Section
+Contents
+Header metrics
+This month total tokens, this month cost (USD), this month API requests, remaining token budget (progress bar, red when < 20% remaining).
+Token usage chart
+Recharts AreaChart. Daily breakdown for selected period (7/30/90 days toggle). Input vs output tokens stacked. Hover tooltip shows date, input tokens, output tokens, cost.
+Usage by model table
+Model name, input tokens, output tokens, cost USD, % of total. Sorted by cost desc.
+Usage by API key table
+Key name + prefix, event type, requests, tokens, cost. Admin/owner can see all keys. Members see only their own keys.
+Usage by user table (admin+)
+User email, requests, tokens, cost. Only visible to admin and owner roles.
+Rate limit status section
+Current period consumption vs limits for each rate-limited dimension: API req/min, API req/day, comparisons/day, tokens/month. Green/yellow/red progress bars.
+3.8 Settings - API Keys (/app/settings/api-keys)
+Section
+Contents
+Active keys table
+Name, prefix (monospace), scopes (badges), BYOK indicator, last used (relative), created date. Revoke button per row (red, requires confirmation dialog).
+Generate key modal
+Name input. Scope checkboxes: read, write, admin (admin disables write checkbox - admin implies write). BYOK section: toggle "Use my own API key". Provider selector (Anthropic/OpenAI/Google). API key input (password type). Generate button.
+Key display (once)
+After generation: modal stays open. Shows full key in monospace input. Copy button. 60-second countdown: "This key will not be shown again". Dismiss button disabled until copy confirmed or timer expires.
+Free tier limit
+When at 2-key limit: Generate button disabled. Banner: "Free plan includes 2 API keys. Upgrade to Pro for 10 keys."
+3.9 Settings - Billing (/app/settings/billing)
+Mirrors Supabase billing page layout. No custom payment UI - all payment management via Stripe Customer Portal.
+Section
+Contents
+Current plan card
+Plan name (large). Monthly price. Next billing date. "Manage subscription" button (calls create-billing-portal, redirects to Stripe). For Free: "Upgrade to Pro" button (calls create-billing-portal with checkout mode).
+Usage overview
+Token usage progress bar: X of Y tokens used this month. Resets [date]. Cost breakdown: base plan cost + overage charges. Overage estimate for current month based on current usage rate.
+Spend cap toggle
+Toggle: "Enable spend cap". Description: "When enabled, API requests will be blocked when your monthly token limit is reached instead of incurring overage charges." Maps to token_overage_hard_cap column.
+Plan comparison table
+Inline comparison of Free vs Pro vs Team. Highlight current plan column. Upgrade button for higher plans.
+Invoice history
+Available for Pro+ via Stripe Customer Portal link. Not built custom.
+3.10 Settings - Team (/app/settings/team)
+Section
+Contents
+Members table
+Avatar, name/email, role badge (colour-coded: owner=green, admin=blue, member=grey, viewer=light grey), joined date. Role dropdown per row (admin/owner only, cannot change own role, cannot demote last owner).
+Invite modal
+Email input. Role selector. "Send invite" button. Calls manage-team Edge Function which triggers Supabase Auth invite email. Invited but unaccepted members shown with "Pending" badge.
+Remove member
+Red button per row. Confirmation dialog: "Remove [name] from [org]? They will lose access immediately and all their API keys will be revoked." Two-step confirmation.
+Free tier
+Only 1 member on Free. Invite button disabled with tooltip: "Team members require Pro plan. Upgrade to add up to 3 members."
+
+4. Rate Limiting - UI Experience
+4.1 Limit Approaching (80%+ used)
+Yellow dismissable banner appears at the top of every page: "You have used [X]% of your [limit type]. Upgrade to [next plan] for [specific benefit]." Banner is dismissed per session, reappears on next login if limit still elevated.
+4.2 Limit Hit (100%)
+Affected actions are disabled. Buttons show a lock icon. Tooltips explain the specific limit and upgrade path. Dashboard shows a red progress bar for the exceeded limit. A modal appears on first limit hit per session: "You have reached your [limit]. Your [action] will resume when [reset condition]." with an Upgrade button and a Dismiss button.
+Scenario
+UI behaviour
+API request limit hit
+All Edge Function calls return 429. Frontend intercepts 429 responses and shows non-dismissable red banner: "API rate limit reached. Requests will resume in [X] seconds." Retry-After header drives the countdown.
+Daily comparison limit hit
+Run Comparison button disabled with lock icon. Tooltip: "5 comparisons used today (Free plan). Resets at midnight UTC. Upgrade to Pro for 50 per day."
+Concurrent comparison limit hit
+Run Comparison button shows spinner: "Waiting for running comparison to complete..." Button re-enables when active comparison count drops below limit.
+Monthly token quota hit (hard cap)
+Red banner across entire app: "Monthly token quota reached. API requests and comparisons are paused until [reset date] or you upgrade your plan." All action buttons disabled except Billing.
+Monthly token quota hit (soft cap)
+Yellow banner: "Monthly token limit exceeded. Overage charges are being applied at $0.50 / 1M tokens. Set a spend cap to block requests instead."
+4.3 Rate Limit Headers in Developer Console
+All API responses include X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, and X-RateLimit-Policy headers. Developers inspecting network requests in DevTools can see their remaining quota. The SDK client surfaces these as rateLimit properties on the response object so developers can build their own quota management logic.
+
+5. Vercel Deployment
+5.1 Vercel Configuration
+Setting
+Value
+Root directory
+/frontend
+Framework
+Next.js (auto-detected)
+Build command
+next build
+Production domain
+app.lexio.dev
+Auto-deploy (main)
+Disabled - GitHub Actions controls deploy order (migrations first)
+Auto-deploy (other branches)
+Enabled - creates preview deployment URLs for every PR
+Environment (Production)
+NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY pointing to production project
+Environment (Preview)
+Same variable names pointing to staging project
+Edge Middleware
+middleware.ts checks Supabase session on /app/* routes. Redirects to /login if no session. Runs on Vercel Edge Runtime.
+5.2 GitHub Actions - Frontend-specific CI
+Check
+Detail
+Lint
+next lint - ESLint with Next.js config + Tailwind CSS class order plugin
+Type check
+tsc --noEmit - strict TypeScript, no implicit any, no unused variables
+Unit tests
+vitest run - component tests for shared components, form validation logic, rate limit banner display logic
+Build check
+next build - validates no build errors, checks bundle does not exceed 500KB initial JS
+Accessibility
+axe-playwright on key pages (login, prompts list, compare workspace) as part of integration tests
+End of document. Version 2.0 - June 2026.

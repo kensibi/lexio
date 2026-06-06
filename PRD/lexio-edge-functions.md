@@ -1,0 +1,96 @@
+# 6. Edge Functions Register
+16 Edge Functions total. All deployed to api.lexio.dev/functions/v1/{name}.
+Function
+Trigger
+Purpose
+Function
+Trigger
+Purpose
+on-user-signup
+Supabase Auth Hook (custom_access_token) — NOT an async webhook
+Creates organisation and users records synchronously inside the Supabase Auth transaction. The JWT is only issued after both rows are committed. No race condition exists — no frontend polling is required. See Section 2.4 of lexio-overall-design.md for full specification.
+generate-api-key
+POST - authenticated session
+Generates key, hashes, optionally encrypts BYOK key, inserts record, returns raw key once.
+validate-request
+Internal shared utility
+Rate limit enforcement for all plans. Called at start of every user-facing function. Returns 429 on limit exceeded.
+
+> **Cache coherence note:** Supabase Edge Functions run across multiple V8 isolates. Each isolate maintains its own in-memory rate limit cache (the global Map in refresh-rate-limit-cache). This means cache entries can diverge across isolates, and short bursts of requests may transiently exceed the intended per-minute limit if isolates disagree. AUTHORITATIVE enforcement of sliding window counters is done via PostgreSQL unlogged tables (the INSERT ... ON CONFLICT DO UPDATE atomic increment pattern). The in-memory cache is used ONLY for plan limit thresholds (e.g., what the limit IS for this org), not for the rolling counter value itself. Per-minute counter state lives exclusively in Postgres. This eliminates divergence on the enforcement side.
+> **Cache coherence note (Upstash Redis):** Supabase Edge Functions run across multiple V8 isolates. Each isolate previously maintained its own in-memory rate limit cache which could diverge. To provide a consistent, edge-friendly enforcement layer we use Upstash Redis for:
+
+- authoritative sliding-window counters (INCR + EXPIRE per window key)
+- shared plan-limit thresholds (JSON blob per org)
+- model configuration cache (`lx:{env}:models:active`)
+- invocation/month counters for platform metrics
+
+Redis operations are atomic at the command level (single INCR returns the new count). `validate-request` performs an `INCR` on the per-window key and reads the cached thresholds from Redis. On first INCR the function sets a TTL (EXPIRE) for the window key. This removes hot Postgres write contention while keeping enforcement deterministic across isolates.
+
+If Redis is unavailable, the system currently **fails open** (allows request through) while emitting an alert; monthly quota enforcement (idempotent, durable) continues to rely on Postgres `billing_hourly_ledger` and `token_usage` so billing is unaffected.
+
+**Mitigation for cache miss thundering herd:** `refresh-rate-limit-cache` writes the org limits JSON into Redis with a jittered TTL (5m ± 30s). Isolates read from Redis instead of local memory to avoid simultaneous DB queries.
+refresh-rate-limit-cache
+Called by validate-request on cache miss
+Reads effective plan limits (override or plan default) from Postgres and writes the JSON blob to Upstash Redis key `lx:{env}:limits:{org_id}` with a jittered TTL (5 min ± 30s). Edge Functions read thresholds from Redis on every request. Counter state is maintained via Redis INCR keys (`lx:{env}:rl:{org_id}:min:{window_min}`, etc.).
+create-prompt
+POST - write scope
+Validates slug, checks uniqueness, inserts to private.prompts.
+create-prompt-version
+POST - write scope
+Atomic version creation with FOR UPDATE lock to prevent duplicate version numbers.
+promote-version
+POST - admin/owner
+Atomic promotion transaction: lock, update labels, update is_stable flag, invalidate cache, queue webhooks.
+submit-comparison
+POST - write scope
+Validates models and variables, checks concurrent limit, creates comparison record, publishes to QStash. Records user_id and api_key_id.
+run-comparison
+QStash callback only
+Loads `lx:{env}:models:active` from Redis (falls back to `model_configurations` DB if missing), resolves API keys, runs parallel LLM calls via invocation_url, writes results, triggers scoring, updates status. Also increments monthly invocation counter `lx:{env}:invocations:{org_id}:{year_month}` via Redis INCR for platform metrics.
+score-outputs
+Internal - called by run-comparison
+Calls Claude Haiku for each output/criterion pair. Returns scored results.
+sdk-fetch-prompt
+GET - read scope, Edge Function auth
+Returns prompt version. Sets Cache-Control headers. Inserts a row into `private.sdk_fetch_log` for audit/attribution (prompt delivery only — model is not called here, no tokens consumed). Actual model token counts are recorded in `private.token_usage` separately by run-comparison.
+
+check-quotas
+QStash Schedule - every hour
+Idempotent hourly billing aggregator. For each org on a paid plan: (1) Checks billing_hourly_ledger for the current UTC hour window. (2) If row already exists with stripe_reported_at IS NOT NULL: skip (already processed). (3) Otherwise: inserts or updates ledger row with token totals from `private.token_usage` (no event_type filter needed — all rows in token_usage are billable comparison events). (4) If overage_tokens > 0: calls stripe.subscriptionItems.createUsageRecord({ action: 'increment', idempotencyKey: '{org_id}:{period_start_unix}' }) and stamps stripe_reported_at on success. If Stripe call fails, ledger row remains with stripe_reported_at NULL and the next hourly run retries safely.
+refresh-model-configs
+QStash Schedule - daily 03:00 UTC
+Reads model-configurations.json from Supabase Storage. Performs strict validation before upserting: test-invokes each model config against a hardcoded 5-token fixture prompt ("Say: OK"). SECURITY RULES: (1) Provider credentials are loaded ONLY from Supabase Edge Function secrets (ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY) — never from the JSON config file itself. (2) Full provider API responses are NEVER logged — only success/fail + latency. (3) The fixture prompt uses the same hosted provider keys as run-comparison (no separate test account needed — cost is ≈5 tokens per model per day, negligible). (4) Any model that fails fixture validation is marked is_active=false and NOT upserted. Alerts Logflare with model_id and failure reason.
+After successful validation the function writes a normalized JSON array to Upstash Redis key `lx:{env}:models:active` with TTL 24h so Edge Functions can read model configs without hitting the DB on hot paths.
+deliver-webhook
+QStash callback with retry
+Validates QStash signature, constructs HMAC-signed payload, POSTs to customer URL, records delivery attempt.
+handle-stripe-webhook
+Stripe webhook
+Validates Stripe signature, processes subscription events, updates org plan and limits, and publishes a `bust-rate-limit-cache` message to QStash for the affected organisation to invalidate Redis plan-threshold keys immediately after plan changes.
+manage-team
+POST - admin/owner
+Invite member (Supabase Auth invite email), update role (protect last owner), remove member (soft delete + revoke keys).
+create-billing-portal
+POST - authenticated
+Creates Stripe Customer Portal session URL. Redirects user to Stripe for all billing management.
+bust-rate-limit-cache
+QStash callback
+Deletes `lx:{env}:limits:{org_id}` from Upstash Redis to force immediate reload of plan thresholds by Edge Function isolates. Invoked by `handle-stripe-webhook` on subscription.updated and by admin tooling when overrides change.
+reconcile-billing
+QStash Schedule - weekly Sunday 02:00 UTC
+Compares SUM(overage_tokens) from billing_hourly_ledger (WHERE stripe_reported_at IS NOT NULL) against Stripe invoice line items via stripe.invoiceItems.list(). Flags rows where delta > 5% by setting reconciliation_flag=true. Never auto-corrects Stripe — surfaces mismatches to on-call via Logflare alert.
+
+rotate-byok-master-key
+POST - admin only (internal tooling, not customer-facing)
+Re-encrypts all BYOK keys when the master encryption key is rotated. Required before any customer keys exist in production.
+
+Steps:
+1. Load new master key from secret `BYOK_MASTER_ENCRYPTION_KEY_V{N+1}` and current version N from `BYOK_MASTER_KEY_VERSION` env var.
+2. Query all `private.api_keys` WHERE `byok_encrypted_key IS NOT NULL AND byok_key_version = N`.
+3. For each row: decrypt `byok_encrypted_key` using version-N master key (AES-256-GCM). Re-encrypt plaintext with version-(N+1) master key. Update `byok_encrypted_key` and `byok_key_version = N+1` in the same row.
+4. Process in batches of 50. Each batch runs in a DB transaction — partial batch failure rolls back that batch only; previously committed batches are not re-processed because `byok_key_version` is checked before decryption.
+5. On completion: log count of rotated keys to Logflare. Do NOT log plaintext keys or decrypted values at any point.
+6. After full rotation: decommission old master key secret from Supabase Edge Function secrets.
+
+SECURITY: Provider credentials are never logged. The function validates QStash signature (same as other internal callbacks) to prevent unauthorized invocation.
+

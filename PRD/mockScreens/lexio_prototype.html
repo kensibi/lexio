@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lexio Dashboard Mockup</title>
+    <!-- Tailwind CSS for quick layout mirroring shadcn/ui utility classes -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- JetBrains Mono Font -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons for Supabase-like clean icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        sidebar: '#1c1c1c',
+                        'sidebar-hover': '#2a2a2a',
+                        background: '#f8f9fa',
+                        emerald: '#3ecf8e',
+                        'emerald-hover': '#36b47c',
+                        destructive: '#cc4b4b',
+                        border: '#e5e7eb'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+        }
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body class="flex h-screen bg-background text-gray-800 antialiased overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="w-[240px] bg-sidebar text-gray-300 flex flex-col flex-shrink-0 h-full border-r border-gray-800">
+        
+        <!-- Org Context -->
+        <div class="h-14 px-4 flex items-center border-b border-gray-800 hover:bg-sidebar-hover cursor-pointer justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 bg-emerald rounded flex items-center justify-center text-white font-bold text-xs">L</div>
+                <span class="font-medium text-white">Acme Corp</span>
+                <span class="bg-gray-700 text-xs px-1.5 py-0.5 rounded ml-1 text-gray-300">Pro</span>
+            </div>
+            <i class="ph ph-caret-down text-gray-500"></i>
+        </div>
+
+        <!-- Main Nav -->
+        <nav class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1 px-2">
+                <li>
+                    <!-- Active Item -->
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 bg-sidebar-hover text-white rounded relative group">
+                        <div class="absolute left-0 top-1.5 bottom-1.5 w-1 bg-emerald rounded-r"></div>
+                        <i class="ph ph-squares-four text-lg text-emerald"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-file-text text-lg"></i>
+                        <span>Prompts</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-columns text-lg"></i>
+                        <span>Compare</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-chart-line-up text-lg"></i>
+                        <span>Usage</span>
+                    </a>
+                </li>
+            </ul>
+
+            <!-- Settings Group -->
+            <div class="mt-8 mb-2 px-5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Settings</div>
+            <ul class="space-y-1 px-2">
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-key text-lg"></i>
+                        <span>API Keys</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-webhooks-logo text-lg"></i>
+                        <span>Webhooks</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-users text-lg"></i>
+                        <span>Team</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="#" class="flex items-center gap-3 px-3 py-1.5 text-gray-400 hover:text-white hover:bg-sidebar-hover rounded transition-colors">
+                        <i class="ph ph-credit-card text-lg"></i>
+                        <span>Billing</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Bottom -->
+        <div class="p-4 border-t border-gray-800">
+            <a href="#" class="flex items-center gap-3 px-2 py-1.5 text-gray-400 hover:text-white transition-colors mb-2">
+                <i class="ph ph-book-open text-lg"></i>
+                <span>Documentation</span>
+            </a>
+            <div class="flex items-center gap-3 px-2 py-1.5 cursor-pointer hover:bg-sidebar-hover rounded">
+                <div class="w-7 h-7 bg-gray-600 rounded-full flex items-center justify-center text-white text-xs">SM</div>
+                <div class="flex flex-col truncate">
+                    <span class="text-white text-xs truncate">sibi@lexio.dev</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col h-full overflow-hidden">
+        
+        <!-- Rate Limit Banner (Mocked) -->
+        <div class="bg-yellow-50 border-b border-yellow-200 px-6 py-2.5 flex justify-between items-center text-[12px] text-yellow-800">
+            <div class="flex items-center gap-2">
+                <i class="ph-fill ph-warning-circle text-yellow-500 text-base"></i>
+                <span>You have used 84% of your daily comparison limit (42 of 50). <a href="#" class="underline font-medium hover:text-yellow-900">Upgrade to Team</a> for 200 per day.</span>
+            </div>
+            <button class="text-yellow-600 hover:text-yellow-800"><i class="ph ph-x"></i></button>
+        </div>
+
+        <!-- Header -->
+        <header class="px-8 py-6 border-b border-border bg-white flex justify-between items-center shrink-0">
+            <div>
+                <h1 class="text-2xl font-semibold text-gray-900 mb-1">Dashboard</h1>
+                <p class="text-gray-500 text-[13px]">Overview of your Lexio workspace and token consumption.</p>
+            </div>
+            <button class="bg-emerald hover:bg-emerald-hover text-white px-4 py-2 rounded-md font-medium transition-colors shadow-sm flex items-center gap-2">
+                <i class="ph ph-plus-circle text-lg"></i>
+                New Prompt
+            </button>
+        </header>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-8">
+            
+            <!-- Metrics Grid -->
+            <div class="grid grid-cols-4 gap-6 mb-8">
+                <!-- Card 1 -->
+                <div class="bg-white p-5 rounded-md border border-border shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-gray-500 font-medium">Total Tokens</h3>
+                        <i class="ph ph-coins text-gray-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-semibold text-gray-900 mb-1">2.4M</div>
+                        <div class="text-emerald text-xs flex items-center gap-1 font-medium">
+                            <i class="ph-bold ph-trend-up"></i> +12% this month
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="bg-white p-5 rounded-md border border-border shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-gray-500 font-medium">API Requests</h3>
+                        <i class="ph ph-plugs text-gray-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-semibold text-gray-900 mb-1">8,241</div>
+                        <div class="text-gray-400 text-xs flex items-center gap-1">Today</div>
+                    </div>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="bg-white p-5 rounded-md border border-border shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-gray-500 font-medium">Active Comparisons</h3>
+                        <i class="ph ph-columns text-gray-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-semibold text-gray-900 mb-1">2</div>
+                        <div class="text-gray-400 text-xs flex items-center gap-1">Running right now</div>
+                    </div>
+                </div>
+
+                <!-- Card 4 -->
+                <div class="bg-white p-5 rounded-md border border-border shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-gray-500 font-medium">Monthly Cost</h3>
+                        <i class="ph ph-currency-dollar text-gray-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-semibold text-gray-900 mb-1">$26.20</div>
+                        <div class="text-gray-400 text-xs flex items-center gap-1">Current billing cycle</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity Table -->
+            <div class="bg-white rounded-md border border-border shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-border flex justify-between items-center">
+                    <h2 class="font-medium text-gray-900">Recent Comparisons</h2>
+                    <a href="#" class="text-emerald hover:text-emerald-hover text-xs font-medium">View all</a>
+                </div>
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 border-b border-border text-gray-500 text-[11px] uppercase tracking-wider">
+                            <th class="px-5 py-3 font-medium">Status</th>
+                            <th class="px-5 py-3 font-medium">Prompt Version</th>
+                            <th class="px-5 py-3 font-medium">Models Tested</th>
+                            <th class="px-5 py-3 font-medium">Winner</th>
+                            <th class="px-5 py-3 font-medium">Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-gray-700">
+                        <!-- Row 1 -->
+                        <tr class="border-b border-border hover:bg-gray-50 transition-colors">
+                            <td class="px-5 py-3">
+                                <span class="bg-green-100 text-green-700 px-2 py-0.5 rounded-full text-[11px] font-medium border border-green-200">Complete</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="code-font text-xs text-gray-900">onboarding-email-v3</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="code-font text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">gpt-4o</span>, 
+                                <span class="code-font text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">claude-3-haiku</span>
+                            </td>
+                            <td class="px-5 py-3 text-[12px] font-medium">Claude 3 Haiku</td>
+                            <td class="px-5 py-3 text-gray-400 text-[12px]">2.4s</td>
+                        </tr>
+                        <!-- Row 2 -->
+                        <tr class="border-b border-border hover:bg-gray-50 transition-colors bg-gray-50/50">
+                            <td class="px-5 py-3">
+                                <span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-[11px] font-medium border border-blue-200 flex items-center gap-1 w-max">
+                                    <i class="ph ph-spinner animate-spin"></i> Running
+                                </span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="code-font text-xs text-gray-900">system-summarizer-v1</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="code-font text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">claude-3-sonnet</span>, 
+                                <span class="code-font text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">gemini-1.5-pro</span>
+                            </td>
+                            <td class="px-5 py-3 text-gray-400 text-[12px] italic">Pending...</td>
+                            <td class="px-5 py-3 text-gray-400 text-[12px]">-</td>
+                        </tr>
+                        <!-- Row 3 -->
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="px-5 py-3">
+                                <span class="bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-[11px] font-medium border border-red-200">Failed</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="code-font text-xs text-gray-900">data-extractor-v2</span>
+                            </td>
+                            <td class="px-5 py-3">
+                                <span class="code-font text-[11px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">gpt-4-turbo</span>
+                            </td>
+                            <td class="px-5 py-3 text-gray-400 text-[12px]">-</td>
+                            <td class="px-5 py-3 text-gray-400 text-[12px]">14.2s</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </main>
+</body>
+</html>

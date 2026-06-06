@@ -1,0 +1,152 @@
+```mermaid
+erDiagram
+    ORGANISATIONS {
+        uuid id PK
+        varchar name
+        varchar slug
+        varchar plan
+        bigint monthly_token_limit
+        boolean token_overage_hard_cap
+        integer platform_invocations_per_month
+        boolean platform_invocation_hard_cap
+    }
+
+    USERS {
+        uuid id PK
+        uuid organisation_id FK
+        uuid supabase_auth_id
+        varchar email
+        varchar display_name
+        varchar role
+    }
+
+    API_KEYS {
+        uuid id PK
+        uuid organisation_id FK
+        uuid created_by FK
+        varchar name
+        varchar key_prefix
+        varchar key_hash
+        text[] scopes
+        varchar byok_provider
+        text byok_encrypted_key "AES-256-GCM nullable - NEVER in api views"
+        integer byok_key_version
+    }
+
+    RATE_LIMIT_OVERRIDES {
+        uuid id PK
+        uuid organisation_id FK UNIQUE
+        integer api_requests_per_minute
+        bigint monthly_token_limit
+    }
+
+    PROMPTS {
+        uuid id PK
+        uuid organisation_id FK
+        uuid created_by FK
+        varchar slug
+        varchar name
+        text description
+    }
+
+    PROMPT_VERSIONS {
+        uuid id PK
+        uuid prompt_id FK
+        uuid created_by FK
+        integer version_number
+        varchar label
+        boolean is_stable
+    }
+
+    MODEL_CONFIGURATIONS {
+        uuid id PK
+        varchar model_id
+        varchar provider
+        varchar invocation_url
+        numeric input_cost_per_1k
+    }
+
+    COMPARISONS {
+        uuid id PK
+        uuid organisation_id FK
+        uuid created_by_user_id FK
+        uuid created_by_api_key_id FK
+        uuid prompt_version_id FK
+        text raw_prompt_text
+        jsonb variable_values
+    }
+
+    COMPARISON_RESULTS {
+        uuid id PK
+        uuid comparison_id FK
+        varchar model_id
+        varchar invocation_source "platform | byok"
+        text output_text
+        integer input_tokens
+        integer output_tokens
+        numeric cost_usd
+        integer latency_ms
+        numeric composite_score
+        jsonb scores
+    }
+
+    TOKEN_USAGE {
+        uuid id PK
+        uuid organisation_id FK
+        uuid api_key_id FK
+        uuid user_id FK
+        uuid prompt_version_id FK
+        uuid comparison_id FK "NOT NULL - billing events only"
+        varchar model_id "NOT NULL"
+        integer input_tokens
+        integer output_tokens
+        numeric cost_usd
+    }
+
+    SDK_FETCH_LOG {
+        uuid id PK
+        uuid organisation_id FK
+        uuid api_key_id FK
+        uuid user_id FK
+        uuid prompt_version_id FK
+        timestamptz recorded_at
+    }
+
+    WEBHOOKS {
+        uuid id PK
+        uuid organisation_id FK
+        varchar url
+        text[] events
+        varchar signing_secret
+    }
+
+    WEBHOOK_DELIVERIES {
+        uuid id PK
+        uuid webhook_id FK
+        varchar event_type
+        jsonb payload
+        integer response_status
+    }
+
+    ORGANISATIONS ||--o{ USERS : "has"
+    ORGANISATIONS ||--o{ API_KEYS : "owns"
+    ORGANISATIONS ||--o{ PROMPTS : "owns"
+    ORGANISATIONS ||--o{ COMPARISONS : "owns"
+    ORGANISATIONS ||--o{ TOKEN_USAGE : "owns"
+    ORGANISATIONS ||--o{ SDK_FETCH_LOG : "owns"
+    ORGANISATIONS ||--o{ WEBHOOKS : "owns"
+    ORGANISATIONS ||--|| RATE_LIMIT_OVERRIDES : "may_have"
+
+    USERS ||--o{ API_KEYS : "creates"
+    USERS ||--o{ PROMPTS : "creates"
+    USERS ||--o{ PROMPT_VERSIONS : "creates"
+    USERS ||--o{ COMPARISONS : "may_create"
+    API_KEYS ||--o{ COMPARISONS : "used_for"
+
+    PROMPTS ||--o{ PROMPT_VERSIONS : "has_versions"
+    PROMPT_VERSIONS ||--o{ COMPARISONS : "used_in"
+    COMPARISONS ||--o{ COMPARISON_RESULTS : "produces"
+
+    WEBHOOKS ||--o{ WEBHOOK_DELIVERIES : "has_deliveries"
+    WEBHOOKS ||--o{ COMPARISON_RESULTS : "notifies"
+```
