@@ -7,9 +7,9 @@ serve(async (req) => {
 
   try {
     const ctx = await resolveAuthContext(req);
-    const { prompt_id, template, variable_schema, label } = await req.json();
+    const { prompt_id, system_prompt, user_prompt_template, variable_schema, label, model_hint, temperature, max_tokens, change_note } = await req.json();
 
-    if (!prompt_id || !template) return errorResponse("prompt_id and template are required");
+    if (!prompt_id || !user_prompt_template) return errorResponse("prompt_id and user_prompt_template are required");
 
     const db = serviceClient();
 
@@ -31,14 +31,36 @@ serve(async (req) => {
       .eq("supabase_auth_id", ctx.userId)
       .single();
 
-    // Atomic version number via DB function to prevent duplicates under concurrent inserts
-    const { data, error } = await db.rpc("create_prompt_version_atomic", {
-      p_prompt_id: prompt_id,
-      p_created_by: internalUser?.id,
-      p_template: template,
-      p_variable_schema: variable_schema ?? {},
-      p_label: label ?? null,
-    });
+    // Get next version number (UNIQUE constraint protects against races)
+    const { data: latest } = await db
+      .schema("private" as never)
+      .from("prompt_versions")
+      .select("version_number")
+      .eq("prompt_id", prompt_id)
+      .order("version_number", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const versionNumber = (latest?.version_number ?? 0) + 1;
+
+    const { data, error } = await db
+      .schema("private" as never)
+      .from("prompt_versions")
+      .insert({
+        prompt_id,
+        created_by: internalUser?.id,
+        version_number: versionNumber,
+        label: label ?? "draft",
+        system_prompt: system_prompt ?? null,
+        user_prompt_template,
+        variables: variable_schema ?? {},
+        model_hint: model_hint ?? null,
+        temperature: temperature ?? null,
+        max_tokens: max_tokens ?? null,
+        change_note: change_note ?? null,
+      })
+      .select("id, version_number, label, is_stable, created_at")
+      .single();
 
     if (error) return errorResponse(error.message, 500);
 
