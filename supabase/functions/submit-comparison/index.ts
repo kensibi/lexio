@@ -10,10 +10,9 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
 
   try {
-    // Accept both session JWT and API key auth
-    let orgId: string, userId: string | null = null, apiKeyId: string | null = null;
-    const authHeader = req.headers.get("Authorization") ?? "";
+    let orgId: string, internalUserId: string | null = null, apiKeyId: string | null = null;
     const apiKeyHeader = req.headers.get("x-api-key");
+    const authHeader = req.headers.get("Authorization") ?? "";
 
     if (apiKeyHeader || authHeader.startsWith("Bearer lx_")) {
       const kCtx = await resolveApiKeyContext(req);
@@ -23,23 +22,22 @@ serve(async (req) => {
     } else {
       const ctx = await resolveAuthContext(req);
       orgId = ctx.orgId;
-      userId = ctx.userId;
+      const db = serviceClient();
+      const { data: u } = await db.schema("private" as never).from("users").select("id").eq("supabase_auth_id", ctx.userId).single();
+      internalUserId = u?.id ?? null;
     }
 
     const { prompt_version_id, variable_values, model_ids, raw_prompt_text } = await req.json();
     if (!model_ids?.length) return errorResponse("model_ids required");
     if (!prompt_version_id && !raw_prompt_text) return errorResponse("prompt_version_id or raw_prompt_text required");
 
-    // Rate limit check
     const rl = await checkRateLimit(orgId);
     if (!rl.allowed) return jsonResponse({ error: "Rate limit exceeded" }, 429, {
       "X-RateLimit-Limit": String(rl.limit),
       "X-RateLimit-Remaining": "0",
     });
 
-    // Concurrent comparison check via Redis
     const e = redis.env();
-    const concurrentKey = `lx:${e}:rl:${orgId}:concurrent`;
     const db = serviceClient();
 
     const { data: org } = await db
@@ -49,21 +47,13 @@ serve(async (req) => {
       .eq("id", orgId)
       .single();
 
+    const concurrentKey = `lx:${e}:rl:${orgId}:concurrent`;
     const limit = PLAN_DEFAULTS[(org?.plan ?? "free") as Plan].concurrentComparisons;
     let current = 0;
     try {
-      const val = await redis.get(concurrentKey);
-      current = parseInt(val ?? "0");
+      current = parseInt((await redis.get(concurrentKey)) ?? "0");
     } catch { /* fail open */ }
-
     if (current >= limit) return errorResponse("Concurrent comparison limit reached", 429);
-
-    // Resolve user's internal id if session auth
-    let internalUserId: string | null = null;
-    if (userId) {
-      const { data: u } = await db.schema("private" as never).from("users").select("id").eq("supabase_auth_id", userId).single();
-      internalUserId = u?.id ?? null;
-    }
 
     const { data: comparison, error } = await db
       .schema("private" as never)
@@ -71,10 +61,11 @@ serve(async (req) => {
       .insert({
         organisation_id: orgId,
         created_by_user_id: internalUserId,
-        created_by_api_key_id: apiKeyId,
+        created_by_api_key_id: apiKeyId,  // nullable — null for session auth
         prompt_version_id: prompt_version_id ?? null,
         raw_prompt_text: raw_prompt_text ?? null,
         variable_values: variable_values ?? {},
+        model_ids,                         // store selected models on the record
         status: "pending",
       })
       .select("id")

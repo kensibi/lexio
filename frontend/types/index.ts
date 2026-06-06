@@ -1,0 +1,134 @@
+export type Plan = "free" | "pro" | "team" | "enterprise";
+export type Role = "owner" | "admin" | "member" | "viewer";
+export type ComparisonStatus = "pending" | "running" | "complete" | "failed";
+export type PromptStatus = "stable" | "draft" | "archived";
+
+export interface Organisation {
+  id: string;
+  name: string;
+  slug: string;
+  plan: Plan;
+  monthly_token_limit: number;
+  token_overage_hard_cap: boolean;
+  platform_invocations_per_month: number;
+  platform_invocation_hard_cap: boolean;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  display_name: string | null;
+  role: Role;
+  organisation_id: string;
+}
+
+export interface Prompt {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  tags: string[];
+  is_public: boolean;
+  status: PromptStatus;  // computed in view from prompt_versions.is_stable
+  version_count: number; // computed in view
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PromptVersion {
+  id: string;
+  prompt_id: string;
+  version_number: number;
+  label: PromptStatus;
+  is_stable: boolean;
+  system_prompt: string | null;
+  user_prompt_template: string;
+  variables: Record<string, unknown>;  // jsonb — key is variable name
+  model_hint: string | null;
+  temperature: number | null;
+  max_tokens: number | null;
+  change_note: string | null;
+  created_at: string;
+}
+
+export interface VariableDefinition {
+  name: string;
+  type: "string" | "number" | "boolean";
+  required: boolean;
+  default_value: string | null;
+}
+
+export interface Comparison {
+  id: string;
+  status: ComparisonStatus;
+  model_ids: string[];      // DB column name
+  eval_criteria: unknown[];
+  prompt_version_id: string | null;
+  raw_prompt_text: string | null;
+  variable_values: Record<string, unknown>;
+  created_at: string;
+  completed_at: string | null;
+  duration_ms: number | null; // computed in view
+}
+
+export interface ComparisonResult {
+  id: string;
+  comparison_id: string;
+  model_id: string;
+  invocation_source: "platform" | "byok";
+  output_text: string | null;
+  latency_ms: number | null;
+  cost_usd: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  composite_score: number | null;
+  scores: Record<string, number> | null;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  key_prefix: string;    // DB column name (was 'prefix' in old type)
+  scopes: string[];
+  byok_provider: string | null;
+  is_byok: boolean;      // computed in view: byok_provider IS NOT NULL
+  last_used_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface ModelConfig {
+  model_id: string;
+  provider: "anthropic" | "openai" | "google";
+  display_name: string;
+  input_cost_per_1k: number;   // DB unit — multiply by 1000 for per-million display
+  output_cost_per_1k: number;
+  context_window: number;
+  max_output_tokens: number;
+  supports_system_prompt: boolean;
+}
+
+export interface TeamMember {
+  id: string;
+  email: string;
+  display_name: string | null;
+  role: Role;
+  joined_at: string;
+  last_login_at: string | null;
+}
+
+export interface UsageSummary {
+  usage_date: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+}
+
+export interface RateLimitStatus {
+  dimension: string;
+  used: number;
+  limit: number;
+  resets_at: string | null;
+}

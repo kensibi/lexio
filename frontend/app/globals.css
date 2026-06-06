@@ -1,0 +1,174 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* ── Lexio Token Overrides ────────────────────────────────────────────── */
+:root {
+  /* Lexio palette */
+  --background:           #f8f9fa;
+  --foreground:           #0f172a;
+  --card:                 #ffffff;
+  --card-foreground:      #0f172a;
+  --popover:              #ffffff;
+  --popover-foreground:   #0f172a;
+  --primary:              #3ecf8e;
+  --primary-foreground:   #ffffff;
+  --secondary:            #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted:                #f1f5f9;
+  --muted-foreground:     #6b7280;
+  --accent:               #f1f5f9;
+  --accent-foreground:    #0f172a;
+  --destructive:          #cc4b4b;
+  --border:               #e5e7eb;
+  --input:                #e5e7eb;
+  --ring:                 #3ecf8e;
+
+  /* Charts */
+  --chart-1: #3ecf8e;
+  --chart-2: #60a5fa;
+  --chart-3: #f59e0b;
+  --chart-4: #f87171;
+  --chart-5: #a78bfa;
+
+  --radius: 0.25rem;
+
+  /* Sidebar */
+  --sidebar:                    #1c1c1c;
+  --sidebar-foreground:         #a1a1aa;
+  --sidebar-primary:            #3ecf8e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent:             #2a2a2a;
+  --sidebar-accent-foreground:  #e4e4e7;
+  --sidebar-border:             #2a2a2a;
+  --sidebar-ring:               #3ecf8e;
+
+  /* Custom tokens */
+  --lexio-emerald:       #3ecf8e;
+  --lexio-emerald-hover: #2db97d;
+  --lexio-sidebar:       #1c1c1c;
+  --lexio-sidebar-hover: #2a2a2a;
+  --lexio-card-border:   #e5e7eb;
+  --lexio-muted:         #6b7280;
+  --lexio-subtle:        #9ca3af;
+  --lexio-warning:       #f59e0b;
+  --lexio-destructive:   #cc4b4b;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────── */
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    font-size: 13px;
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-inter), -apple-system, sans-serif;
+    font-size: 13px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  code, kbd, pre, .mono {
+    font-family: var(--font-jetbrains), 'Courier New', monospace;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+}
+
+/* ── Utilities ─────────────────────────────────────────────────────────── */
+@layer utilities {
+  .card-base {
+    background: var(--card);
+    border: 1px solid var(--lexio-card-border);
+    border-radius: 4px;
+  }
+
+  .text-muted-lexio { color: var(--lexio-muted); }
+  .text-subtle-lexio { color: var(--lexio-subtle); }
+
+  /* Auth page */
+  .auth-bg {
+    background: #0f0f0f;
+    min-height: 100vh;
+  }
+
+  /* Sidebar active state */
+  .nav-active {
+    border-left: 2px solid var(--lexio-emerald);
+    background: var(--lexio-sidebar-hover);
+    color: #ffffff;
+  }
+
+  .nav-item {
+    border-left: 2px solid transparent;
+  }
+}
+
+/* ── Animations ─────────────────────────────────────────────────────────── */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+.animate-fade-in { animation: fade-in 0.2s ease-out; }
+.pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
