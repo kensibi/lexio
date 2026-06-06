@@ -33,7 +33,8 @@ WHERE p.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::
   AND p.deleted_at IS NULL;
 
 -- my_api_keys: add is_byok, filter to active keys only
-CREATE OR REPLACE VIEW api.my_api_keys AS
+DROP VIEW IF EXISTS api.my_api_keys;
+CREATE VIEW api.my_api_keys AS
 SELECT
   k.id,
   k.name,
