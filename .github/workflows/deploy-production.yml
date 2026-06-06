@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: pre-deploy
     if: needs.pre-deploy.outputs.has_destructive == 'true'
-    environment: production-destructive
+    environment: prod-destructive
     steps:
       - name: Destructive migration approved
         run: echo "Destructive migration manually approved — proceeding"
@@ -72,6 +72,7 @@ jobs:
       needs.pre-deploy.result == 'success' &&
       (needs.pre-deploy.outputs.has_destructive == 'false' ||
        needs.approve-destructive.result == 'success')
+    environment: prod
     steps:
       - uses: actions/checkout@v4
 
@@ -100,6 +101,7 @@ jobs:
     name: Deploy Edge Functions to Production
     runs-on: ubuntu-latest
     needs: migrate-production
+    environment: prod
     steps:
       - uses: actions/checkout@v4
 
@@ -118,7 +120,7 @@ jobs:
     name: Smoke Tests — Production
     runs-on: ubuntu-latest
     needs: deploy-functions-production
-    environment: production
+    environment: prod
     steps:
       - uses: actions/checkout@v4
 
@@ -157,7 +159,7 @@ jobs:
       always() &&
       needs.deploy-functions-production.result == 'success' &&
       needs.smoke-tests-production.result == 'failure'
-    environment: production
+    environment: prod
     steps:
       - uses: actions/checkout@v4
         with:
