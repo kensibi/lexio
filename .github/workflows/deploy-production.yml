@@ -72,7 +72,6 @@ jobs:
       needs.pre-deploy.result == 'success' &&
       (needs.pre-deploy.outputs.has_destructive == 'false' ||
        needs.approve-destructive.result == 'success')
-    environment: production
     steps:
       - uses: actions/checkout@v4
 
@@ -101,7 +100,6 @@ jobs:
     name: Deploy Edge Functions to Production
     runs-on: ubuntu-latest
     needs: migrate-production
-    environment: production
     steps:
       - uses: actions/checkout@v4
 
