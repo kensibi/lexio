@@ -89,13 +89,17 @@ jobs:
 
       - name: Verify schema applied
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          psql "$SUPABASE_DB_URL" -c \
-            "SELECT table_name FROM information_schema.tables
-             WHERE table_schema = 'private'
-             ORDER BY table_name;" \
-          | grep -E "organisations|users|api_keys|comparisons|token_usage|sdk_fetch_log|billing_hourly_ledger"
+          TABLES=$(curl -sf \
+            "https://api.supabase.com/v1/projects/${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}/database/tables?schema=private" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            | jq -r '.[].name')
+          echo "Tables found: $TABLES"
+          for t in organisations users api_keys comparisons token_usage sdk_fetch_log billing_hourly_ledger; do
+            echo "$TABLES" | grep -q "^$t$" || (echo "Missing table: $t" && exit 1)
+          done
+          echo "All required tables verified."
 
   deploy-functions-production:
     name: Deploy Edge Functions to Production
