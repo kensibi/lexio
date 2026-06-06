@@ -74,7 +74,7 @@ jobs:
       - name: Push migrations to staging
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase db push --linked
+        run: supabase db push --linked --include-all
 
       - name: Verify schema applied
         env:
