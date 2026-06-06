@@ -81,7 +81,6 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase migration list --linked \
-            --project-ref ${{ vars.SUPABASE_STAGING_PROJECT_ID }} \
           | grep -E "20260606000100|20260606001600" \
           || (echo "Expected migrations not found in remote history" && exit 1)
 
