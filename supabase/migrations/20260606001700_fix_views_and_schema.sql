@@ -3,7 +3,8 @@ ALTER TABLE private.comparisons
   ALTER COLUMN created_by_api_key_id DROP NOT NULL;
 
 -- my_prompts: add computed status and version_count
-CREATE OR REPLACE VIEW api.my_prompts AS
+DROP VIEW IF EXISTS api.my_prompts;
+CREATE VIEW api.my_prompts AS
 SELECT
   p.id,
   p.slug,
@@ -51,7 +52,8 @@ WHERE k.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::
   AND k.revoked_at IS NULL;
 
 -- my_comparisons: add duration_ms and expose prompt/raw fields
-CREATE OR REPLACE VIEW api.my_comparisons AS
+DROP VIEW IF EXISTS api.my_comparisons;
+CREATE VIEW api.my_comparisons AS
 SELECT
   c.id,
   c.status,
@@ -67,7 +69,8 @@ FROM private.comparisons c
 WHERE c.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::uuid;
 
 -- my_team_members: org members list for settings/team
-CREATE OR REPLACE VIEW api.my_team_members AS
+DROP VIEW IF EXISTS api.my_team_members;
+CREATE VIEW api.my_team_members AS
 SELECT
   u.id,
   u.email,
@@ -80,7 +83,8 @@ WHERE u.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::
   AND u.deleted_at IS NULL;
 
 -- my_organisation: current org plan and limits
-CREATE OR REPLACE VIEW api.my_organisation AS
+DROP VIEW IF EXISTS api.my_organisation;
+CREATE VIEW api.my_organisation AS
 SELECT
   o.id,
   o.name,
