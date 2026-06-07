@@ -1,4 +1,11 @@
 export type Plan = "free" | "pro" | "team" | "enterprise";
+
+export interface DailyUsage {
+  date: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+}
 export type Role = "owner" | "admin" | "member" | "viewer";
 export type ComparisonStatus = "pending" | "running" | "complete" | "failed";
 export type PromptStatus = "stable" | "draft" | "archived";
