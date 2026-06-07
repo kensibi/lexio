@@ -1,0 +1,412 @@
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { corsResponse, jsonResponse, errorResponse } from "../_shared/cors.ts";
+import { resolveAuthContext, resolveApiKeyContext, serviceClient } from "../_shared/auth.ts";
+import { checkRateLimit } from "../validate-request/index.ts";
+import { publish } from "../_shared/qstash.ts";
+import * as redis from "../_shared/redis.ts";
+import { PLAN_DEFAULTS, Plan } from "../_shared/plan-defaults.ts";
+import {
+  invokeModel,
+  resolveProviderKey,
+  loadModelConfigs,
+  idempotentIncr,
+} from "../_shared/providers.ts";
+
+// Sync invocation threshold: matrices larger than this are forced to async
+const SYNC_INVOCATION_LIMIT = 4;
+
+interface PromptEntry {
+  slug?: string;
+  prompt_version_id?: string;
+  tag?: string;
+  version?: number;
+  variables?: Record<string, string>;
+}
+
+interface RunTestsBody {
+  prompts: PromptEntry[];
+  models: string[];
+  evaluator?: boolean;
+  reference_answer?: string;
+  async?: boolean;
+  idempotency_key?: string;
+  max_estimated_cost_usd?: number;
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return corsResponse();
+
+  try {
+    // ── Auth resolution ──────────────────────────────────────────────────────
+    let orgId: string;
+    let internalUserId: string | null = null;
+    let apiKeyId: string | null = null;
+
+    const apiKeyHeader = req.headers.get("x-api-key");
+    const authHeader = req.headers.get("Authorization") ?? "";
+
+    if (apiKeyHeader || authHeader.startsWith("Bearer lx_")) {
+      const kCtx = await resolveApiKeyContext(req);
+      orgId = kCtx.orgId;
+      apiKeyId = kCtx.apiKeyId;
+      if (!kCtx.scopes.includes("write")) return errorResponse("API key missing write scope", 403);
+    } else {
+      const ctx = await resolveAuthContext(req);
+      orgId = ctx.orgId;
+      const db = serviceClient();
+      // @ts-ignore
+      const { data: u } = await db.schema("private" as never).from("users")
+        .select("id").eq("supabase_auth_id", ctx.userId).single();
+      internalUserId = u?.id ?? null;
+    }
+
+    const body: RunTestsBody = await req.json();
+    const { prompts, models, evaluator = false, reference_answer, max_estimated_cost_usd } = body;
+
+    if (!prompts?.length) return errorResponse("prompts array required");
+    if (!models?.length) return errorResponse("models array required");
+
+    // ── Rate limit check ─────────────────────────────────────────────────────
+    const rl = await checkRateLimit(orgId);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "Rate limit exceeded" }, 429, {
+        "X-RateLimit-Limit": String(rl.limit),
+        "X-RateLimit-Remaining": "0",
+      });
+    }
+
+    const db = serviceClient();
+    const privateDb = db.schema("private" as never);
+
+    // ── Entitlement check ────────────────────────────────────────────────────
+    // @ts-ignore
+    const { data: org } = await privateDb.from("organisations")
+      .select("plan, monthly_token_limit, token_overage_hard_cap")
+      .eq("id", orgId)
+      .single();
+
+    const plan = (org?.plan ?? "free") as Plan;
+    const planDefaults = PLAN_DEFAULTS[plan];
+    const e = redis.env();
+
+    // Check models-per-comparison plan limit
+    if (models.length > planDefaults.modelsPerComparison) {
+      return errorResponse(
+        `Plan ${plan} allows up to ${planDefaults.modelsPerComparison} models per comparison. Requested: ${models.length}`,
+        403,
+      );
+    }
+
+    // Check quota via Redis snapshot
+    const quotaKey = `lx:${e}:quota:${orgId}`;
+    let remainingTokens: number | null = null;
+    try {
+      const snap = await redis.get(quotaKey);
+      if (snap) remainingTokens = parseInt(snap);
+    } catch { /* fall open */ }
+
+    if (remainingTokens !== null && remainingTokens <= 0 && org?.token_overage_hard_cap) {
+      return errorResponse("Monthly token quota exceeded. Upgrade plan or wait for reset.", 402);
+    }
+
+    // ── Resolve prompt versions ──────────────────────────────────────────────
+    interface ResolvedPrompt {
+      entry: PromptEntry;
+      promptVersionId: string;
+      systemPrompt: string | null;
+      userPromptTemplate: string;
+      maxTokens: number | null;
+      temperature: number | null;
+    }
+
+    const resolvedPrompts: ResolvedPrompt[] = [];
+
+    for (const entry of prompts) {
+      let pvRow: {
+        id: string;
+        system_prompt: string | null;
+        user_prompt_template: string;
+        max_tokens: number | null;
+        temperature: number | null;
+      } | null = null;
+
+      if (entry.prompt_version_id) {
+        // @ts-ignore
+        const { data } = await privateDb.from("prompt_versions")
+          .select("id, system_prompt, user_prompt_template, max_tokens, temperature")
+          .eq("id", entry.prompt_version_id)
+          .single();
+        pvRow = data;
+      } else if (entry.slug) {
+        // Find prompt by slug, then version by tag/version number or stable
+        // @ts-ignore
+        const { data: prompt } = await privateDb.from("prompts")
+          .select("id")
+          .eq("organisation_id", orgId)
+          .eq("slug", entry.slug)
+          .is("deleted_at", null)
+          .single();
+
+        if (prompt) {
+          let pvQuery = (privateDb as ReturnType<typeof db.schema>)
+            .from("prompt_versions")
+            .select("id, system_prompt, user_prompt_template, max_tokens, temperature")
+            .eq("prompt_id", prompt.id);
+
+          if (entry.version !== undefined) {
+            // @ts-ignore
+            pvQuery = pvQuery.eq("version_number", entry.version);
+          } else if (entry.tag) {
+            // tag maps to label in the DB
+            // @ts-ignore
+            pvQuery = pvQuery.eq("label", entry.tag);
+          } else {
+            // @ts-ignore
+            pvQuery = pvQuery.eq("is_stable", true);
+          }
+
+          // @ts-ignore
+          const { data } = await pvQuery.maybeSingle();
+          pvRow = data;
+        }
+      }
+
+      if (!pvRow) {
+        return errorResponse(
+          `Prompt not found: ${entry.prompt_version_id ?? entry.slug ?? "unknown"}`,
+          404,
+        );
+      }
+
+      // Interpolate variables
+      let userPrompt = pvRow.user_prompt_template;
+      for (const [k, v] of Object.entries(entry.variables ?? {})) {
+        userPrompt = userPrompt.replaceAll(`{{${k}}}`, v);
+      }
+
+      resolvedPrompts.push({
+        entry,
+        promptVersionId: pvRow.id,
+        systemPrompt: pvRow.system_prompt ?? null,
+        userPromptTemplate: userPrompt,
+        maxTokens: pvRow.max_tokens ?? null,
+        temperature: pvRow.temperature ?? null,
+      });
+    }
+
+    const totalInvocations = resolvedPrompts.length * models.length;
+    const forceAsync = totalInvocations > SYNC_INVOCATION_LIMIT || body.async;
+
+    // ── Async path ────────────────────────────────────────────────────────────
+    if (forceAsync) {
+      // Create one comparison record per prompt × model matrix
+      // @ts-ignore
+      const { data: comparison, error: cmpErr } = await privateDb.from("comparisons").insert({
+        organisation_id: orgId,
+        created_by_user_id: internalUserId,
+        created_by_api_key_id: apiKeyId,
+        prompt_version_id: resolvedPrompts[0]?.promptVersionId ?? null,
+        raw_prompt_text: null,
+        variable_values: prompts[0]?.variables ?? {},
+        model_ids: models,
+        eval_criteria: evaluator ? [{ name: "composite", weight: 1, description: reference_answer ?? "" }] : [],
+        status: "pending",
+      }).select("id").single();
+
+      if (cmpErr) return errorResponse(cmpErr.message, 500);
+
+      await publish("run-comparison", {
+        comparison_id: comparison.id,
+        org_id: orgId,
+      }, {
+        deduplicationId: body.idempotency_key ?? comparison.id,
+        retries: 3,
+      });
+
+      return jsonResponse({ run_id: comparison.id, status: "queued" }, 202);
+    }
+
+    // ── Sync path (≤ SYNC_INVOCATION_LIMIT pairs) ─────────────────────────────
+    const activeModels = await loadModelConfigs(db);
+    const modelsToRun = activeModels.filter((m) => models.includes(m.model_id));
+
+    if (!modelsToRun.length) return errorResponse("No active models matched the requested model IDs", 400);
+
+    // Create comparison record so results can be tracked
+    // @ts-ignore
+    const { data: comparison } = await privateDb.from("comparisons").insert({
+      organisation_id: orgId,
+      created_by_user_id: internalUserId,
+      created_by_api_key_id: apiKeyId,
+      prompt_version_id: resolvedPrompts[0]?.promptVersionId ?? null,
+      raw_prompt_text: null,
+      variable_values: prompts[0]?.variables ?? {},
+      model_ids: models,
+      eval_criteria: [],
+      status: "running",
+    }).select("id").single();
+
+    const comparisonId: string = comparison.id;
+    const syncResults = [];
+    let estimatedCostSoFar = 0;
+
+    for (const rp of resolvedPrompts) {
+      for (const model of modelsToRun) {
+        // Stage 1 guard (same as run-comparison)
+        // @ts-ignore
+        const { data: existing } = await privateDb.from("comparison_results")
+          .select("id, output_text, input_tokens, output_tokens, cost_usd, accounting_done")
+          .eq("comparison_id", comparisonId)
+          .eq("model_id", model.model_id)
+          .maybeSingle();
+
+        let resultId: string;
+        let output: string;
+        let inputTokens: number;
+        let outputTokens: number;
+        let costUsd: number;
+        let latencyMs: number;
+        let invocationSource: "byok" | "platform";
+
+        if (existing?.output_text != null) {
+          resultId = existing.id;
+          output = existing.output_text;
+          inputTokens = existing.input_tokens;
+          outputTokens = existing.output_tokens;
+          costUsd = existing.cost_usd;
+          latencyMs = 0;
+          invocationSource = "platform";
+        } else {
+          const { key, source } = await resolveProviderKey(model.provider, orgId, privateDb);
+          invocationSource = source;
+
+          const invokeRes = await invokeModel({
+            model,
+            systemPrompt: rp.systemPrompt,
+            userPrompt: rp.userPromptTemplate,
+            maxTokens: rp.maxTokens ?? undefined,
+            temperature: rp.temperature ?? undefined,
+            apiKey: key,
+          });
+
+          output = invokeRes.output;
+          inputTokens = invokeRes.inputTokens;
+          outputTokens = invokeRes.outputTokens;
+          costUsd = invokeRes.costUsd;
+          latencyMs = invokeRes.latencyMs;
+          estimatedCostSoFar += costUsd;
+
+          // Abort if max cost threshold crossed before next invocation
+          if (max_estimated_cost_usd !== undefined && estimatedCostSoFar > max_estimated_cost_usd) {
+            // @ts-ignore
+            await privateDb.from("comparisons").update({ status: "failed" }).eq("id", comparisonId);
+            return errorResponse(
+              `Aborted: estimated cost $${estimatedCostSoFar.toFixed(6)} exceeded max_estimated_cost_usd $${max_estimated_cost_usd}`,
+              402,
+            );
+          }
+
+          // @ts-ignore
+          const { data: inserted, error: insErr } = await privateDb.from("comparison_results").insert({
+            comparison_id: comparisonId,
+            model_id: model.model_id,
+            invocation_source: invocationSource,
+            output_text: output,
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            cost_usd: costUsd,
+            latency_ms: latencyMs,
+            accounting_done: false,
+          }).select("id").maybeSingle();
+
+          if (insErr?.code === "23505") {
+            // @ts-ignore
+            const { data: raceRow } = await privateDb.from("comparison_results")
+              .select("id").eq("comparison_id", comparisonId).eq("model_id", model.model_id).single();
+            resultId = raceRow.id;
+          } else if (insErr) {
+            throw new Error(`Failed to write result: ${insErr.message}`);
+          } else {
+            resultId = inserted!.id;
+          }
+        }
+
+        // Stage 2: accounting
+        // @ts-ignore
+        const { data: resRow } = await privateDb.from("comparison_results")
+          .select("accounting_done").eq("id", resultId!).single();
+
+        if (!resRow?.accounting_done && inputTokens > 0) {
+          // @ts-ignore
+          await privateDb.from("token_usage").insert({
+            organisation_id: orgId,
+            api_key_id: apiKeyId,
+            user_id: internalUserId,
+            prompt_version_id: rp.promptVersionId,
+            comparison_id: comparisonId,
+            model_id: model.model_id,
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            cost_usd: costUsd,
+          }).onConflict("comparison_id, model_id").ignore();
+
+          const ym = new Date().toISOString().slice(0, 7).replace("-", "");
+          await idempotentIncr(
+            `lx:${e}:invocations:${orgId}:${ym}`,
+            `lx:${e}:accounted:${resultId!}`,
+            inputTokens + outputTokens,
+          ).catch(() => {});
+
+          // @ts-ignore
+          await privateDb.from("comparison_results").update({ accounting_done: true }).eq("id", resultId!);
+        }
+
+        syncResults.push({
+          prompt_slug: rp.entry.slug ?? null,
+          prompt_version_id: rp.promptVersionId,
+          prompt_tag: rp.entry.tag ?? null,
+          model_id: model.model_id,
+          output,
+          input_tokens: inputTokens,
+          output_tokens: outputTokens,
+          total_tokens: inputTokens + outputTokens,
+          estimated_cost_usd: costUsd,
+          latency_ms: latencyMs,
+          evaluator_score: null, // populated below if evaluator: true
+        });
+      }
+    }
+
+    // @ts-ignore
+    await privateDb.from("comparisons").update({
+      status: "complete",
+      completed_at: new Date().toISOString(),
+    }).eq("id", comparisonId);
+
+    // Fire scoring asynchronously — don't block the sync response
+    if (evaluator) {
+      for (const r of syncResults) {
+        // @ts-ignore
+        const { data: resultRow } = await privateDb.from("comparison_results")
+          .select("id").eq("comparison_id", comparisonId).eq("model_id", r.model_id).maybeSingle();
+        if (resultRow?.id) {
+          await publish("score-outputs", {
+            result_id: resultRow.id,
+            comparison_id: comparisonId,
+            model_id: r.model_id,
+            reference_answer,
+          }, { retries: 3, deduplicationId: `score:${resultRow.id}` }).catch(() => {});
+        }
+      }
+    }
+
+    return jsonResponse({
+      run_id: comparisonId,
+      status: "complete",
+      results: syncResults,
+    });
+  } catch (err) {
+    console.error("[run-tests]", (err as Error).message);
+    return errorResponse((err as Error).message, 500);
+  }
+});

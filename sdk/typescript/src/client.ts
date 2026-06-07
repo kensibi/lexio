@@ -1,0 +1,378 @@
+import { PromptCache } from './cache.js';
+import {
+  LexioAuthenticationError,
+  LexioEntitlementError,
+  LexioNetworkError,
+  LexioPromptNotFoundError,
+  LexioQuotaExceededError,
+  LexioRateLimitError,
+} from './errors.js';
+import { withRetry, retryAfterFromHeaders } from './retry.js';
+import type {
+  ComparisonResponse,
+  EntitlementStatus,
+  GetPromptOptions,
+  LexioClientOptions,
+  ListPromptsOptions,
+  PaginatedList,
+  PromptMetadata,
+  PromptResult,
+  RunTestsConfig,
+  TestRunResult,
+  WaitForResultOptions,
+} from './types.js';
+
+const DEFAULT_BASE_URL = 'https://api.lexio.dev/functions/v1';
+const DEFAULT_CACHE_MAX_AGE = 300;
+const DEFAULT_ENTITLEMENT_TTL_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+export class LexioClient {
+  private readonly apiKey: string;
+  private readonly baseUrl: string;
+  private readonly timeoutMs: number;
+  private readonly cache: PromptCache | null;
+  private readonly entitlementTtlMs: number;
+
+  private cachedEntitlement: EntitlementStatus | null = null;
+  private entitlementCachedAt = 0;
+
+  constructor(options: LexioClientOptions = {}) {
+    const key = options.apiKey ?? (typeof process !== 'undefined' ? process.env.LEXIO_API_KEY : undefined);
+    if (!key) throw new Error('LEXIO_API_KEY is required. Pass apiKey or set the LEXIO_API_KEY env var.');
+    this.apiKey = key;
+    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '');
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.cache = options.cache ? new PromptCache(options.cacheMaxAge ?? DEFAULT_CACHE_MAX_AGE) : null;
+    this.entitlementTtlMs = options.entitlementTtlMs ?? DEFAULT_ENTITLEMENT_TTL_MS;
+  }
+
+  // ── HTTP core ────────────────────────────────────────────────────────────
+
+  private async request<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+    params?: Record<string, string>,
+  ): Promise<T> {
+    return withRetry(async () => {
+      const url = new URL(`${this.baseUrl}${path}`);
+      if (params) {
+        for (const [k, v] of Object.entries(params)) {
+          if (v !== undefined && v !== null) url.searchParams.set(k, v);
+        }
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+
+      let res: Response;
+      try {
+        res = await fetch(url.toString(), {
+          method,
+          headers: {
+            'x-api-key': this.apiKey,
+            'Content-Type': 'application/json',
+            'X-Lexio-SDK-Version': '1.0.0',
+          },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') {
+          throw new LexioNetworkError(`Request timed out after ${this.timeoutMs}ms`);
+        }
+        throw new LexioNetworkError((err as Error).message);
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (res.status === 401) throw new LexioAuthenticationError();
+      if (res.status === 402) {
+        const data = await res.json().catch(() => ({}));
+        throw new LexioQuotaExceededError(data.error ?? 'Quota exceeded', data);
+      }
+      if (res.status === 403) {
+        const data = await res.json().catch(() => ({}));
+        throw new LexioEntitlementError(data.error ?? 'Forbidden');
+      }
+      if (res.status === 404) throw new LexioPromptNotFoundError(path);
+      if (res.status === 429) {
+        const retryAfterMs = retryAfterFromHeaders(res.headers);
+        throw new LexioRateLimitError(retryAfterMs);
+      }
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`Lexio API error ${res.status}: ${text}`);
+      }
+
+      return res.json() as Promise<T>;
+    });
+  }
+
+  // ── Public methods ───────────────────────────────────────────────────────
+
+  async checkEntitlement(force = false): Promise<EntitlementStatus> {
+    if (
+      !force &&
+      this.cachedEntitlement &&
+      Date.now() - this.entitlementCachedAt < this.entitlementTtlMs
+    ) {
+      return this.cachedEntitlement;
+    }
+
+    const raw = await this.request<{
+      plan: string;
+      org_id: string;
+      team_id: string | null;
+      byok_enabled: boolean;
+      remaining_tokens: number;
+      reset_at: string;
+      concurrent_comparisons_allowed: number;
+    }>('GET', '/check-quotas');
+
+    const result: EntitlementStatus = {
+      plan: raw.plan as EntitlementStatus['plan'],
+      orgId: raw.org_id,
+      teamId: raw.team_id,
+      byokEnabled: raw.byok_enabled ?? false,
+      remainingTokens: raw.remaining_tokens ?? 0,
+      resetAt: raw.reset_at,
+      concurrentComparisonsAllowed: raw.concurrent_comparisons_allowed ?? 1,
+    };
+
+    this.cachedEntitlement = result;
+    this.entitlementCachedAt = Date.now();
+    return result;
+  }
+
+  invalidateEntitlement(): void {
+    this.cachedEntitlement = null;
+    this.entitlementCachedAt = 0;
+  }
+
+  async getPrompt(slug: string, options: GetPromptOptions = {}): Promise<PromptResult> {
+    const { variables, tag, version } = options;
+
+    if (this.cache) {
+      const cached = this.cache.get(slug, tag, version);
+      if (cached) return cached;
+    }
+
+    const params: Record<string, string> = { slug };
+    if (tag) params.tag = tag;
+    if (version !== undefined) params.version = String(version);
+
+    const raw = await this.request<{
+      slug: string;
+      version: number;
+      tag: string | null;
+      system_prompt: string | null;
+      user_prompt_template: string;
+      variables: Record<string, { required?: boolean }>;
+      model_hint: string | null;
+    }>('GET', '/sdk-fetch-prompt', undefined, params);
+
+    // Validate required variables
+    const required = Object.entries(raw.variables ?? {})
+      .filter(([, v]) => v?.required)
+      .map(([k]) => k);
+    const missing = required.filter((k) => !(variables ?? {})[k]);
+    if (missing.length > 0) {
+      const { LexioVariableInterpolationError } = await import('./errors.js');
+      throw new LexioVariableInterpolationError(missing);
+    }
+
+    // Interpolate
+    let text = raw.user_prompt_template ?? '';
+    for (const [k, v] of Object.entries(variables ?? {})) {
+      text = text.replaceAll(`{{${k}}}`, v);
+    }
+
+    const result: PromptResult = {
+      slug: raw.slug,
+      version: raw.version,
+      tag: raw.tag,
+      text,
+      modelHints: raw.model_hint ? [raw.model_hint] : [],
+      cachedAt: null,
+    };
+
+    if (this.cache) {
+      this.cache.set(slug, raw.tag, raw.version, { ...result, cachedAt: new Date().toISOString() });
+    }
+
+    return result;
+  }
+
+  async runTests(config: RunTestsConfig): Promise<TestRunResult> {
+    const body = {
+      prompts: config.prompts.map((p) => ({
+        slug: p.slug,
+        prompt_version_id: p.promptVersionId,
+        tag: p.tag,
+        version: p.version,
+        variables: p.variables,
+      })),
+      models: config.models,
+      evaluator: config.evaluator ?? false,
+      reference_answer: config.referenceAnswer,
+      async: config.async ?? false,
+      idempotency_key: config.idempotencyKey,
+      max_estimated_cost_usd: config.maxEstimatedCostUsd,
+    };
+
+    const raw = await this.request<{
+      run_id: string;
+      status: string;
+      results?: Array<{
+        prompt_slug: string | null;
+        prompt_version_id: string;
+        prompt_tag: string | null;
+        model_id: string;
+        output: string;
+        input_tokens: number;
+        output_tokens: number;
+        total_tokens: number;
+        estimated_cost_usd: number;
+        latency_ms: number;
+        evaluator_score: { composite_score: number; component_scores: Record<string, number> } | null;
+        error_message: string | null;
+        invocation_source: string;
+      }>;
+    }>('POST', '/run-tests', body);
+
+    return {
+      runId: raw.run_id,
+      status: raw.status as TestRunResult['status'],
+      results: (raw.results ?? []).map((r) => ({
+        promptSlug: r.prompt_slug,
+        promptVersionId: r.prompt_version_id,
+        promptTag: r.prompt_tag,
+        modelId: r.model_id,
+        output: r.output,
+        inputTokens: r.input_tokens,
+        outputTokens: r.output_tokens,
+        totalTokens: r.total_tokens,
+        estimatedCostUsd: r.estimated_cost_usd,
+        latencyMs: r.latency_ms,
+        evaluatorScore: r.evaluator_score
+          ? { compositeScore: r.evaluator_score.composite_score, componentScores: r.evaluator_score.component_scores }
+          : null,
+        errorMessage: r.error_message,
+        invocationSource: r.invocation_source as 'platform' | 'byok',
+      })),
+    };
+  }
+
+  async getResult(runId: string): Promise<TestRunResult> {
+    const raw = await this.request<{
+      run_id: string;
+      status: string;
+      results: Array<{
+        model_id: string;
+        output: string;
+        input_tokens: number;
+        output_tokens: number;
+        total_tokens: number;
+        estimated_cost_usd: number;
+        latency_ms: number;
+        evaluator_score: { composite_score: number; component_scores: Record<string, number> } | null;
+        error_message: string | null;
+        invocation_source: string;
+      }>;
+    }>('GET', '/sdk-get-result', undefined, { run_id: runId });
+
+    return {
+      runId: raw.run_id,
+      status: raw.status as TestRunResult['status'],
+      results: (raw.results ?? []).map((r) => ({
+        promptSlug: null,
+        promptVersionId: '',
+        promptTag: null,
+        modelId: r.model_id,
+        output: r.output,
+        inputTokens: r.input_tokens,
+        outputTokens: r.output_tokens,
+        totalTokens: r.total_tokens,
+        estimatedCostUsd: r.estimated_cost_usd,
+        latencyMs: r.latency_ms,
+        evaluatorScore: r.evaluator_score
+          ? { compositeScore: r.evaluator_score.composite_score, componentScores: r.evaluator_score.component_scores }
+          : null,
+        errorMessage: r.error_message,
+        invocationSource: r.invocation_source as 'platform' | 'byok',
+      })),
+    };
+  }
+
+  async waitForResult(runId: string, options: WaitForResultOptions = {}): Promise<TestRunResult> {
+    const pollIntervalMs = options.pollIntervalMs ?? 2000;
+    const timeoutMs = options.timeoutMs ?? 120_000;
+    const deadline = Date.now() + timeoutMs;
+
+    while (Date.now() < deadline) {
+      const result = await this.getResult(runId);
+      if (result.status === 'complete' || result.status === 'failed') return result;
+      await new Promise((r) => setTimeout(r, pollIntervalMs));
+    }
+
+    throw new Error(`waitForResult timed out after ${timeoutMs}ms for run ${runId}`);
+  }
+
+  async submitComparison(
+    promptVersionId: string,
+    variableValues: Record<string, string>,
+    modelIds: string[],
+  ): Promise<ComparisonResponse> {
+    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/submit-comparison', {
+      prompt_version_id: promptVersionId,
+      variable_values: variableValues,
+      model_ids: modelIds,
+    });
+    return { comparisonId: raw.comparison_id, status: raw.status };
+  }
+
+  async listPrompts(options: ListPromptsOptions = {}): Promise<PaginatedList<PromptMetadata>> {
+    const params: Record<string, string> = {};
+    if (options.tags?.length) params.tags = options.tags.join(',');
+    if (options.page !== undefined) params.page = String(options.page);
+    if (options.pageSize !== undefined) params.page_size = String(options.pageSize);
+
+    const raw = await this.request<{
+      data: Array<{
+        slug: string;
+        latest_version: number;
+        tags: string[];
+        created_at: string;
+        updated_at: string;
+      }>;
+      total: number;
+      page: number;
+      page_size: number;
+    }>('GET', '/sdk-list-prompts', undefined, params);
+
+    return {
+      data: (raw.data ?? []).map((p) => ({
+        slug: p.slug,
+        latestVersion: p.latest_version,
+        tags: p.tags ?? [],
+        createdAt: p.created_at,
+        updatedAt: p.updated_at,
+      })),
+      total: raw.total ?? 0,
+      page: raw.page ?? 1,
+      pageSize: raw.page_size ?? 20,
+    };
+  }
+
+  async listComparisons(promptSlug?: string, limit = 20): Promise<unknown[]> {
+    const params: Record<string, string> = { limit: String(limit) };
+    if (promptSlug) params.prompt_slug = promptSlug;
+    return this.request<unknown[]>('GET', '/sdk-list-comparisons', undefined, params);
+  }
+
+  async getQuotaStatus(): Promise<EntitlementStatus> {
+    return this.checkEntitlement(true);
+  }
+}

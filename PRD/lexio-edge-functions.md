@@ -1,5 +1,5 @@
 # 6. Edge Functions Register
-16 Edge Functions total. All deployed to api.lexio.dev/functions/v1/{name}.
+18 Edge Functions total. All deployed to api.lexio.dev/functions/v1/{name}.
 Function
 Trigger
 Purpose
@@ -44,9 +44,15 @@ Atomic promotion transaction: lock, update labels, update is_stable flag, invali
 submit-comparison
 POST - write scope
 Validates models and variables, checks concurrent limit, creates comparison record, publishes to QStash. Records user_id and api_key_id.
+run-tests
+POST - write scope (x-api-key or session JWT)
+SDK entry point for multi-model test execution. Accepts a list of prompt entries (by slug+tag, slug+version, or prompt_version_id) and a list of model IDs, then executes the full prompts × models matrix. **Sync path:** matrices of ≤ 4 total invocations are executed inline and results returned in the same HTTP response. **Async path:** matrices > 4 pairs, or when `async: true` is passed, creates a comparison record and enqueues to QStash via `run-comparison`; returns `{ run_id, status: "queued" }`. Enforces plan-level `modelsPerComparison` limit before any invocation. Performs entitlement + quota check (hard-cap enforcement via Redis snapshot). Supports `max_estimated_cost_usd` abort threshold to prevent runaway spend. On sync completion, fires `score-outputs` via QStash for each result if `evaluator: true`. Both paths write to `comparison_results` and `token_usage` with full idempotency guards (Stage 1: result existence check; Stage 2: `accounting_done` flag + `ON CONFLICT DO NOTHING` on `token_usage`).
+sdk-get-result
+GET or POST - read scope (x-api-key or session JWT)
+Retrieves the current state of a `run_id` (comparison ID) created by `run-tests` or `submit-comparison`. If the job is still `pending` or `running`, returns the status with an empty results array so the SDK can poll. On `complete` or `failed`, returns the full shaped result array: per-model output text, token counts (input/output/total), estimated cost, latency, evaluator score (composite + component scores), and invocation source (platform/byok). The response is org-scoped — a caller cannot retrieve a run_id belonging to a different organisation. Used by SDK methods `getResult()` and `waitForResult()`.
 run-comparison
 QStash callback only
-Loads `lx:{env}:models:active` from Redis (falls back to `model_configurations` DB if missing), resolves API keys, runs parallel LLM calls via invocation_url, writes results, triggers scoring, updates status. Also increments monthly invocation counter `lx:{env}:invocations:{org_id}:{year_month}` via Redis INCR for platform metrics.
+Loads `lx:{env}:models:active` from Redis (falls back to `model_configurations` DB if missing), resolves API keys (BYOK-or-platform via `_shared/providers.ts`), runs LLM calls via `invocation_url`, writes results, triggers scoring, updates status. Fully idempotent across QStash retries via two checkpointed stages: **Stage 1** — queries `comparison_results` for `(comparison_id, model_id)` before invoking the provider; skips the provider call if a result row already exists. The UNIQUE constraint on `(comparison_id, model_id)` ensures concurrent retries resolve to one winner via a 23505 conflict catch. **Stage 2** — checks `accounting_done` on the result row before writing to `token_usage` (with `ON CONFLICT DO NOTHING`) and incrementing Redis via an idempotent Lua script with a 7-day done-marker key (`lx:{env}:accounted:{result_id}`). Sets `accounting_done = true` after both writes. Records `invocation_source` as `platform` or `byok` on each result row. BYOK key is decrypted in-memory, passed directly to the HTTP call, and never stored, logged, or included in any response. Monthly invocation counter incremented only once per result via the Lua done-marker guard.
 score-outputs
 Internal - called by run-comparison
 Calls Claude Haiku for each output/criterion pair. Returns scored results.

@@ -1,0 +1,524 @@
+from __future__ import annotations
+import os
+import re
+import time
+from typing import Any
+
+import httpx
+
+from .cache import PromptCache
+from .errors import (
+    LexioAuthenticationError,
+    LexioEntitlementError,
+    LexioNetworkError,
+    LexioPromptNotFoundError,
+    LexioQuotaExceededError,
+    LexioRateLimitError,
+    LexioVariableInterpolationError,
+)
+from .models import (
+    ComparisonResponse,
+    EntitlementStatus,
+    EvaluatorScore,
+    PaginatedList,
+    PromptEntry,
+    PromptMetadata,
+    PromptResult,
+    RunTestsConfig,
+    TestResult,
+    TestRunResult,
+)
+from .retry import with_retry, async_with_retry
+
+DEFAULT_BASE_URL = "https://api.lexio.dev/functions/v1"
+DEFAULT_CACHE_MAX_AGE = 300
+DEFAULT_ENTITLEMENT_TTL = 60.0
+DEFAULT_TIMEOUT = 30.0
+SDK_VERSION = "1.0.0"
+
+
+def _parse_entitlement(raw: dict[str, Any]) -> EntitlementStatus:
+    return EntitlementStatus(
+        plan=raw.get("plan", "free"),
+        org_id=raw.get("org_id", ""),
+        team_id=raw.get("team_id"),
+        byok_enabled=raw.get("byok_enabled", False),
+        remaining_tokens=raw.get("remaining_tokens", 0),
+        reset_at=raw.get("reset_at", ""),
+        concurrent_comparisons_allowed=raw.get("concurrent_comparisons_allowed", 1),
+    )
+
+
+def _parse_test_result(r: dict[str, Any]) -> TestResult:
+    es = r.get("evaluator_score")
+    return TestResult(
+        prompt_slug=r.get("prompt_slug"),
+        prompt_version_id=r.get("prompt_version_id", ""),
+        prompt_tag=r.get("prompt_tag"),
+        model_id=r["model_id"],
+        output=r.get("output", ""),
+        input_tokens=r.get("input_tokens", 0),
+        output_tokens=r.get("output_tokens", 0),
+        total_tokens=r.get("total_tokens", 0),
+        estimated_cost_usd=float(r.get("estimated_cost_usd", 0)),
+        latency_ms=r.get("latency_ms", 0),
+        evaluator_score=EvaluatorScore(
+            composite_score=float(es["composite_score"]),
+            component_scores=es.get("component_scores", {}),
+        ) if es else None,
+        error_message=r.get("error_message"),
+        invocation_source=r.get("invocation_source", "platform"),
+    )
+
+
+def _parse_run_result(raw: dict[str, Any]) -> TestRunResult:
+    return TestRunResult(
+        run_id=raw["run_id"],
+        status=raw["status"],
+        results=[_parse_test_result(r) for r in raw.get("results", [])],
+    )
+
+
+def _raise_for_response(res: httpx.Response, path: str) -> None:
+    if res.status_code == 401:
+        raise LexioAuthenticationError()
+    if res.status_code == 402:
+        data = res.json() if res.content else {}
+        raise LexioQuotaExceededError(data.get("error", "Quota exceeded"), data)
+    if res.status_code == 403:
+        data = res.json() if res.content else {}
+        raise LexioEntitlementError(data.get("error", "Forbidden"))
+    if res.status_code == 404:
+        raise LexioPromptNotFoundError(path)
+    if res.status_code == 429:
+        retry_after_ms = int(float(res.headers.get("retry-after", "0")) * 1000)
+        raise LexioRateLimitError(retry_after_ms)
+    if res.is_error:
+        raise LexioNetworkError(f"Lexio API error {res.status_code}: {res.text[:500]}")
+
+
+class LexioClient:
+    """Synchronous Lexio SDK client."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str = DEFAULT_BASE_URL,
+        cache: bool = False,
+        cache_max_age: int = DEFAULT_CACHE_MAX_AGE,
+        entitlement_ttl: float = DEFAULT_ENTITLEMENT_TTL,
+        timeout: float = DEFAULT_TIMEOUT,
+    ):
+        key = api_key or os.environ.get("LEXIO_API_KEY")
+        if not key:
+            raise ValueError("LEXIO_API_KEY is required. Pass api_key or set the LEXIO_API_KEY env var.")
+        self._api_key = key
+        self._base_url = base_url.rstrip("/")
+        self._timeout = timeout
+        self._cache: PromptCache | None = PromptCache(cache_max_age) if cache else None
+        self._entitlement_ttl = entitlement_ttl
+        self._cached_entitlement: EntitlementStatus | None = None
+        self._entitlement_cached_at: float = 0.0
+        self._http = httpx.Client(
+            timeout=timeout,
+            headers={
+                "x-api-key": key,
+                "Content-Type": "application/json",
+                "X-Lexio-SDK-Version": SDK_VERSION,
+            },
+        )
+
+    def close(self) -> None:
+        self._http.close()
+
+    def __enter__(self) -> "LexioClient":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        params: dict[str, str] | None = None,
+    ) -> Any:
+        def _do() -> Any:
+            url = f"{self._base_url}{path}"
+            try:
+                res = self._http.request(method, url, json=body, params=params)
+            except httpx.TimeoutException as e:
+                raise LexioNetworkError(f"Request timed out: {e}") from e
+            except httpx.RequestError as e:
+                raise LexioNetworkError(str(e)) from e
+            _raise_for_response(res, path)
+            return res.json()
+
+        return with_retry(_do)
+
+    # ── Public methods ───────────────────────────────────────────────────────
+
+    def check_entitlement(self, force: bool = False) -> EntitlementStatus:
+        if (
+            not force
+            and self._cached_entitlement
+            and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
+        ):
+            return self._cached_entitlement
+        raw = self._request("GET", "/check-quotas")
+        result = _parse_entitlement(raw)
+        self._cached_entitlement = result
+        self._entitlement_cached_at = time.monotonic()
+        return result
+
+    def invalidate_entitlement(self) -> None:
+        self._cached_entitlement = None
+        self._entitlement_cached_at = 0.0
+
+    def get_prompt(
+        self,
+        slug: str,
+        *,
+        tag: str | None = None,
+        version: int | None = None,
+        variables: dict[str, str] | None = None,
+    ) -> PromptResult:
+        if self._cache:
+            cached = self._cache.get(slug, tag, version)
+            if cached:
+                return cached
+
+        params: dict[str, str] = {"slug": slug}
+        if tag:
+            params["tag"] = tag
+        if version is not None:
+            params["version"] = str(version)
+
+        raw = self._request("GET", "/sdk-fetch-prompt", params=params)
+
+        var_schema: dict[str, Any] = raw.get("variables", {})
+        required = [k for k, v in var_schema.items() if isinstance(v, dict) and v.get("required")]
+        missing = [k for k in required if not (variables or {}).get(k)]
+        if missing:
+            raise LexioVariableInterpolationError(missing)
+
+        text: str = raw.get("user_prompt_template", "")
+        for k, v in (variables or {}).items():
+            text = text.replace("{{" + k + "}}", v)
+
+        result = PromptResult(
+            slug=raw["slug"],
+            version=raw["version"],
+            tag=raw.get("tag"),
+            text=text,
+            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
+            cached_at=None,
+        )
+
+        if self._cache:
+            from datetime import datetime, timezone
+            self._cache.set(slug, raw.get("tag"), raw["version"], PromptResult(
+                **{**result.__dict__, "cached_at": datetime.now(timezone.utc).isoformat()}
+            ))
+
+        return result
+
+    def run_tests(self, config: RunTestsConfig) -> TestRunResult:
+        body: dict[str, Any] = {
+            "prompts": [
+                {
+                    "slug": p.slug,
+                    "prompt_version_id": p.prompt_version_id,
+                    "tag": p.tag,
+                    "version": p.version,
+                    "variables": p.variables,
+                }
+                for p in config.prompts
+            ],
+            "models": config.models,
+            "evaluator": config.evaluator,
+            "reference_answer": config.reference_answer,
+            "async": config.async_mode,
+            "idempotency_key": config.idempotency_key,
+            "max_estimated_cost_usd": config.max_estimated_cost_usd,
+        }
+        raw = self._request("POST", "/run-tests", body=body)
+        return _parse_run_result(raw)
+
+    def get_result(self, run_id: str) -> TestRunResult:
+        raw = self._request("GET", "/sdk-get-result", params={"run_id": run_id})
+        return _parse_run_result(raw)
+
+    def wait_for_result(
+        self,
+        run_id: str,
+        poll_interval: float = 2.0,
+        timeout: float = 120.0,
+    ) -> TestRunResult:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            result = self.get_result(run_id)
+            if result.status in ("complete", "failed"):
+                return result
+            time.sleep(poll_interval)
+        raise TimeoutError(f"wait_for_result timed out after {timeout}s for run {run_id}")
+
+    def submit_comparison(
+        self,
+        prompt_version_id: str,
+        variable_values: dict[str, str],
+        model_ids: list[str],
+    ) -> ComparisonResponse:
+        raw = self._request("POST", "/submit-comparison", body={
+            "prompt_version_id": prompt_version_id,
+            "variable_values": variable_values,
+            "model_ids": model_ids,
+        })
+        return ComparisonResponse(comparison_id=raw["comparison_id"], status=raw["status"])
+
+    def list_prompts(
+        self,
+        *,
+        tags: list[str] | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> PaginatedList:
+        params: dict[str, str] = {"page": str(page), "page_size": str(page_size)}
+        if tags:
+            params["tags"] = ",".join(tags)
+        raw = self._request("GET", "/sdk-list-prompts", params=params)
+        return PaginatedList(
+            data=[PromptMetadata(
+                slug=p["slug"],
+                latest_version=p["latest_version"],
+                tags=p.get("tags", []),
+                created_at=p["created_at"],
+                updated_at=p["updated_at"],
+            ) for p in raw.get("data", [])],
+            total=raw.get("total", 0),
+            page=raw.get("page", page),
+            page_size=raw.get("page_size", page_size),
+        )
+
+    def list_comparisons(self, prompt_slug: str | None = None, limit: int = 20) -> list[Any]:
+        params: dict[str, str] = {"limit": str(limit)}
+        if prompt_slug:
+            params["prompt_slug"] = prompt_slug
+        return self._request("GET", "/sdk-list-comparisons", params=params)
+
+    def get_quota_status(self) -> EntitlementStatus:
+        return self.check_entitlement(force=True)
+
+
+class AsyncLexioClient:
+    """Async Lexio SDK client (asyncio)."""
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str = DEFAULT_BASE_URL,
+        cache: bool = False,
+        cache_max_age: int = DEFAULT_CACHE_MAX_AGE,
+        entitlement_ttl: float = DEFAULT_ENTITLEMENT_TTL,
+        timeout: float = DEFAULT_TIMEOUT,
+    ):
+        key = api_key or os.environ.get("LEXIO_API_KEY")
+        if not key:
+            raise ValueError("LEXIO_API_KEY is required.")
+        self._api_key = key
+        self._base_url = base_url.rstrip("/")
+        self._timeout = timeout
+        self._cache: PromptCache | None = PromptCache(cache_max_age) if cache else None
+        self._entitlement_ttl = entitlement_ttl
+        self._cached_entitlement: EntitlementStatus | None = None
+        self._entitlement_cached_at: float = 0.0
+        self._http = httpx.AsyncClient(
+            timeout=timeout,
+            headers={
+                "x-api-key": key,
+                "Content-Type": "application/json",
+                "X-Lexio-SDK-Version": SDK_VERSION,
+            },
+        )
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def __aenter__(self) -> "AsyncLexioClient":
+        return self
+
+    async def __aexit__(self, *_: Any) -> None:
+        await self.aclose()
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        params: dict[str, str] | None = None,
+    ) -> Any:
+        async def _do() -> Any:
+            url = f"{self._base_url}{path}"
+            try:
+                res = await self._http.request(method, url, json=body, params=params)
+            except httpx.TimeoutException as e:
+                raise LexioNetworkError(f"Request timed out: {e}") from e
+            except httpx.RequestError as e:
+                raise LexioNetworkError(str(e)) from e
+            _raise_for_response(res, path)
+            return res.json()
+
+        return await async_with_retry(_do)
+
+    async def check_entitlement(self, force: bool = False) -> EntitlementStatus:
+        if (
+            not force
+            and self._cached_entitlement
+            and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
+        ):
+            return self._cached_entitlement
+        raw = await self._request("GET", "/check-quotas")
+        result = _parse_entitlement(raw)
+        self._cached_entitlement = result
+        self._entitlement_cached_at = time.monotonic()
+        return result
+
+    def invalidate_entitlement(self) -> None:
+        self._cached_entitlement = None
+        self._entitlement_cached_at = 0.0
+
+    async def get_prompt(
+        self,
+        slug: str,
+        *,
+        tag: str | None = None,
+        version: int | None = None,
+        variables: dict[str, str] | None = None,
+    ) -> PromptResult:
+        if self._cache:
+            cached = self._cache.get(slug, tag, version)
+            if cached:
+                return cached
+
+        params: dict[str, str] = {"slug": slug}
+        if tag:
+            params["tag"] = tag
+        if version is not None:
+            params["version"] = str(version)
+
+        raw = await self._request("GET", "/sdk-fetch-prompt", params=params)
+
+        var_schema: dict[str, Any] = raw.get("variables", {})
+        required = [k for k, v in var_schema.items() if isinstance(v, dict) and v.get("required")]
+        missing = [k for k in required if not (variables or {}).get(k)]
+        if missing:
+            raise LexioVariableInterpolationError(missing)
+
+        text: str = raw.get("user_prompt_template", "")
+        for k, v in (variables or {}).items():
+            text = text.replace("{{" + k + "}}", v)
+
+        result = PromptResult(
+            slug=raw["slug"],
+            version=raw["version"],
+            tag=raw.get("tag"),
+            text=text,
+            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
+            cached_at=None,
+        )
+
+        if self._cache:
+            from datetime import datetime, timezone
+            self._cache.set(slug, raw.get("tag"), raw["version"], PromptResult(
+                **{**result.__dict__, "cached_at": datetime.now(timezone.utc).isoformat()}
+            ))
+
+        return result
+
+    async def run_tests(self, config: RunTestsConfig) -> TestRunResult:
+        body: dict[str, Any] = {
+            "prompts": [
+                {
+                    "slug": p.slug,
+                    "prompt_version_id": p.prompt_version_id,
+                    "tag": p.tag,
+                    "version": p.version,
+                    "variables": p.variables,
+                }
+                for p in config.prompts
+            ],
+            "models": config.models,
+            "evaluator": config.evaluator,
+            "reference_answer": config.reference_answer,
+            "async": config.async_mode,
+            "idempotency_key": config.idempotency_key,
+            "max_estimated_cost_usd": config.max_estimated_cost_usd,
+        }
+        raw = await self._request("POST", "/run-tests", body=body)
+        return _parse_run_result(raw)
+
+    async def get_result(self, run_id: str) -> TestRunResult:
+        raw = await self._request("GET", "/sdk-get-result", params={"run_id": run_id})
+        return _parse_run_result(raw)
+
+    async def wait_for_result(
+        self,
+        run_id: str,
+        poll_interval: float = 2.0,
+        timeout: float = 120.0,
+    ) -> TestRunResult:
+        import asyncio
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            result = await self.get_result(run_id)
+            if result.status in ("complete", "failed"):
+                return result
+            await asyncio.sleep(poll_interval)
+        raise TimeoutError(f"wait_for_result timed out after {timeout}s for run {run_id}")
+
+    async def submit_comparison(
+        self,
+        prompt_version_id: str,
+        variable_values: dict[str, str],
+        model_ids: list[str],
+    ) -> ComparisonResponse:
+        raw = await self._request("POST", "/submit-comparison", body={
+            "prompt_version_id": prompt_version_id,
+            "variable_values": variable_values,
+            "model_ids": model_ids,
+        })
+        return ComparisonResponse(comparison_id=raw["comparison_id"], status=raw["status"])
+
+    async def list_prompts(
+        self,
+        *,
+        tags: list[str] | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> PaginatedList:
+        params: dict[str, str] = {"page": str(page), "page_size": str(page_size)}
+        if tags:
+            params["tags"] = ",".join(tags)
+        raw = await self._request("GET", "/sdk-list-prompts", params=params)
+        return PaginatedList(
+            data=[PromptMetadata(
+                slug=p["slug"],
+                latest_version=p["latest_version"],
+                tags=p.get("tags", []),
+                created_at=p["created_at"],
+                updated_at=p["updated_at"],
+            ) for p in raw.get("data", [])],
+            total=raw.get("total", 0),
+            page=raw.get("page", page),
+            page_size=raw.get("page_size", page_size),
+        )
+
+    async def list_comparisons(self, prompt_slug: str | None = None, limit: int = 20) -> list[Any]:
+        params: dict[str, str] = {"limit": str(limit)}
+        if prompt_slug:
+            params["prompt_slug"] = prompt_slug
+        return await self._request("GET", "/sdk-list-comparisons", params=params)
+
+    async def get_quota_status(self) -> EntitlementStatus:
+        return await self.check_entitlement(force=True)

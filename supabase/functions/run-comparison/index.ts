@@ -3,185 +3,251 @@ import { corsResponse, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { serviceClient } from "../_shared/auth.ts";
 import { verifyQStashSignature, publish } from "../_shared/qstash.ts";
 import * as redis from "../_shared/redis.ts";
-import { decryptByok } from "../_shared/crypto.ts";
-
-interface ModelConfig {
-  model_id: string;
-  provider: string;
-  invocation_url: string;
-  input_cost_per_1k: number;
-}
-
-async function getActiveModels(db: ReturnType<typeof serviceClient>): Promise<ModelConfig[]> {
-  const e = redis.env();
-  try {
-    const cached = await redis.get(`lx:${e}:models:active`);
-    if (cached) return JSON.parse(cached);
-  } catch { /* fall through to DB */ }
-
-  const { data } = await db
-    .schema("private" as never)
-    .from("model_configurations")
-    .select("model_id, provider, invocation_url, input_cost_per_1k")
-    .eq("is_active", true);
-  return data ?? [];
-}
-
-async function callLLM(
-  model: ModelConfig,
-  prompt: string,
-  orgId: string,
-  db: ReturnType<typeof serviceClient>,
-): Promise<{ output: string; inputTokens: number; outputTokens: number; latencyMs: number }> {
-  const start = Date.now();
-
-  // Resolve provider API key: prefer BYOK from org's api_keys
-  let apiKey: string | null = null;
-  const { data: byokKey } = await db
-    .schema("private" as never)
-    .from("api_keys")
-    .select("byok_encrypted_key, byok_provider")
-    .eq("organisation_id", orgId)
-    .eq("byok_provider", model.provider)
-    .is("revoked_at", null)
-    .limit(1)
-    .maybeSingle();
-
-  if (byokKey?.byok_encrypted_key) {
-    const { plaintext } = await decryptByok(byokKey.byok_encrypted_key);
-    apiKey = plaintext;
-  } else {
-    // Fall back to platform keys
-    const providerKeyMap: Record<string, string> = {
-      anthropic: "ANTHROPIC_API_KEY",
-      openai: "OPENAI_API_KEY",
-      google: "GOOGLE_API_KEY",
-    };
-    apiKey = Deno.env.get(providerKeyMap[model.provider] ?? "") ?? null;
-  }
-
-  if (!apiKey) throw new Error(`No API key available for provider ${model.provider}`);
-
-  const res = await fetch(model.invocation_url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: model.model_id, messages: [{ role: "user", content: prompt }], max_tokens: 4096 }),
-  });
-
-  if (!res.ok) throw new Error(`LLM call failed: ${res.status} ${await res.text()}`);
-
-  const data = await res.json();
-  const latencyMs = Date.now() - start;
-
-  // Normalize response across providers
-  const output = data.choices?.[0]?.message?.content ?? data.content?.[0]?.text ?? "";
-  const inputTokens = data.usage?.input_tokens ?? data.usage?.prompt_tokens ?? 0;
-  const outputTokens = data.usage?.output_tokens ?? data.usage?.completion_tokens ?? 0;
-
-  return { output, inputTokens, outputTokens, latencyMs };
-}
+import {
+  invokeModel,
+  resolveProviderKey,
+  loadModelConfigs,
+  idempotentIncr,
+  type InvokeResult,
+} from "../_shared/providers.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
   if (!verifyQStashSignature(req)) return errorResponse("Unauthorized", 401);
 
   try {
-    const { comparison_id, org_id, model_ids } = await req.json();
-    if (!comparison_id || !org_id || !model_ids?.length) return errorResponse("Missing required fields");
+    const { comparison_id, org_id } = await req.json();
+    if (!comparison_id || !org_id) return errorResponse("Missing comparison_id or org_id");
 
     const db = serviceClient();
+    const privateDb = db.schema("private" as never);
 
-    // Load comparison
-    const { data: comparison } = await db
-      .schema("private" as never)
+    // Load the comparison job
+    // @ts-ignore
+    const { data: comparison, error: cmpErr } = await privateDb
       .from("comparisons")
-      .select("*, prompt_versions(template, variable_schema)")
+      .select("id, organisation_id, model_ids, raw_prompt_text, variable_values, prompt_version_id, status, created_by_api_key_id, created_by_user_id")
       .eq("id", comparison_id)
       .eq("organisation_id", org_id)
       .single();
 
-    if (!comparison) return errorResponse("Comparison not found", 404);
+    if (cmpErr || !comparison) return errorResponse("Comparison not found", 404);
 
-    // Build final prompt text
-    let promptText: string = comparison.raw_prompt_text ?? "";
-    if (comparison.prompt_versions?.template) {
-      promptText = comparison.prompt_versions.template;
-      for (const [k, v] of Object.entries(comparison.variable_values ?? {})) {
-        promptText = promptText.replace(new RegExp(`\\{\\{${k}\\}\\}`, "g"), String(v));
+    // If already complete or failed (prior successful run), return early — idempotent
+    if (comparison.status === "complete" || comparison.status === "failed") {
+      return jsonResponse({ comparison_id, status: comparison.status });
+    }
+
+    // Mark running (safe to repeat — UPDATE is idempotent)
+    // @ts-ignore
+    await privateDb.from("comparisons").update({ status: "running" }).eq("id", comparison_id);
+
+    // Resolve prompt text
+    let systemPrompt: string | null = null;
+    let userPrompt = comparison.raw_prompt_text ?? "";
+    let promptVersionId: string | null = comparison.prompt_version_id ?? null;
+
+    if (promptVersionId) {
+      // @ts-ignore
+      const { data: pv } = await privateDb
+        .from("prompt_versions")
+        .select("system_prompt, user_prompt_template, variables, model_hint, max_tokens, temperature")
+        .eq("id", promptVersionId)
+        .single();
+
+      if (pv) {
+        systemPrompt = pv.system_prompt ?? null;
+        userPrompt = pv.user_prompt_template ?? "";
+        // Interpolate {{variable}} placeholders
+        for (const [k, v] of Object.entries(comparison.variable_values ?? {})) {
+          userPrompt = userPrompt.replaceAll(`{{${k}}}`, String(v));
+        }
       }
     }
 
-    // Update status to running
-    await db.schema("private" as never).from("comparisons").update({ status: "running" }).eq("id", comparison_id);
+    const activeModels = await loadModelConfigs(db);
+    const modelsToRun = activeModels.filter((m) => (comparison.model_ids as string[]).includes(m.model_id));
 
-    const activeModels = await getActiveModels(db);
-    const modelsToRun = activeModels.filter((m) => model_ids.includes(m.model_id));
+    if (!modelsToRun.length) {
+      // @ts-ignore
+      await privateDb.from("comparisons").update({ status: "failed" }).eq("id", comparison_id);
+      return errorResponse("No active models matched", 400);
+    }
 
-    // Run LLM calls in parallel
-    const results = await Promise.allSettled(
-      modelsToRun.map(async (model) => {
-        const { output, inputTokens, outputTokens, latencyMs } = await callLLM(model, promptText, org_id, db);
-        const costUsd = (inputTokens / 1000) * Number(model.input_cost_per_1k);
+    // Process each model with full idempotency checkpointing
+    const invocationResults: Array<{ modelId: string; resultId: string; status: string }> = [];
 
-        const invocationSource = (await db
-          .schema("private" as never)
-          .from("api_keys")
-          .select("id")
-          .eq("organisation_id", org_id)
-          .eq("byok_provider", model.provider)
-          .is("revoked_at", null)
-          .limit(1)
-          .maybeSingle()).data ? "byok" : "platform";
+    for (const model of modelsToRun) {
+      // ── Stage 1: Check if result already exists ──────────────────────────
+      // @ts-ignore
+      const { data: existingResult } = await privateDb
+        .from("comparison_results")
+        .select("id, output_text, input_tokens, output_tokens, cost_usd, accounting_done")
+        .eq("comparison_id", comparison_id)
+        .eq("model_id", model.model_id)
+        .maybeSingle();
 
-        const { data: result } = await db
-          .schema("private" as never)
+      let resultId: string;
+      let inputTokens: number;
+      let outputTokens: number;
+      let costUsd: number;
+      let invocationSource: "byok" | "platform";
+      let resultStatus: string;
+
+      if (existingResult?.output_text !== undefined && existingResult?.output_text !== null) {
+        // Already have a valid result — skip provider call entirely
+        resultId = existingResult.id;
+        inputTokens = existingResult.input_tokens;
+        outputTokens = existingResult.output_tokens;
+        costUsd = existingResult.cost_usd;
+        // Re-derive source for accounting without DB lookup (safe — accounting_done guards double-write)
+        invocationSource = "platform"; // conservative; accounting_done check below prevents re-billing
+        resultStatus = "existing";
+      } else {
+        // ── Invoke the provider ──────────────────────────────────────────
+        let invokeRes: InvokeResult;
+        let keySource: "byok" | "platform";
+        let errorMessage: string | null = null;
+
+        try {
+          const { key, source } = await resolveProviderKey(model.provider, org_id, privateDb);
+          keySource = source;
+          // key is used immediately and never stored — GC'd after this block
+          invokeRes = await invokeModel({
+            model,
+            systemPrompt,
+            userPrompt,
+            apiKey: key,
+          });
+          invocationSource = keySource;
+        } catch (err) {
+          // Provider call failed — write a failed result row so retry knows we tried
+          errorMessage = (err as Error).message;
+          invokeRes = { output: "", inputTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: 0, latencyMs: 0 };
+          invocationSource = "platform";
+        }
+
+        inputTokens = invokeRes.inputTokens;
+        outputTokens = invokeRes.outputTokens;
+        costUsd = invokeRes.costUsd;
+        resultStatus = errorMessage ? "failed" : "complete";
+
+        // INSERT result — ON CONFLICT (comparison_id, model_id) means concurrent retries
+        // that both passed the "existing?" check above will have one succeed and one fail.
+        // Catch the conflict and fall through as if the row already existed.
+        // @ts-ignore
+        const { data: inserted, error: insertErr } = await privateDb
           .from("comparison_results")
           .insert({
             comparison_id,
             model_id: model.model_id,
             invocation_source: invocationSource,
-            output_text: output,
+            output_text: invokeRes.output,
             input_tokens: inputTokens,
             output_tokens: outputTokens,
             cost_usd: costUsd,
-            latency_ms: latencyMs,
+            latency_ms: invokeRes.latencyMs,
+            error_message: errorMessage,
+            accounting_done: false,
           })
           .select("id")
-          .single();
+          .maybeSingle();
 
-        // Record billing event
-        await db.schema("private" as never).from("token_usage").insert({
+        if (insertErr) {
+          // Unique violation: another isolate wrote this result first — re-fetch
+          if (insertErr.code === "23505") {
+            // @ts-ignore
+            const { data: raceResult } = await privateDb
+              .from("comparison_results")
+              .select("id, input_tokens, output_tokens, cost_usd, accounting_done")
+              .eq("comparison_id", comparison_id)
+              .eq("model_id", model.model_id)
+              .single();
+            resultId = raceResult.id;
+            inputTokens = raceResult.input_tokens;
+            outputTokens = raceResult.output_tokens;
+            costUsd = raceResult.cost_usd;
+          } else {
+            // Real error — let QStash retry the whole job
+            throw new Error(`Failed to write result for ${model.model_id}: ${insertErr.message}`);
+          }
+        } else {
+          resultId = inserted!.id;
+        }
+        // pg_notify fires automatically via DB trigger on INSERT — Realtime update sent to frontend
+      }
+
+      // ── Stage 2: Token accounting (idempotent) ────────────────────────────
+      // @ts-ignore
+      const { data: resultForAccounting } = await privateDb
+        .from("comparison_results")
+        .select("accounting_done")
+        .eq("id", resultId!)
+        .single();
+
+      if (!resultForAccounting?.accounting_done && inputTokens > 0) {
+        // Write to token_usage — ON CONFLICT DO NOTHING prevents double-billing on retry
+        // @ts-ignore
+        await privateDb.from("token_usage").insert({
           organisation_id: org_id,
+          api_key_id: comparison.created_by_api_key_id ?? null,
+          user_id: comparison.created_by_user_id ?? null,
+          prompt_version_id: promptVersionId,
           comparison_id,
           model_id: model.model_id,
           input_tokens: inputTokens,
           output_tokens: outputTokens,
           cost_usd: costUsd,
-        });
+        }).onConflict("comparison_id, model_id").ignore();
 
-        // Kick off scoring
-        await publish("score-outputs", { result_id: result?.id, comparison_id, model_id: model.model_id }).catch(() => {});
+        // Idempotent Redis invocation counter via Lua done-marker
+        const e = redis.env();
+        const ym = new Date().toISOString().slice(0, 7).replace("-", "");
+        try {
+          await idempotentIncr(
+            `lx:${e}:invocations:${org_id}:${ym}`,
+            `lx:${e}:accounted:${resultId!}`,
+            inputTokens + outputTokens,
+          );
+        } catch { /* non-fatal — Postgres is the billing source of truth */ }
 
-        return result?.id;
-      }),
-    );
+        // Mark accounting done — all subsequent retries skip this block
+        // @ts-ignore
+        await privateDb.from("comparison_results")
+          .update({ accounting_done: true })
+          .eq("id", resultId!);
+      }
 
-    const failed = results.filter((r) => r.status === "rejected");
-    const allFailed = failed.length === modelsToRun.length;
+      invocationResults.push({ modelId: model.model_id, resultId: resultId!, status: resultStatus! });
 
-    await db.schema("private" as never).from("comparisons")
-      .update({ status: allFailed ? "failed" : "complete" })
-      .eq("id", comparison_id);
+      // Kick off scoring for this result (non-blocking — QStash handles delivery)
+      await publish("score-outputs", {
+        result_id: resultId!,
+        comparison_id,
+        model_id: model.model_id,
+      }, { retries: 3, deduplicationId: `score:${resultId!}` }).catch(() => {});
+    }
 
-    // Increment monthly invocation counter
-    const e = redis.env();
-    const ym = new Date().toISOString().slice(0, 7).replace("-", "");
-    try {
-      await redis.incr(`lx:${e}:invocations:${org_id}:${ym}`);
-    } catch { /* non-fatal */ }
+    const anySucceeded = invocationResults.some((r) => r.status !== "failed");
+    const finalStatus = anySucceeded ? "complete" : "failed";
 
-    return jsonResponse({ comparison_id, status: allFailed ? "failed" : "complete" });
-  } catch (e) {
-    return errorResponse((e as Error).message, 500);
+    // @ts-ignore
+    await privateDb.from("comparisons").update({
+      status: finalStatus,
+      completed_at: new Date().toISOString(),
+    }).eq("id", comparison_id);
+
+    // Trigger webhook delivery if org has active webhooks for comparison.complete
+    await publish("deliver-webhook", {
+      org_id,
+      event_type: "comparison.complete",
+      payload: { comparison_id, status: finalStatus },
+    }, { retries: 3 }).catch(() => {});
+
+    return jsonResponse({ comparison_id, status: finalStatus, results: invocationResults });
+  } catch (err) {
+    // Return 500 so QStash retries the job
+    console.error("[run-comparison] Fatal error:", (err as Error).message);
+    return errorResponse((err as Error).message, 500);
   }
 });

@@ -236,9 +236,9 @@ auth.ts, rate-limit.ts, providers.ts, crypto.ts, plan-defaults.ts
 /supabase/storage/
 model-configurations.json. Committed to git. Source of truth for model data.
 /sdk/typescript/
-TypeScript SDK. Published to npm as @lexio/sdk.
+TypeScript SDK. Published to npm as @lexio/sdk. Includes `lexio` CLI binary (bin/lexio).
 /sdk/python/
-Python SDK. Published to PyPI as lexio-sdk.
+Python SDK. Published to PyPI as lexio-sdk. Includes `lexio` CLI entry point (console_scripts).
 ## 7.2 Branch Strategy
 Branch
 Behaviour
