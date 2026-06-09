@@ -72,20 +72,17 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/signup"
-              className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 h-12 rounded-full text-[0.9375rem] font-semibold text-white transition-all hover:opacity-90 hover:shadow-lg"
-              style={{
-                background: "#1a1a1a",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.12)",
-              }}
+              className="flex items-center justify-center gap-1.5 w-full sm:w-auto px-5 h-9 rounded-md text-sm font-medium text-white transition-all hover:opacity-90"
+              style={{ background: "#3ecf8e" }}
             >
-              Get started for free
+              + Get started for free
             </Link>
             <Link
               href="/login"
-              className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 h-12 rounded-full text-[0.9375rem] font-medium border transition-all hover:bg-white hover:shadow-sm"
+              className="flex items-center justify-center w-full sm:w-auto px-5 h-9 rounded-md text-sm font-medium border transition-all hover:bg-white"
               style={{
-                color: "#1a1a1a",
-                borderColor: "#e0e0e0",
+                color: "#374151",
+                borderColor: "#d1d5db",
                 background: "rgba(255,255,255,0.6)",
               }}
             >
