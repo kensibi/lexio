@@ -100,8 +100,8 @@ export default function BillingPage() {
         <div className="flex items-start justify-between mb-4">
           <div>
             <p className="text-[11px] font-semibold text-[#9ca3af] uppercase tracking-wide mb-1">Current Plan</p>
-            <h2 className="text-[22px] font-semibold text-[#0f172a] capitalize">{plan}</h2>
-            <p className="text-[12px] text-[#6b7280]">
+            <h2 className="text-[22px] font-semibold text-[#ededed] capitalize">{plan}</h2>
+            <p className="text-[12px] text-[#71717a]">
               {plan === "free" ? "$0 / month forever · No credit card required" : "Billed monthly"}
             </p>
           </div>
@@ -110,7 +110,7 @@ export default function BillingPage() {
               {upgrading ? "Loading…" : "Upgrade to Pro"}
             </Button>
           ) : (
-            <Button onClick={handleManageBilling} disabled={upgrading} variant="outline" className="h-8 text-[12px] border-[#e5e7eb]">
+            <Button onClick={handleManageBilling} disabled={upgrading} variant="outline" className="h-8 text-[12px] border-[#2f2f2f]">
               {upgrading ? "Loading…" : "Manage billing →"}
             </Button>
           )}
@@ -124,8 +124,8 @@ export default function BillingPage() {
           ].map(m => (
             <div key={m.label}>
               <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-[#6b7280]">{m.label}</span>
-                {m.limit ? <span className="text-[#374151] font-medium">{m.used} / {m.limit}</span> : <span className="text-[#374151] font-medium">{m.used}</span>}
+                <span className="text-[#71717a]">{m.label}</span>
+                {m.limit ? <span className="text-[#d4d4d8] font-medium">{m.used} / {m.limit}</span> : <span className="text-[#d4d4d8] font-medium">{m.used}</span>}
               </div>
               {m.limit && <Progress value={m.pct} className={`h-1.5 ${m.pct >= 80 ? "[&>div]:bg-amber-400" : "[&>div]:bg-[#3ecf8e]"}`} />}
             </div>
@@ -134,23 +134,23 @@ export default function BillingPage() {
       </div>
 
       <div className="card-base overflow-hidden mb-5">
-        <div className="px-4 py-2.5 border-b border-[#e5e7eb]">
-          <h3 className="text-[12px] font-semibold text-[#374151]">Plan Comparison</h3>
+        <div className="px-4 py-2.5 border-b border-[#2f2f2f]">
+          <h3 className="text-[12px] font-semibold text-[#d4d4d8]">Plan Comparison</h3>
         </div>
-        <div className="grid grid-cols-3 divide-x divide-[#e5e7eb]">
+        <div className="grid grid-cols-3 divide-x divide-[#2f2f2f]">
           {PLANS.map(p => (
-            <div key={p.id} className={`p-5 ${p.id === plan ? "bg-[#f0fdf7]" : ""}`}>
+            <div key={p.id} className={`p-5 ${p.id === plan ? "bg-[#0d2b1e]" : ""}`}>
               <div className="flex items-center justify-between mb-1">
-                <h4 className="text-[14px] font-semibold text-[#0f172a]">{p.name}</h4>
+                <h4 className="text-[14px] font-semibold text-[#ededed]">{p.name}</h4>
                 {p.id === plan && (
-                  <span className="text-[10px] font-medium text-[#3ecf8e] bg-[#e6faf2] px-2 py-0.5 rounded">Current</span>
+                  <span className="text-[10px] font-medium text-[#3ecf8e] bg-[#0d2b1e] px-2 py-0.5 rounded">Current</span>
                 )}
               </div>
               <p className="text-[18px] font-semibold text-[#0f172a] mb-0.5">{p.price}</p>
               <p className="text-[11px] text-[#9ca3af] mb-4">{p.period}</p>
               <ul className="space-y-1.5 mb-4">
                 {p.features.map(f => (
-                  <li key={f} className="flex items-start gap-1.5 text-[11px] text-[#374151]">
+                  <li key={f} className="flex items-start gap-1.5 text-[11px] text-[#d4d4d8]">
                     <Check className="w-3 h-3 text-[#3ecf8e] mt-0.5 flex-shrink-0" />
                     {f}
                   </li>
@@ -169,7 +169,7 @@ export default function BillingPage() {
       <div className="card-base p-5">
         <h3 className="text-[12px] font-semibold text-[#374151] mb-1">Invoice History</h3>
         {plan === "free" ? (
-          <p className="text-[11px] text-[#9ca3af]">
+          <p className="text-[11px] text-[#52525b]">
             Invoice history is available for Pro and Team plans via the Stripe Customer Portal.{" "}
             <button onClick={() => handleUpgrade("pro")} className="text-[#3ecf8e] hover:underline">Upgrade to access →</button>
           </p>

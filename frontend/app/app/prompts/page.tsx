@@ -11,9 +11,9 @@ import { createClient } from "@/lib/supabase";
 import type { Prompt } from "@/types";
 
 const statusStyle: Record<string, string> = {
-  stable:   "bg-[#e6faf2] text-[#16a34a] border-0",
-  draft:    "bg-[#fef9c3] text-[#92400e] border-0",
-  archived: "bg-[#f3f4f6] text-[#6b7280] border-0",
+  stable:   "bg-[#0d2b1e] text-[#3ecf8e] border-0",
+  draft:    "bg-[#2d2510] text-[#f59e0b] border-0",
+  archived: "bg-[#2a2a2a] text-[#71717a] border-0",
 };
 
 export default function PromptsPage() {
@@ -60,7 +60,7 @@ export default function PromptsPage() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search prompts…"
-              className="pl-8 h-8 text-[12px] border-[#e5e7eb] focus:border-[#3ecf8e]"
+              className="pl-8 h-8 text-[12px] border-[#2f2f2f] focus:border-[#3ecf8e] bg-[#2a2a2a] text-[#ededed]"
             />
           </div>
           {allTags.length > 0 && (
@@ -71,7 +71,7 @@ export default function PromptsPage() {
                   key={tag}
                   onClick={() => setActiveTag(activeTag === tag ? null : tag)}
                   className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
-                    activeTag === tag ? "bg-[#3ecf8e] text-white" : "bg-[#f1f5f9] text-[#6b7280] hover:bg-[#e5e7eb]"
+                    activeTag === tag ? "bg-[#3ecf8e] text-white" : "bg-[#2a2a2a] text-[#71717a] hover:bg-[#333333]"
                   }`}
                 >
                   {tag}
@@ -90,11 +90,11 @@ export default function PromptsPage() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="w-10 h-10 rounded-full bg-[#f1f5f9] flex items-center justify-center mb-3">
-              <FileText className="w-5 h-5 text-[#9ca3af]" />
+            <div className="w-10 h-10 rounded-full bg-[#2a2a2a] flex items-center justify-center mb-3">
+              <FileText className="w-5 h-5 text-[#52525b]" />
             </div>
-            <p className="text-[13px] font-medium text-[#374151] mb-1">No prompts yet</p>
-            <p className="text-[12px] text-[#9ca3af] mb-4">Create your first prompt to get started.</p>
+            <p className="text-[13px] font-medium text-[#d4d4d8] mb-1">No prompts yet</p>
+            <p className="text-[12px] text-[#52525b] mb-4">Create your first prompt to get started.</p>
             <Link href="/app/prompts/new">
               <Button className="h-7 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white gap-1.5">
                 <Plus className="w-3.5 h-3.5" /> New Prompt
@@ -104,25 +104,25 @@ export default function PromptsPage() {
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#e5e7eb]">
+              <tr className="border-b border-[#2f2f2f]">
                 {["Prompt", "Tags", "Status", "Versions", "Updated"].map(h => (
-                  <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[#9ca3af] uppercase tracking-wide">{h}</th>
+                  <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[#52525b] uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {filtered.map((p, i) => (
-                <tr key={p.id} className={`border-b border-[#f1f5f9] hover:bg-[#f8f9fa] cursor-pointer ${i % 2 === 0 ? "" : "bg-[#fafafa]"}`}>
+                <tr key={p.id} className={`border-b border-[#2a2a2a] hover:bg-[#2a2a2a] cursor-pointer ${i % 2 === 0 ? "" : "bg-[#1e1e1e]"}`}>
                   <td className="px-4 py-3">
                     <Link href={`/app/prompts/${p.slug}`} className="block">
-                      <div className="text-[13px] font-medium text-[#0f172a] hover:text-[#3ecf8e]">{p.name}</div>
-                      <div className="text-[11px] font-mono text-[#9ca3af] mt-0.5">{p.slug}</div>
+                      <div className="text-[13px] font-medium text-[#ededed] hover:text-[#3ecf8e]">{p.name}</div>
+                      <div className="text-[11px] font-mono text-[#52525b] mt-0.5">{p.slug}</div>
                     </Link>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-1 flex-wrap">
                       {(p.tags ?? []).map(t => (
-                        <span key={t} className="px-1.5 py-0.5 rounded text-[10px] bg-[#f1f5f9] text-[#6b7280]">{t}</span>
+                        <span key={t} className="px-1.5 py-0.5 rounded text-[10px] bg-[#2a2a2a] text-[#71717a]">{t}</span>
                       ))}
                     </div>
                   </td>

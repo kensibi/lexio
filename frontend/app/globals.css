@@ -47,24 +47,24 @@
 
 /* ── Lexio Token Overrides ────────────────────────────────────────────── */
 :root {
-  /* Lexio palette */
-  --background:           #f8f9fa;
-  --foreground:           #0f172a;
-  --card:                 #ffffff;
-  --card-foreground:      #0f172a;
-  --popover:              #ffffff;
-  --popover-foreground:   #0f172a;
+  /* Lexio dark palette — Supabase-style */
+  --background:           #1c1c1c;
+  --foreground:           #ededed;
+  --card:                 #242424;
+  --card-foreground:      #ededed;
+  --popover:              #2a2a2a;
+  --popover-foreground:   #ededed;
   --primary:              #3ecf8e;
   --primary-foreground:   #ffffff;
-  --secondary:            #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted:                #f1f5f9;
-  --muted-foreground:     #6b7280;
-  --accent:               #f1f5f9;
-  --accent-foreground:    #0f172a;
+  --secondary:            #2a2a2a;
+  --secondary-foreground: #ededed;
+  --muted:                #2a2a2a;
+  --muted-foreground:     #71717a;
+  --accent:               #2a2a2a;
+  --accent-foreground:    #ededed;
   --destructive:          #cc4b4b;
-  --border:               #e5e7eb;
-  --input:                #e5e7eb;
+  --border:               #2f2f2f;
+  --input:                #2f2f2f;
   --ring:                 #3ecf8e;
 
   /* Charts */
@@ -91,7 +91,7 @@
   --lexio-emerald-hover: #2db97d;
   --lexio-sidebar:       #1c1c1c;
   --lexio-sidebar-hover: #2a2a2a;
-  --lexio-card-border:   #e5e7eb;
+  --lexio-card-border:   #2f2f2f;
   --lexio-muted:         #6b7280;
   --lexio-subtle:        #9ca3af;
   --lexio-warning:       #f59e0b;
@@ -126,8 +126,8 @@
   /* Scrollbars */
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  ::-webkit-scrollbar-thumb { background: #3f3f3f; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #52525b; }
 }
 
 /* ── Utilities ─────────────────────────────────────────────────────────── */
@@ -143,7 +143,7 @@
 
   /* Auth page */
   .auth-bg {
-    background: #0f0f0f;
+    background: #1c1c1c;
     min-height: 100vh;
   }
 

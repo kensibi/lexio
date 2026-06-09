@@ -17,9 +17,9 @@ import type { ApiKey } from "@/types";
 type Scope = "read" | "write" | "admin";
 
 const scopeStyle: Record<Scope, string> = {
-  read:  "bg-[#eff6ff] text-[#2563eb] border-0",
-  write: "bg-[#f0fdf7] text-[#16a34a] border-0",
-  admin: "bg-[#fef9c3] text-[#92400e] border-0",
+  read:  "bg-[#0d1a2d] text-[#60a5fa] border-0",
+  write: "bg-[#0d2b1e] text-[#3ecf8e] border-0",
+  admin: "bg-[#2d2510] text-[#f59e0b] border-0",
 };
 
 export default function ApiKeysPage() {
@@ -129,13 +129,13 @@ export default function ApiKeysPage() {
         ) : keys.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <Key className="w-8 h-8 text-[#d1d5db] mb-3" />
-            <p className="text-[13px] font-medium text-[#374151]">No API keys</p>
-            <p className="text-[12px] text-[#9ca3af]">Generate a key to access the Lexio API and SDK</p>
+            <p className="text-[13px] font-medium text-[#d4d4d8]">No API keys</p>
+            <p className="text-[12px] text-[#52525b]">Generate a key to access the Lexio API and SDK</p>
           </div>
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#e5e7eb]">
+              <tr className="border-b border-[#2f2f2f]">
                 {["Name", "Prefix", "Scopes", "Last used", "Created", ""].map(h => (
                   <th key={h} className="px-4 py-2 text-left text-[10px] font-semibold text-[#9ca3af] uppercase tracking-wide">{h}</th>
                 ))}
@@ -144,7 +144,7 @@ export default function ApiKeysPage() {
             <tbody>
               {keys.map((k, i) => (
                 <tr key={k.id} className={`border-b border-[#f1f5f9] ${i % 2 === 0 ? "" : "bg-[#fafafa]"}`}>
-                  <td className="px-4 py-3 text-[12px] font-medium text-[#0f172a]">{k.name}</td>
+                  <td className="px-4 py-3 text-[12px] font-medium text-[#ededed]">{k.name}</td>
                   <td className="px-4 py-3 text-[11px] font-mono text-[#6b7280]">{k.key_prefix}•••</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-1">
@@ -188,7 +188,7 @@ export default function ApiKeysPage() {
                   <label key={s} className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={selectedScopes.has(s)} onChange={() => toggleScope(s)} className="w-3.5 h-3.5 accent-[#3ecf8e]" />
                     <span className="text-[12px] text-[#374151] capitalize">{s}</span>
-                    {s === "admin" && <span className="text-[10px] text-[#9ca3af]">(implies write)</span>}
+                    {s === "admin" && <span className="text-[10px] text-[#52525b]">(implies write)</span>}
                   </label>
                 ))}
               </div>
@@ -208,16 +208,16 @@ export default function ApiKeysPage() {
         <DialogContent className="max-w-[440px]">
           <DialogHeader><DialogTitle className="text-[15px]">Your API Key</DialogTitle></DialogHeader>
           <div className="py-2 space-y-3">
-            <div className="p-3 rounded border border-[#e5e7eb] bg-[#f8f9fa] flex items-center gap-2">
+            <div className="p-3 rounded border border-[#2f2f2f] bg-[#f8f9fa] flex items-center gap-2">
               <code className="text-[11px] font-mono text-[#374151] flex-1 break-all">{newKeyValue}</code>
-              <Button onClick={handleCopy} variant="outline" className="h-7 w-7 p-0 flex-shrink-0 border-[#e5e7eb]">
-                {copied ? <Check className="w-3.5 h-3.5 text-[#3ecf8e]" /> : <Copy className="w-3.5 h-3.5 text-[#9ca3af]" />}
+              <Button onClick={handleCopy} variant="outline" className="h-7 w-7 p-0 flex-shrink-0 border-[#2f2f2f]">
+                {copied ? <Check className="w-3.5 h-3.5 text-[#3ecf8e]" /> : <Copy className="w-3.5 h-3.5 text-[#52525b]" />}
               </Button>
             </div>
             <p className="text-[11px] text-[#cc4b4b] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#cc4b4b] pulse-dot" />
               This key will not be shown again. Copy it now.
-              {countdown > 0 && <span className="ml-auto text-[#9ca3af]">{countdown}s</span>}
+              {countdown > 0 && <span className="ml-auto text-[#52525b]">{countdown}s</span>}
             </p>
           </div>
           <DialogFooter>

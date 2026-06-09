@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const plan: Plan = "free";
 
   return (
-    <div className="flex h-screen bg-[#f8f9fa] overflow-hidden">
+    <div className="flex h-screen bg-[#1c1c1c] overflow-hidden">
       <Sidebar
         orgName={orgName}
         plan={plan}

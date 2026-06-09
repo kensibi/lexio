@@ -48,17 +48,17 @@ export default async function DashboardPage() {
       </div>
 
       <div className="card-base">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-[#e5e7eb]">
-          <h3 className="text-[13px] font-semibold text-[#0f172a]">Recent Comparisons</h3>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-[#2f2f2f]">
+          <h3 className="text-[13px] font-semibold text-[#ededed]">Recent Comparisons</h3>
           <Link href="/app/compare" className="text-[11px] text-[#3ecf8e] hover:underline">View all →</Link>
         </div>
         {recent.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="w-10 h-10 rounded-full bg-[#f1f5f9] flex items-center justify-center mb-3">
-              <GitCompare className="w-5 h-5 text-[#9ca3af]" />
+            <div className="w-10 h-10 rounded-full bg-[#2a2a2a] flex items-center justify-center mb-3">
+              <GitCompare className="w-5 h-5 text-[#52525b]" />
             </div>
-            <p className="text-[13px] font-medium text-[#374151] mb-1">No comparisons yet</p>
-            <p className="text-[12px] text-[#9ca3af] mb-4">Run your first comparison to see results here.</p>
+            <p className="text-[13px] font-medium text-[#d4d4d8] mb-1">No comparisons yet</p>
+            <p className="text-[12px] text-[#52525b] mb-4">Run your first comparison to see results here.</p>
             <Link href="/app/compare" className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3ecf8e] text-white text-[12px] hover:bg-[#2db97d] transition-colors">
               <Plus className="w-3.5 h-3.5" /> New comparison
             </Link>
@@ -66,9 +66,9 @@ export default async function DashboardPage() {
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#e5e7eb]">
+              <tr className="border-b border-[#2f2f2f]">
                 {["Models", "Status", "Created", "Duration"].map(h => (
-                  <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[#9ca3af] uppercase tracking-wide">{h}</th>
+                  <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[#52525b] uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -78,17 +78,17 @@ export default async function DashboardPage() {
                   ? `${((new Date(c.completed_at).getTime() - new Date(c.created_at).getTime()) / 1000).toFixed(1)}s`
                   : "—";
                 return (
-                  <tr key={c.id} className={`border-b border-[#f1f5f9] hover:bg-[#f8f9fa] ${i % 2 === 0 ? "" : "bg-[#fafafa]"}`}>
-                    <td className="px-4 py-3 text-[12px] text-[#374151]">{(c.model_ids ?? []).join(", ") || "—"}</td>
+                  <tr key={c.id} className={`border-b border-[#2a2a2a] hover:bg-[#2a2a2a] ${i % 2 === 0 ? "" : "bg-[#1e1e1e]"}`}>
+                    <td className="px-4 py-3 text-[12px] text-[#d4d4d8]">{(c.model_ids ?? []).join(", ") || "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`text-[11px] px-2 py-0.5 rounded ${
-                        c.status === "complete" ? "bg-[#e6faf2] text-[#16a34a]" :
-                        c.status === "failed"   ? "bg-red-50 text-[#cc4b4b]" :
-                                                  "bg-[#fef9c3] text-[#92400e]"
+                        c.status === "complete" ? "bg-[#0d2b1e] text-[#3ecf8e]" :
+                        c.status === "failed"   ? "bg-[#2d1a1a] text-[#cc4b4b]" :
+                                                  "bg-[#2d2510] text-[#f59e0b]"
                       }`}>{c.status}</span>
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-[#6b7280]">{new Date(c.created_at).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-[11px] text-[#6b7280]">{dur}</td>
+                    <td className="px-4 py-3 text-[11px] text-[#71717a]">{new Date(c.created_at).toLocaleString()}</td>
+                    <td className="px-4 py-3 text-[11px] text-[#71717a]">{dur}</td>
                   </tr>
                 );
               })}

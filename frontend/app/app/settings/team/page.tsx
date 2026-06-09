@@ -19,10 +19,10 @@ import { callFunction } from "@/lib/api";
 import type { Role, TeamMember, Organisation } from "@/types";
 
 const roleStyle: Record<Role, string> = {
-  owner:  "bg-[#e6faf2] text-[#16a34a] border-0",
-  admin:  "bg-[#eff6ff] text-[#2563eb] border-0",
-  member: "bg-[#f3f4f6] text-[#374151] border-0",
-  viewer: "bg-[#f9fafb] text-[#9ca3af] border-0",
+  owner:  "bg-[#0d2b1e] text-[#3ecf8e] border-0",
+  admin:  "bg-[#0d1a2d] text-[#60a5fa] border-0",
+  member: "bg-[#2a2a2a] text-[#d4d4d8] border-0",
+  viewer: "bg-[#1e1e1e] text-[#52525b] border-0",
 };
 
 export default function TeamPage() {
@@ -117,7 +117,7 @@ export default function TeamPage() {
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#e5e7eb]">
+              <tr className="border-b border-[#2f2f2f]">
                 {["Member", "Role", "Joined", ""].map(h => (
                   <th key={h} className="px-4 py-2 text-left text-[10px] font-semibold text-[#9ca3af] uppercase tracking-wide">{h}</th>
                 ))}
@@ -134,7 +134,7 @@ export default function TeamPage() {
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <p className="text-[12px] font-medium text-[#0f172a]">{m.display_name ?? m.email.split("@")[0]}</p>
+                        <p className="text-[12px] font-medium text-[#ededed]">{m.display_name ?? m.email.split("@")[0]}</p>
                         <p className="text-[11px] text-[#9ca3af]">{m.email}</p>
                       </div>
                     </div>

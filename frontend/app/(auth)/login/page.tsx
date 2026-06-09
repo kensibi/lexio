@@ -48,9 +48,9 @@ export default function LoginPage() {
         <LexioLogo size="lg" />
       </div>
 
-      <div className="w-full max-w-[400px] bg-white rounded-lg border border-[#e5e7eb] shadow-sm p-8 animate-fade-in">
-        <h1 className="text-[15px] font-semibold text-[#0f172a] mb-1">Sign in to Lexio</h1>
-        <p className="text-[12px] text-[#6b7280] mb-6">Welcome back. Sign in to your account.</p>
+      <div className="w-full max-w-[400px] bg-[#242424] rounded-lg border border-[#2f2f2f] p-8 animate-fade-in">
+        <h1 className="text-[15px] font-semibold text-[#ededed] mb-1">Sign in to Lexio</h1>
+        <p className="text-[12px] text-[#71717a] mb-6">Welcome back. Sign in to your account.</p>
 
         {error && (
           <div className="mb-4 px-3 py-2 rounded bg-red-50 border border-red-200 text-[12px] text-[#cc4b4b]">
@@ -69,28 +69,28 @@ export default function LoginPage() {
 
         <div className="relative my-5">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#e5e7eb]" />
+            <div className="w-full border-t border-[#2f2f2f]" />
           </div>
           <div className="relative flex justify-center">
-            <span className="bg-white px-3 text-[11px] text-[#9ca3af] uppercase tracking-wide">or</span>
+            <span className="bg-[#242424] px-3 text-[11px] text-[#9ca3af] uppercase tracking-wide">or</span>
           </div>
         </div>
 
         <form onSubmit={handleEmail} className="space-y-4">
           <div>
-            <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Email address</Label>
+            <Label className="text-[12px] font-medium text-[#d4d4d8] mb-1.5 block">Email address</Label>
             <Input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="you@company.com"
               required
-              className="h-9 text-[13px] border-[#d1d5db] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] rounded-[6px]"
+              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#2a2a2a] text-[#ededed] rounded-[6px]"
             />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <Label className="text-[12px] font-medium text-[#374151]">Password</Label>
+              <Label className="text-[12px] font-medium text-[#d4d4d8]">Password</Label>
               <Link href="/reset-password" className="text-[11px] text-[#3ecf8e] hover:underline">
                 Forgot password?
               </Link>
@@ -101,7 +101,7 @@ export default function LoginPage() {
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="h-9 text-[13px] border-[#d1d5db] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] rounded-[6px]"
+              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#2a2a2a] text-[#ededed] rounded-[6px]"
             />
           </div>
           <Button
@@ -113,7 +113,7 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-[12px] text-[#6b7280]">
+        <p className="mt-5 text-center text-[12px] text-[#71717a]">
           Don&apos;t have an account?{" "}
           <Link href="/signup" className="text-[#3ecf8e] hover:underline">
             Create an account
