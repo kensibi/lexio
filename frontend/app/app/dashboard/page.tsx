@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { Zap, Activity, GitCompare, DollarSign, Plus, AlertTriangle } from "lucide-react";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { MetricCard } from "@/components/dashboard/MetricCard";
+import { Zap, GitCompare, DollarSign, TrendingUp, Plus, AlertTriangle, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase-server";
 
 function fmtTokens(n: number) {
@@ -25,7 +23,7 @@ export default async function DashboardPage() {
     supabase.schema("api" as never).from("my_comparisons")
       .select("id, status, model_ids, created_at, completed_at")
       .order("created_at" as never, { ascending: false })
-      .limit(5),
+      .limit(8),
   ]);
 
   type UsageRow = { input_tokens: number; output_tokens: number; cost_usd: number };
@@ -36,73 +34,136 @@ export default async function DashboardPage() {
   type CompRow = { id: string; status: string; model_ids: string[]; created_at: string; completed_at: string | null };
   const recent = (recentRes.data ?? []) as CompRow[];
 
-  // Detect regression: last two complete comparisons where latest has lower avg score
-  const lastTwo = recent.filter(c => c.status === "complete").slice(0, 2);
-  const hasRegression = false; // score data fetched per-comparison; flag for future
+  const metrics = [
+    { label: "Tokens this month", value: totalTokens > 0 ? fmtTokens(totalTokens) : "—", sub: "input + output", icon: Zap, color: "#3ecf8e" },
+    { label: "Monthly cost",      value: totalCost > 0 ? `$${totalCost.toFixed(2)}` : "$0.00", sub: "estimated total", icon: DollarSign, color: "#60a5fa" },
+    { label: "Active runs",       value: String(activeCount), sub: "running now", icon: TrendingUp, color: "#f59e0b" },
+    { label: "Total comparisons", value: String(recent.length), sub: "last 8 shown", icon: GitCompare, color: "#a78bfa" },
+  ];
+
+  const hasRecentFailure = recent[0]?.status === "failed";
 
   return (
     <div className="p-6 animate-fade-in">
-      <PageHeader title="Dashboard" description="Overview of your organisation's usage and activity" />
+      {/* Page title */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-[20px] font-light tracking-tight" style={{ color: "#f0f0f0" }}>Dashboard</h1>
+          <p className="text-[12px] mt-0.5" style={{ color: "#606060" }}>Overview of your organisation's usage and activity</p>
+        </div>
+        <Link
+          href="/app/compare"
+          className="flex items-center gap-1.5 h-8 px-4 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+          style={{ background: "#3ecf8e" }}
+        >
+          <Plus className="w-3.5 h-3.5" /> New comparison
+        </Link>
+      </div>
 
-      {recent.length >= 2 && recent[0].status === "failed" && (
-        <div className="mb-5 flex items-center gap-3 px-4 py-3 rounded-lg border" style={{ background: "rgba(245,158,11,0.08)", borderColor: "rgba(245,158,11,0.25)" }}>
+      {/* Regression alert */}
+      {hasRecentFailure && (
+        <div
+          className="mb-5 flex items-center gap-3 px-4 py-3 rounded-lg border animate-fade-in-fast"
+          style={{ background: "rgba(245,158,11,0.07)", borderColor: "rgba(245,158,11,0.2)" }}
+        >
           <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: "#f59e0b" }} />
-          <p className="text-[12px]" style={{ color: "#d4d4d8" }}>
-            Your most recent comparison <span style={{ color: "#f59e0b" }}>failed</span>.{" "}
-            <Link href={`/app/compare/${recent[0].id}`} className="underline hover:opacity-80" style={{ color: "#3ecf8e" }}>View details →</Link>
+          <p className="text-[12px]" style={{ color: "#a0a0a0" }}>
+            Most recent comparison <span style={{ color: "#f59e0b" }}>failed</span>.{" "}
+            <Link href={`/app/compare/${recent[0].id}`} className="underline" style={{ color: "#3ecf8e" }}>View details →</Link>
           </p>
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-4 mb-6">
-        <MetricCard label="Tokens this month" value={totalTokens > 0 ? fmtTokens(totalTokens) : "—"} icon={Zap} subtitle={totalTokens > 0 ? "input + output" : "No data yet"} />
-        <MetricCard label="Monthly cost" value={totalCost > 0 ? `$${totalCost.toFixed(2)}` : "$0.00"} icon={DollarSign} subtitle="Estimated total" />
-        <MetricCard label="Active comparisons" value={String(activeCount)} icon={GitCompare} subtitle="Running right now" />
-        <MetricCard label="Comparisons run" value={String(recent.length > 0 ? "See below" : "0")} icon={Activity} subtitle="Last 5 shown" />
+      {/* Hero metrics */}
+      <div className="grid grid-cols-4 gap-3 mb-6 stagger">
+        {metrics.map(m => {
+          const Icon = m.icon;
+          return (
+            <div
+              key={m.label}
+              className="animate-fade-in rounded-xl p-5 border"
+              style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[11px] font-medium uppercase tracking-widest" style={{ color: "#505050" }}>
+                  {m.label}
+                </span>
+                <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${m.color}15` }}>
+                  <Icon className="w-3.5 h-3.5" style={{ color: m.color }} />
+                </div>
+              </div>
+              <div className="text-[26px] font-light tracking-tight" style={{ color: "#f0f0f0" }}>{m.value}</div>
+              <p className="text-[11px] mt-1" style={{ color: "#505050" }}>{m.sub}</p>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="card-base">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-[#2f2f2f]">
-          <h3 className="text-[13px] font-semibold text-[#ededed]">Recent Comparisons</h3>
-          <Link href="/app/compare" className="text-[11px] text-[#3ecf8e] hover:underline">View all →</Link>
+      {/* Recent comparisons */}
+      <div className="rounded-xl border overflow-hidden" style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}>
+        <div className="flex items-center justify-between px-5 py-3.5 border-b" style={{ borderColor: "#2d2d2d" }}>
+          <h3 className="text-[13px] font-medium" style={{ color: "#e0e0e0" }}>Recent Comparisons</h3>
+          <Link href="/app/compare" className="flex items-center gap-1 text-[11px] transition-opacity hover:opacity-70" style={{ color: "#3ecf8e" }}>
+            View all <ArrowRight className="w-3 h-3" />
+          </Link>
         </div>
+
         {recent.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="w-10 h-10 rounded-full bg-[#2a2a2a] flex items-center justify-center mb-3">
-              <GitCompare className="w-5 h-5 text-[#52525b]" />
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style={{ background: "#242424" }}>
+              <GitCompare className="w-5 h-5" style={{ color: "#404040" }} />
             </div>
-            <p className="text-[13px] font-medium text-[#d4d4d8] mb-1">No comparisons yet</p>
-            <p className="text-[12px] text-[#52525b] mb-4">Run your first comparison to see results here.</p>
-            <Link href="/app/compare" className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#3ecf8e] text-white text-[12px] hover:bg-[#2db97d] transition-colors">
+            <p className="text-[13px] font-medium mb-1" style={{ color: "#e0e0e0" }}>No comparisons yet</p>
+            <p className="text-[12px] mb-5" style={{ color: "#505050" }}>Run your first comparison to see results here.</p>
+            <Link
+              href="/app/compare"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+              style={{ background: "#3ecf8e" }}
+            >
               <Plus className="w-3.5 h-3.5" /> New comparison
             </Link>
           </div>
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#2f2f2f]">
+              <tr style={{ borderBottom: "1px solid #252525" }}>
                 {["Models", "Status", "Created", "Duration"].map(h => (
-                  <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[#52525b] uppercase tracking-wide">{h}</th>
+                  <th key={h} className="px-5 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest" style={{ color: "#404040" }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {recent.map((c, i) => {
+              {recent.map((c) => {
                 const dur = c.completed_at
                   ? `${((new Date(c.completed_at).getTime() - new Date(c.created_at).getTime()) / 1000).toFixed(1)}s`
                   : "—";
                 return (
-                  <tr key={c.id} className={`border-b border-[#2a2a2a] hover:bg-[#2a2a2a] ${i % 2 === 0 ? "" : "bg-[#1e1e1e]"}`}>
-                    <td className="px-4 py-3 text-[12px] text-[#d4d4d8]">{(c.model_ids ?? []).join(", ") || "—"}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-[11px] px-2 py-0.5 rounded ${
-                        c.status === "complete" ? "bg-[#0d2b1e] text-[#3ecf8e]" :
-                        c.status === "failed"   ? "bg-[#2d1a1a] text-[#cc4b4b]" :
-                                                  "bg-[#2d2510] text-[#f59e0b]"
-                      }`}>{c.status}</span>
+                  <tr
+                    key={c.id}
+                    className="row-hover border-b cursor-pointer"
+                    style={{ borderColor: "#212121" }}
+                  >
+                    <td className="px-5 py-3">
+                      <Link href={`/app/compare/${c.id}`} className="text-[12px] font-medium" style={{ color: "#d0d0d0" }}>
+                        {(c.model_ids ?? []).join(" · ") || "—"}
+                      </Link>
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-[#71717a]">{new Date(c.created_at).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-[11px] text-[#71717a]">{dur}</td>
+                    <td className="px-5 py-3">
+                      <span
+                        className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+                        style={
+                          c.status === "complete" ? { background: "rgba(62,207,142,0.1)", color: "#3ecf8e" } :
+                          c.status === "failed"   ? { background: "rgba(204,75,75,0.1)", color: "#cc4b4b" } :
+                                                    { background: "rgba(245,158,11,0.1)", color: "#f59e0b" }
+                        }
+                      >
+                        {c.status}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-[11px]" style={{ color: "#606060" }}>
+                      {new Date(c.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3 text-[11px] font-mono" style={{ color: "#606060" }}>{dur}</td>
                   </tr>
                 );
               })}

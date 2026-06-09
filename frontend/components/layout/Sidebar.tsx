@@ -5,13 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
   Key, Webhook, Users, CreditCard, ExternalLink,
-  ChevronDown, LogOut, Settings
+  LogOut, ChevronDown,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -31,17 +31,17 @@ const mainNav: NavItem[] = [
 ];
 
 const settingsNav: NavItem[] = [
-  { href: "/app/settings/api-keys", label: "API Keys", icon: Key },
+  { href: "/app/settings/api-keys", label: "API Keys",  icon: Key },
   { href: "/app/settings/webhooks", label: "Webhooks",  icon: Webhook },
   { href: "/app/settings/team",     label: "Team",      icon: Users },
   { href: "/app/settings/billing",  label: "Billing",   icon: CreditCard },
 ];
 
-const planColors: Record<Plan, string> = {
-  free:       "bg-[#374151] text-[#9ca3af]",
-  pro:        "bg-[#1a3a2e] text-[#3ecf8e]",
-  team:       "bg-[#1a2a3a] text-[#60a5fa]",
-  enterprise: "bg-[#2d1a3a] text-[#a78bfa]",
+const planColors: Record<Plan, { bg: string; text: string }> = {
+  free:       { bg: "#252525", text: "#606060" },
+  pro:        { bg: "rgba(62,207,142,0.12)", text: "#3ecf8e" },
+  team:       { bg: "rgba(96,165,250,0.12)", text: "#60a5fa" },
+  enterprise: { bg: "rgba(167,139,250,0.12)", text: "#a78bfa" },
 };
 
 interface SidebarProps {
@@ -66,39 +66,51 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
     return pathname.startsWith(href);
   }
 
+  const pc = planColors[plan];
+
   return (
     <aside
       className="fixed inset-y-0 left-0 flex flex-col w-[240px] z-50"
-      style={{ background: "#1c1c1c" }}
+      style={{ background: "#1a1a1a", borderRight: "1px solid #2d2d2d" }}
     >
       {/* Logo */}
-      <div className="h-14 flex items-center px-4 border-b border-[#2a2a2a]">
+      <div className="h-12 flex items-center px-5" style={{ borderBottom: "1px solid #2d2d2d" }}>
         <LexioLogo size="md" />
       </div>
 
-      {/* Org context */}
-      <div className="px-3 py-3 border-b border-[#2a2a2a]">
-        <button className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-[#2a2a2a] transition-colors group">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-5 h-5 rounded bg-[#3ecf8e]/20 flex items-center justify-center flex-shrink-0">
-              <span className="text-[9px] font-bold text-[#3ecf8e]">
-                {orgName.charAt(0).toUpperCase()}
-              </span>
-            </div>
-            <span className="text-[12px] font-medium text-[#e4e4e7] truncate">{orgName}</span>
+      {/* Org switcher */}
+      <div className="px-3 py-3" style={{ borderBottom: "1px solid #2d2d2d" }}>
+        <button
+          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors hover:bg-[#242424] group"
+        >
+          <div
+            className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-[10px] font-bold"
+            style={{ background: "rgba(62,207,142,0.15)", color: "#3ecf8e" }}
+          >
+            {orgName.charAt(0).toUpperCase()}
           </div>
+          <span className="text-[12px] font-medium truncate flex-1 text-left" style={{ color: "#e0e0e0" }}>
+            {orgName}
+          </span>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            <Badge className={`text-[10px] px-1.5 py-0 h-4 rounded font-medium border-0 ${planColors[plan]}`}>
+            <span
+              className="text-[10px] font-medium px-1.5 py-0.5 rounded"
+              style={{ background: pc.bg, color: pc.text }}
+            >
               {plan.charAt(0).toUpperCase() + plan.slice(1)}
-            </Badge>
-            <ChevronDown className="w-3 h-3 text-[#6b7280]" />
+            </span>
+            <ChevronDown className="w-3 h-3" style={{ color: "#404040" }} />
           </div>
         </button>
       </div>
 
-      {/* Main nav */}
-      <nav className="flex-1 overflow-y-auto py-3">
-        <ul className="space-y-0.5 px-2">
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto py-3 px-3">
+        {/* Main */}
+        <p className="text-[10px] font-semibold px-2 mb-1.5 tracking-widest uppercase" style={{ color: "#383838" }}>
+          Main
+        </p>
+        <ul className="space-y-0.5 mb-5">
           {mainNav.map(item => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -106,13 +118,10 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className={`flex items-center gap-2.5 px-2 py-1.5 rounded-[4px] text-[13px] transition-colors nav-item ${
-                    active
-                      ? "nav-active text-white"
-                      : "text-[#a1a1aa] hover:bg-[#2a2a2a] hover:text-[#e4e4e7]"
-                  }`}
+                  className={`nav-item flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium ${active ? "nav-active" : "hover:bg-[#222222]"}`}
+                  style={{ color: active ? "#f0f0f0" : "#606060" }}
                 >
-                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: active ? "#3ecf8e" : "#505050" }} />
                   {item.label}
                 </Link>
               </li>
@@ -120,10 +129,11 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
           })}
         </ul>
 
-        <div className="mt-5 px-4 mb-2">
-          <span className="text-[10px] font-semibold text-[#4b5563] uppercase tracking-wider">Settings</span>
-        </div>
-        <ul className="space-y-0.5 px-2">
+        {/* Settings */}
+        <p className="text-[10px] font-semibold px-2 mb-1.5 tracking-widest uppercase" style={{ color: "#383838" }}>
+          Settings
+        </p>
+        <ul className="space-y-0.5">
           {settingsNav.map(item => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -131,13 +141,10 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className={`flex items-center gap-2.5 px-2 py-1.5 rounded-[4px] text-[13px] transition-colors nav-item ${
-                    active
-                      ? "nav-active text-white"
-                      : "text-[#a1a1aa] hover:bg-[#2a2a2a] hover:text-[#e4e4e7]"
-                  }`}
+                  className={`nav-item flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium ${active ? "nav-active" : "hover:bg-[#222222]"}`}
+                  style={{ color: active ? "#f0f0f0" : "#606060" }}
                 >
-                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: active ? "#3ecf8e" : "#505050" }} />
                   {item.label}
                 </Link>
               </li>
@@ -147,12 +154,16 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
       </nav>
 
       {/* Bottom */}
-      <div className="border-t border-[#2a2a2a] p-3 space-y-1">
-        <div className="flex items-center justify-between px-2 py-1.5 rounded" style={{ background: "#1e1e1e" }}>
-          <span className="text-[11px]" style={{ color: "#3f3f3f" }}>Search & navigate</span>
-          <div className="flex gap-1">
-            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: "#2a2a2a", color: "#52525b" }}>⌘</kbd>
-            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: "#2a2a2a", color: "#52525b" }}>K</kbd>
+      <div className="px-3 pb-4 pt-2 space-y-1" style={{ borderTop: "1px solid #2d2d2d" }}>
+        {/* ⌘K hint */}
+        <div
+          className="flex items-center justify-between px-2.5 py-1.5 rounded-lg mb-1"
+          style={{ background: "#1e1e1e" }}
+        >
+          <span className="text-[11px]" style={{ color: "#404040" }}>Search</span>
+          <div className="flex gap-0.5">
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: "#282828", color: "#505050" }}>⌘</kbd>
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: "#282828", color: "#505050" }}>K</kbd>
           </div>
         </div>
 
@@ -160,36 +171,33 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
           href="https://docs.lexio.dev"
           target="_blank"
           rel="noreferrer"
-          className="flex items-center gap-2 px-2 py-1.5 rounded text-[12px] text-[#6b7280] hover:text-[#a1a1aa] hover:bg-[#2a2a2a] transition-colors"
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] transition-colors hover:bg-[#222222]"
+          style={{ color: "#505050" }}
         >
-          <ExternalLink className="w-3.5 h-3.5" />
+          <ExternalLink className="w-3 h-3" />
           Documentation
         </a>
 
         <DropdownMenu>
-          <DropdownMenuTrigger>
-            <button className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-[#2a2a2a] transition-colors">
+          <DropdownMenuTrigger asChild>
+            <button className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-[#222222]">
               <Avatar className="w-6 h-6">
-                <AvatarFallback className="text-[10px] bg-[#3ecf8e]/20 text-[#3ecf8e]">
+                <AvatarFallback className="text-[9px] font-semibold" style={{ background: "rgba(62,207,142,0.12)", color: "#3ecf8e" }}>
                   {userInitials}
                 </AvatarFallback>
               </Avatar>
-              <span className="text-[12px] text-[#a1a1aa] truncate flex-1 text-left">{userEmail}</span>
-              <Settings className="w-3.5 h-3.5 text-[#4b5563] flex-shrink-0" />
+              <span className="text-[11px] truncate flex-1 text-left" style={{ color: "#606060" }}>{userEmail}</span>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            className="w-[200px] bg-[#1c1c1c] border-[#2a2a2a] text-[#e4e4e7]"
-          >
-            <DropdownMenuItem className="text-[12px] hover:bg-[#2a2a2a] cursor-pointer">
+          <DropdownMenuContent side="top" align="start" className="w-[200px]" style={{ background: "#222222", borderColor: "#2d2d2d" }}>
+            <DropdownMenuItem className="text-[12px] cursor-pointer" style={{ color: "#e0e0e0" }}>
               Profile
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#2a2a2a]" />
+            <DropdownMenuSeparator style={{ background: "#2d2d2d" }} />
             <DropdownMenuItem
               onClick={handleSignOut}
-              className="text-[12px] text-red-400 hover:bg-[#2a2a2a] hover:text-red-300 cursor-pointer"
+              className="text-[12px] cursor-pointer"
+              style={{ color: "#cc4b4b" }}
             >
               <LogOut className="w-3.5 h-3.5 mr-2" />
               Sign out

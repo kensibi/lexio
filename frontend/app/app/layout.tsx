@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase-server";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { TopBar } from "@/components/layout/TopBar";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { OnboardingWizard } from "@/components/layout/OnboardingWizard";
 import type { Plan } from "@/types";
@@ -13,22 +14,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const email = user.email ?? "";
   const initials = email.slice(0, 2).toUpperCase();
-
-  // TODO: fetch real org data via api schema view
   const orgName = email.split("@")[1]?.split(".")[0] ?? "My Org";
   const plan: Plan = "free";
 
   return (
-    <div className="flex h-screen bg-[#1c1c1c] overflow-hidden">
-      <Sidebar
-        orgName={orgName}
-        plan={plan}
-        userEmail={email}
-        userInitials={initials}
-      />
-      <main className="flex-1 ml-[240px] overflow-y-auto">
-        {children}
-      </main>
+    <div className="flex h-screen overflow-hidden" style={{ background: "#141414" }}>
+      <Sidebar orgName={orgName} plan={plan} userEmail={email} userInitials={initials} />
+      <div className="flex-1 ml-[240px] flex flex-col overflow-hidden">
+        <TopBar userInitials={initials} userEmail={email} />
+        <main className="flex-1 overflow-y-auto" style={{ background: "#141414" }}>
+          {children}
+        </main>
+      </div>
       <CommandPalette />
       <OnboardingWizard />
     </div>

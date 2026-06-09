@@ -51,7 +51,7 @@ export default function SignupPage() {
     return (
       <div className="auth-bg flex flex-col items-center justify-center min-h-screen p-4">
         <div className="mb-8"><LexioLogo size="lg" /></div>
-        <div className="w-full max-w-[400px] bg-[#242424] rounded-lg border border-[#2f2f2f] p-8 text-center animate-fade-in">
+        <div className="w-full max-w-[400px] bg-[#1e1e1e] rounded-xl border border-[#2d2d2d] p-8 text-center animate-fade-in">
           <div className="w-12 h-12 rounded-full bg-[#3ecf8e]/10 flex items-center justify-center mx-auto mb-4">
             <svg className="w-6 h-6 text-[#3ecf8e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -73,7 +73,7 @@ export default function SignupPage() {
     <div className="auth-bg flex flex-col items-center justify-center min-h-screen p-4">
       <div className="mb-8"><LexioLogo size="lg" /></div>
 
-      <div className="w-full max-w-[400px] bg-[#242424] rounded-lg border border-[#2f2f2f] p-8 animate-fade-in">
+      <div className="w-full max-w-[400px] bg-[#1e1e1e] rounded-xl border border-[#2d2d2d] p-8 animate-fade-in">
         <h1 className="text-[15px] font-semibold text-[#ededed] mb-1">Create your account</h1>
         <p className="text-[12px] text-[#71717a] mb-6">Start managing prompts in minutes.</p>
 

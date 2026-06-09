@@ -48,7 +48,7 @@ export default function LoginPage() {
         <LexioLogo size="lg" />
       </div>
 
-      <div className="w-full max-w-[400px] bg-[#242424] rounded-lg border border-[#2f2f2f] p-8 animate-fade-in">
+      <div className="w-full max-w-[400px] bg-[#1e1e1e] rounded-xl border border-[#2d2d2d] p-8 animate-fade-in">
         <h1 className="text-[15px] font-semibold text-[#ededed] mb-1">Sign in to Lexio</h1>
         <p className="text-[12px] text-[#71717a] mb-6">Welcome back. Sign in to your account.</p>
 
@@ -85,7 +85,7 @@ export default function LoginPage() {
               onChange={e => setEmail(e.target.value)}
               placeholder="you@company.com"
               required
-              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#2a2a2a] text-[#ededed] rounded-[6px]"
+              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#242424] text-[#e0e0e0] rounded-[6px]"
             />
           </div>
           <div>
@@ -101,7 +101,7 @@ export default function LoginPage() {
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#2a2a2a] text-[#ededed] rounded-[6px]"
+              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#242424] text-[#e0e0e0] rounded-[6px]"
             />
           </div>
           <Button

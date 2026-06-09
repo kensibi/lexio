@@ -47,24 +47,30 @@
 
 /* ── Lexio Token Overrides ────────────────────────────────────────────── */
 :root {
-  /* Lexio dark palette — Supabase-style */
-  --background:           #1c1c1c;
-  --foreground:           #ededed;
-  --card:                 #242424;
-  --card-foreground:      #ededed;
+  /* 4-layer surface system */
+  --layer-base:     #141414;
+  --layer-surface:  #1a1a1a;
+  --layer-elevated: #222222;
+  --layer-overlay:  #2a2a2a;
+  --layer-border:   #2d2d2d;
+
+  --background:           #141414;
+  --foreground:           #f0f0f0;
+  --card:                 #222222;
+  --card-foreground:      #f0f0f0;
   --popover:              #2a2a2a;
-  --popover-foreground:   #ededed;
+  --popover-foreground:   #f0f0f0;
   --primary:              #3ecf8e;
   --primary-foreground:   #ffffff;
   --secondary:            #2a2a2a;
-  --secondary-foreground: #ededed;
+  --secondary-foreground: #f0f0f0;
   --muted:                #2a2a2a;
-  --muted-foreground:     #71717a;
+  --muted-foreground:     #606060;
   --accent:               #2a2a2a;
-  --accent-foreground:    #ededed;
+  --accent-foreground:    #f0f0f0;
   --destructive:          #cc4b4b;
-  --border:               #2f2f2f;
-  --input:                #2f2f2f;
+  --border:               #2d2d2d;
+  --input:                #2d2d2d;
   --ring:                 #3ecf8e;
 
   /* Charts */
@@ -91,7 +97,7 @@
   --lexio-emerald-hover: #2db97d;
   --lexio-sidebar:       #1c1c1c;
   --lexio-sidebar-hover: #2a2a2a;
-  --lexio-card-border:   #2f2f2f;
+  --lexio-card-border:   #2d2d2d;
   --lexio-muted:         #6b7280;
   --lexio-subtle:        #9ca3af;
   --lexio-warning:       #f59e0b;
@@ -133,9 +139,9 @@
 /* ── Utilities ─────────────────────────────────────────────────────────── */
 @layer utilities {
   .card-base {
-    background: var(--card);
-    border: 1px solid var(--lexio-card-border);
-    border-radius: 4px;
+    background: #1e1e1e;
+    border: 1px solid #2d2d2d;
+    border-radius: 12px;
   }
 
   .text-muted-lexio { color: var(--lexio-muted); }
@@ -143,26 +149,44 @@
 
   /* Auth page */
   .auth-bg {
-    background: #1c1c1c;
+    background: #141414;
     min-height: 100vh;
   }
 
-  /* Sidebar active state */
+  /* Sidebar nav — pill style */
   .nav-active {
-    border-left: 2px solid var(--lexio-emerald);
-    background: var(--lexio-sidebar-hover);
-    color: #ffffff;
+    background: #2a2a2a;
+    color: #f0f0f0;
   }
 
   .nav-item {
-    border-left: 2px solid transparent;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  /* Row hover lift */
+  .row-hover {
+    transition: background 100ms ease, transform 100ms ease;
+  }
+  .row-hover:hover {
+    background: #242424;
+    transform: translateY(-1px);
   }
 }
 
 /* ── Animations ─────────────────────────────────────────────────────────── */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in-fast {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes pulse-dot {
@@ -170,5 +194,19 @@
   50%       { opacity: 0.4; }
 }
 
-.animate-fade-in { animation: fade-in 0.2s ease-out; }
-.pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+@keyframes result-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-fade-in      { animation: fade-in 0.25s ease-out both; }
+.animate-fade-in-fast { animation: fade-in-fast 0.15s ease-out both; }
+.animate-slide-in     { animation: slide-in 0.2s ease-out both; }
+.animate-result-in    { animation: result-in 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+.pulse-dot            { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+/* Staggered children */
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 80ms; }
+.stagger > *:nth-child(3) { animation-delay: 160ms; }
+.stagger > *:nth-child(4) { animation-delay: 240ms; }
