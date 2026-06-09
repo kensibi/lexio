@@ -148,6 +148,14 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
 
       {/* Bottom */}
       <div className="border-t border-[#2a2a2a] p-3 space-y-1">
+        <div className="flex items-center justify-between px-2 py-1.5 rounded" style={{ background: "#1e1e1e" }}>
+          <span className="text-[11px]" style={{ color: "#3f3f3f" }}>Search & navigate</span>
+          <div className="flex gap-1">
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: "#2a2a2a", color: "#52525b" }}>⌘</kbd>
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono" style={{ background: "#2a2a2a", color: "#52525b" }}>K</kbd>
+          </div>
+        </div>
+
         <a
           href="https://docs.lexio.dev"
           target="_blank"

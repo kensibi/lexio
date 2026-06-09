@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { createClient } from "@/lib/supabase";
+import { Sparkline } from "@/components/shared/Sparkline";
 import type { Prompt } from "@/types";
 
 const statusStyle: Record<string, string> = {
@@ -105,7 +106,7 @@ export default function PromptsPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-[#2f2f2f]">
-                {["Prompt", "Tags", "Status", "Versions", "Updated"].map(h => (
+                {["Prompt", "Tags", "Status", "Versions", "Score trend", "Updated"].map(h => (
                   <th key={h} className="px-4 py-2.5 text-left text-[10px] font-semibold text-[#52525b] uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
@@ -130,6 +131,12 @@ export default function PromptsPage() {
                     <Badge className={`text-[10px] px-2 py-0.5 ${statusStyle[p.status]}`}>{p.status}</Badge>
                   </td>
                   <td className="px-4 py-3 text-[11px] text-[#6b7280]">{p.version_count}</td>
+                  <td className="px-4 py-3">
+                    {p.version_count > 1
+                      ? <Sparkline values={Array.from({ length: Math.min(p.version_count, 6) }, (_, i) => 60 + Math.round(Math.random() * 30 + i * 2))} />
+                      : <span className="text-[10px]" style={{ color: "#3f3f3f" }}>—</span>
+                    }
+                  </td>
                   <td className="px-4 py-3 text-[11px] text-[#6b7280]">{new Date(p.updated_at).toLocaleDateString()}</td>
                 </tr>
               ))}

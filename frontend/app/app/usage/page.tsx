@@ -62,9 +62,9 @@ export default function UsagePage() {
         title="Usage"
         description="Token consumption and cost breakdown"
         action={
-          <div className="flex rounded border border-[#e5e7eb] overflow-hidden">
+          <div className="flex rounded border border-[#2f2f2f] overflow-hidden">
             {([7, 30, 90] as const).map(p => (
-              <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-1 text-[11px] transition-colors ${period === p ? "bg-[#3ecf8e] text-white" : "bg-white text-[#6b7280] hover:bg-[#f8f9fa]"}`}>
+              <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-1 text-[11px] transition-colors ${period === p ? "bg-[#3ecf8e] text-white" : "bg-[#242424] text-[#71717a] hover:bg-[#2a2a2a]"}`}>
                 {p}d
               </button>
             ))}
@@ -80,8 +80,8 @@ export default function UsagePage() {
           { label: "Token budget",   value: `${tokenPct}%`,  sub: `${fmtK(totalTokens)} / ${fmtK(limits.tokensPerMonth)}`, progress: tokenPct },
         ].map(m => (
           <div key={m.label} className="card-base p-4">
-            <p className="text-[10px] font-semibold text-[#9ca3af] uppercase tracking-wide mb-2">{m.label}</p>
-            <p className="text-[20px] font-semibold text-[#0f172a]">{m.value}</p>
+            <p className="text-[10px] font-semibold text-[#52525b] uppercase tracking-wide mb-2">{m.label}</p>
+            <p className="text-[20px] font-semibold text-[#ededed]">{m.value}</p>
             <p className="text-[11px] text-[#9ca3af] mt-0.5">{m.sub}</p>
             {m.progress !== undefined && <Progress value={m.progress} className="mt-2 h-1.5" />}
           </div>
@@ -89,15 +89,15 @@ export default function UsagePage() {
       </div>
 
       <div className="card-base p-5 mb-5">
-        <h3 className="text-[13px] font-semibold text-[#0f172a] mb-1">Token Usage</h3>
-        <p className="text-[11px] text-[#6b7280] mb-4">Daily breakdown · input vs output</p>
+        <h3 className="text-[13px] font-semibold text-[#ededed] mb-1">Token Usage</h3>
+        <p className="text-[11px] text-[#71717a] mb-4">Daily breakdown · input vs output</p>
         {loading ? (
           <div className="flex items-center justify-center min-h-[180px]">
             <div className="w-5 h-5 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : usage.length === 0 ? (
           <div className="flex flex-col items-center justify-center min-h-[180px]">
-            <BarChart2 className="w-10 h-10 text-[#e5e7eb] mb-3" />
+            <BarChart2 className="w-10 h-10 text-[#3f3f3f] mb-3" />
             <p className="text-[12px] text-[#9ca3af]">No usage data for the selected period.</p>
           </div>
         ) : (
@@ -108,10 +108,10 @@ export default function UsagePage() {
               return (
                 <div key={r.usage_date} className="flex items-center gap-3 text-[11px]">
                   <span className="w-20 text-[#9ca3af] flex-shrink-0">{new Date(r.usage_date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                  <div className="flex-1 bg-[#f1f5f9] rounded-full h-2">
+                  <div className="flex-1 bg-[#2a2a2a] rounded-full h-2">
                     <div className="bg-[#3ecf8e] h-2 rounded-full" style={{ width: `${pct}%` }} />
                   </div>
-                  <span className="w-16 text-right text-[#6b7280]">{fmtK(total)}</span>
+                  <span className="w-16 text-right" style={{color:"#d4d4d8"}}>{fmtK(total)}</span>
                   <span className="w-16 text-right text-[#9ca3af]">${Number(r.cost_usd).toFixed(4)}</span>
                 </div>
               );
@@ -120,9 +120,39 @@ export default function UsagePage() {
         )}
       </div>
 
+      {usage.length > 0 && (
+        <div className="card-base mb-5">
+          <div className="px-4 py-2.5 border-b border-[#2f2f2f]">
+            <h3 className="text-[12px] font-semibold text-[#d4d4d8]">Cost Breakdown</h3>
+            <p className="text-[10px] text-[#52525b] mt-0.5">Estimated spend per day · sorted by highest cost</p>
+          </div>
+          <div className="divide-y divide-[#2a2a2a]">
+            {[...usage].sort((a, b) => Number(b.cost_usd) - Number(a.cost_usd)).slice(0, 8).map(r => {
+              const pct = totalCost > 0 ? (Number(r.cost_usd) / totalCost) * 100 : 0;
+              return (
+                <div key={r.usage_date} className="flex items-center gap-4 px-4 py-2.5">
+                  <span className="text-[11px] w-24 flex-shrink-0" style={{ color: "#71717a" }}>
+                    {new Date(r.usage_date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  </span>
+                  <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "#2a2a2a" }}>
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#3ecf8e" }} />
+                  </div>
+                  <span className="text-[11px] w-16 text-right font-mono" style={{ color: "#d4d4d8" }}>
+                    ${Number(r.cost_usd).toFixed(4)}
+                  </span>
+                  <span className="text-[10px] w-12 text-right" style={{ color: "#52525b" }}>
+                    {pct.toFixed(1)}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="card-base">
-        <div className="px-4 py-2.5 border-b border-[#e5e7eb]">
-          <h3 className="text-[12px] font-semibold text-[#374151]">Rate Limit Status</h3>
+        <div className="px-4 py-2.5 border-b border-[#2f2f2f]">
+          <h3 className="text-[12px] font-semibold text-[#d4d4d8]">Rate Limit Status</h3>
           <p className="text-[10px] text-[#9ca3af] mt-0.5">Per-minute and per-day counters are enforced server-side and not exposed via the API.</p>
         </div>
         <div className="p-4 grid grid-cols-2 gap-4">
@@ -132,7 +162,7 @@ export default function UsagePage() {
                 <span className="text-[12px] text-[#374151]">{r.label}</span>
                 <span className="text-[11px] text-[#6b7280]">{fmtK(r.used)} / {fmtK(r.limit)}</span>
               </div>
-              <div className="w-full bg-[#f1f5f9] rounded-full h-2">
+              <div className="w-full bg-[#2a2a2a] rounded-full h-2">
                 <div className="bg-[#3ecf8e] h-2 rounded-full" style={{ width: `${r.pct}%` }} />
               </div>
               <p className="text-[10px] text-[#9ca3af] mt-1">Resets: {r.reset}</p>

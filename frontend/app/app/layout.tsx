@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase-server";
 import { Sidebar } from "@/components/layout/Sidebar";
+import { CommandPalette } from "@/components/layout/CommandPalette";
+import { OnboardingWizard } from "@/components/layout/OnboardingWizard";
 import type { Plan } from "@/types";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -27,6 +29,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="flex-1 ml-[240px] overflow-y-auto">
         {children}
       </main>
+      <CommandPalette />
+      <OnboardingWizard />
     </div>
   );
 }

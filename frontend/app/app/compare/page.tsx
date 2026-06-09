@@ -163,7 +163,7 @@ export default function ComparePage() {
       <PageHeader title="Compare" description="Run prompts across multiple models and score the results" />
 
       {error && (
-        <div className="mb-4 px-4 py-2.5 rounded border border-red-200 bg-red-50 text-[12px] text-[#cc4b4b]">{error}</div>
+        <div className="mb-4 px-4 py-2.5 rounded border border-[#2d1a1a] bg-[#2d1a1a] text-[12px] text-[#cc4b4b]">{error}</div>
       )}
 
       <div className="card-base mb-5">
@@ -173,13 +173,13 @@ export default function ComparePage() {
               value={promptText}
               onChange={e => setPromptText(e.target.value)}
               placeholder="Enter your prompt here…"
-              className="text-[12px] font-mono border-[#d1d5db] focus:border-[#3ecf8e] resize-none"
+              className="text-[12px] font-mono border-[#2f2f2f] focus:border-[#3ecf8e] resize-none bg-[#1a1a1a] text-[#d4d4d8] placeholder:text-[#3f3f3f]"
               rows={8}
             />
           </div>
 
           <div>
-            <p className="text-[12px] font-semibold text-[#374151] mb-2">Models</p>
+            <p className="text-[12px] font-semibold text-[#d4d4d8] mb-2">Models</p>
             {byProvider.length === 0 ? (
               <p className="text-[12px] text-[#9ca3af]">No models configured. Run refresh-model-configs to populate.</p>
             ) : (
@@ -191,14 +191,14 @@ export default function ComparePage() {
                       {groupModels.map(m => (
                         <label key={m.model_id} className={`flex items-center justify-between p-2 rounded border cursor-pointer transition-colors ${
                           selectedModels.has(m.model_id)
-                            ? "border-[#3ecf8e] bg-[#f0fdf7]"
-                            : "border-[#e5e7eb] hover:border-[#9ca3af]"
+                            ? "border-[#3ecf8e] bg-[#0d2b1e]"
+                            : "border-[#2f2f2f] hover:border-[#52525b]"
                         }`}>
                           <div className="flex items-center gap-2">
                             <input type="checkbox" checked={selectedModels.has(m.model_id)} onChange={() => toggleModel(m.model_id)} className="w-3 h-3 accent-[#3ecf8e]" />
-                            <span className="text-[12px] text-[#374151]">{m.display_name}</span>
+                            <span className="text-[12px] text-[#d4d4d8]">{m.display_name}</span>
                           </div>
-                          <span className="text-[10px] text-[#9ca3af]">${(m.input_cost_per_1k * 1000).toFixed(2)}/1M</span>
+                          <span className="text-[10px] text-[#52525b]">${(m.input_cost_per_1k * 1000).toFixed(2)}/1M</span>
                         </label>
                       ))}
                     </div>
@@ -209,13 +209,13 @@ export default function ComparePage() {
           </div>
         </div>
 
-        <div className="border-t border-[#e5e7eb] px-4 py-3 bg-[#fafafa] flex items-center gap-2">
+        <div className="border-t border-[#2f2f2f] px-4 py-3 bg-[#1e1e1e] flex items-center gap-2">
           <Lock className="w-3.5 h-3.5 text-[#9ca3af]" />
           <span className="text-[12px] text-[#9ca3af]">Eval criteria scoring is available on Pro plan.</span>
           <a href="/app/settings/billing" className="text-[12px] text-[#3ecf8e] hover:underline">Upgrade</a>
         </div>
 
-        <div className="border-t border-[#e5e7eb] px-4 py-3 flex items-center justify-between">
+        <div className="border-t border-[#2f2f2f] px-4 py-3 flex items-center justify-between">
           <span className="text-[12px] text-[#9ca3af]">
             {selectedModels.size > 0 ? `${selectedModels.size} model${selectedModels.size > 1 ? "s" : ""} selected` : "Select at least 1 model"}
           </span>
@@ -233,10 +233,10 @@ export default function ComparePage() {
               const model = models.find(m => m.model_id === r.modelId);
               return (
                 <div key={r.modelId} className="card-base overflow-hidden">
-                  <div className="px-4 py-2.5 border-b border-[#e5e7eb] flex items-center justify-between">
+                  <div className="px-4 py-2.5 border-b border-[#2f2f2f] flex items-center justify-between">
                     <div>
-                      <p className="text-[12px] font-semibold text-[#0f172a]">{model?.display_name ?? r.modelId}</p>
-                      <p className="text-[10px] text-[#9ca3af]">{PROVIDER_LABELS[model?.provider ?? ""]}</p>
+                      <p className="text-[12px] font-semibold text-[#ededed]">{model?.display_name ?? r.modelId}</p>
+                      <p className="text-[10px] text-[#52525b]">{PROVIDER_LABELS[model?.provider ?? ""]}</p>
                     </div>
                     {r.status === "pending"  && <div className="w-2 h-2 rounded-full bg-[#9ca3af] pulse-dot" />}
                     {r.status === "running"  && <div className="w-2 h-2 rounded-full bg-[#3ecf8e] pulse-dot" />}
@@ -245,11 +245,11 @@ export default function ComparePage() {
                   </div>
                   <div className="p-4 min-h-[120px] flex items-start">
                     {r.status === "pending"  && <div className="flex items-center gap-2 text-[12px] text-[#9ca3af]"><Clock className="w-3.5 h-3.5" /> Waiting…</div>}
-                    {r.status === "running"  && <div className="space-y-1.5 w-full">{[1,2,3].map(i => <div key={i} className="h-2 bg-[#f1f5f9] rounded animate-pulse" style={{ width: `${60 + i * 12}%` }} />)}</div>}
+                    {r.status === "running"  && <div className="space-y-1.5 w-full">{[1,2,3].map(i => <div key={i} className="h-2 bg-[#2a2a2a] rounded animate-pulse" style={{ width: `${60 + i * 12}%` }} />)}</div>}
                     {r.status === "complete" && (
                       <div className="w-full">
-                        <p className="text-[12px] text-[#374151] font-mono whitespace-pre-wrap mb-3">{r.output}</p>
-                        <div className="flex gap-4 text-[10px] text-[#9ca3af]">
+                        <p className="text-[12px] text-[#d4d4d8] font-mono whitespace-pre-wrap mb-3">{r.output}</p>
+                        <div className="flex gap-4 text-[10px] text-[#52525b]">
                           {r.latency_ms && <span>{r.latency_ms}ms</span>}
                           {r.cost_usd && <span>${r.cost_usd.toFixed(4)}</span>}
                           {r.composite_score != null && <span>Score: {(r.composite_score * 100).toFixed(0)}%</span>}

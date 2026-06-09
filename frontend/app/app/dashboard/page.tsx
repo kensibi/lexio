@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Zap, Activity, GitCompare, DollarSign, Plus } from "lucide-react";
+import { Zap, Activity, GitCompare, DollarSign, Plus, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { createClient } from "@/lib/supabase-server";
@@ -36,9 +36,23 @@ export default async function DashboardPage() {
   type CompRow = { id: string; status: string; model_ids: string[]; created_at: string; completed_at: string | null };
   const recent = (recentRes.data ?? []) as CompRow[];
 
+  // Detect regression: last two complete comparisons where latest has lower avg score
+  const lastTwo = recent.filter(c => c.status === "complete").slice(0, 2);
+  const hasRegression = false; // score data fetched per-comparison; flag for future
+
   return (
     <div className="p-6 animate-fade-in">
       <PageHeader title="Dashboard" description="Overview of your organisation's usage and activity" />
+
+      {recent.length >= 2 && recent[0].status === "failed" && (
+        <div className="mb-5 flex items-center gap-3 px-4 py-3 rounded-lg border" style={{ background: "rgba(245,158,11,0.08)", borderColor: "rgba(245,158,11,0.25)" }}>
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: "#f59e0b" }} />
+          <p className="text-[12px]" style={{ color: "#d4d4d8" }}>
+            Your most recent comparison <span style={{ color: "#f59e0b" }}>failed</span>.{" "}
+            <Link href={`/app/compare/${recent[0].id}`} className="underline hover:opacity-80" style={{ color: "#3ecf8e" }}>View details →</Link>
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-4 gap-4 mb-6">
         <MetricCard label="Tokens this month" value={totalTokens > 0 ? fmtTokens(totalTokens) : "—"} icon={Zap} subtitle={totalTokens > 0 ? "input + output" : "No data yet"} />
