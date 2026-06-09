@@ -20,7 +20,7 @@ import type { Plan } from "@/types";
 interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 }
 
 const mainNav: NavItem[] = [
@@ -179,7 +179,7 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
         </a>
 
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger>
             <button className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-[#222222]">
               <Avatar className="w-6 h-6">
                 <AvatarFallback className="text-[9px] font-semibold" style={{ background: "rgba(62,207,142,0.12)", color: "#3ecf8e" }}>
