@@ -11,7 +11,7 @@ interface CommandItem {
   id: string;
   label: string;
   description?: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   action: () => void;
   keywords?: string;
 }
