@@ -164,6 +164,9 @@ const PLATFORM_KEY_MAP: Record<string, string> = {
   openai: "OPENAI_API_KEY",
   google: "GOOGLE_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
+  openrouter: "OPENROUTER_API_KEY",
+  // self-hosted endpoints optionally protected by a bearer token
+  "self-hosted": "SELF_HOSTED_JUDGE_API_KEY",
 };
 
 export async function resolveProviderKey(
@@ -188,8 +191,9 @@ export async function resolveProviderKey(
   }
 
   const envVar = PLATFORM_KEY_MAP[provider];
-  const platformKey = envVar ? Deno.env.get(envVar) : undefined;
-  if (!platformKey) throw new Error(`No API key available for provider: ${provider}`);
+  // self-hosted endpoints may have no auth — return empty string rather than throw
+  const platformKey = envVar ? (Deno.env.get(envVar) ?? "") : undefined;
+  if (platformKey === undefined) throw new Error(`No API key available for provider: ${provider}`);
   return { key: platformKey, source: "platform" };
 }
 

@@ -17,7 +17,7 @@ export async function publish(
   if (opts?.retries !== undefined) headers["Upstash-Retries"] = String(opts.retries);
   if (opts?.deduplicationId) headers["Upstash-Deduplication-Id"] = opts.deduplicationId;
 
-  const res = await fetch(`${QSTASH_URL}/${encodeURIComponent(url)}`, {
+  const res = await fetch(`${QSTASH_URL}/${url}`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),

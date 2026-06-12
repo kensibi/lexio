@@ -15,8 +15,10 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
   if (!verifyQStashSignature(req)) return errorResponse("Unauthorized", 401);
 
+  let comparison_id: string | undefined;
   try {
-    const { comparison_id, org_id } = await req.json();
+    let org_id: string;
+    ({ comparison_id, org_id } = await req.json());
     if (!comparison_id || !org_id) return errorResponse("Missing comparison_id or org_id");
 
     const db = serviceClient();
@@ -198,7 +200,7 @@ serve(async (req) => {
           input_tokens: inputTokens,
           output_tokens: outputTokens,
           cost_usd: costUsd,
-        }).onConflict("comparison_id, model_id").ignore();
+        }, { onConflict: "comparison_id,model_id", ignoreDuplicates: true });
 
         // Idempotent Redis invocation counter via Lua done-marker
         const e = redis.env();
@@ -246,8 +248,16 @@ serve(async (req) => {
 
     return jsonResponse({ comparison_id, status: finalStatus, results: invocationResults });
   } catch (err) {
-    // Return 500 so QStash retries the job
     console.error("[run-comparison] Fatal error:", (err as Error).message);
+    if (comparison_id) {
+      const db = serviceClient();
+      await db.schema("private" as never)
+        // @ts-ignore
+        .from("comparisons")
+        .update({ status: "failed", completed_at: new Date().toISOString() })
+        .eq("id", comparison_id)
+        .catch(() => {});
+    }
     return errorResponse((err as Error).message, 500);
   }
 });

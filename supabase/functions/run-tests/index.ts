@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsResponse, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { resolveAuthContext, resolveApiKeyContext, serviceClient } from "../_shared/auth.ts";
-import { checkRateLimit } from "../validate-request/index.ts";
+import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { publish } from "../_shared/qstash.ts";
 import * as redis from "../_shared/redis.ts";
 import { PLAN_DEFAULTS, Plan } from "../_shared/plan-defaults.ts";
@@ -338,7 +338,7 @@ serve(async (req) => {
 
         if (!resRow?.accounting_done && inputTokens > 0) {
           // @ts-ignore
-          await privateDb.from("token_usage").insert({
+          await privateDb.from("token_usage").upsert({
             organisation_id: orgId,
             api_key_id: apiKeyId,
             user_id: internalUserId,
@@ -348,7 +348,7 @@ serve(async (req) => {
             input_tokens: inputTokens,
             output_tokens: outputTokens,
             cost_usd: costUsd,
-          }).onConflict("comparison_id, model_id").ignore();
+          }, { onConflict: "comparison_id,model_id", ignoreDuplicates: true });
 
           const ym = new Date().toISOString().slice(0, 7).replace("-", "");
           await idempotentIncr(

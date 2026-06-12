@@ -34,3 +34,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# sdk build artifacts
+sdk/typescript/dist/
+sdk/typescript/node_modules/
+sdk/typescript/package-lock.json
+
+# test state (contains credentials)
+test/.test_state.json
+
+# supabase local dev
+supabase/.branches/
+supabase/.temp/

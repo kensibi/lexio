@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsResponse, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { resolveAuthContext, resolveApiKeyContext, serviceClient } from "../_shared/auth.ts";
-import { checkRateLimit } from "../validate-request/index.ts";
+import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { publish } from "../_shared/qstash.ts";
 import * as redis from "../_shared/redis.ts";
 import { PLAN_DEFAULTS, Plan } from "../_shared/plan-defaults.ts";
@@ -27,7 +27,7 @@ serve(async (req) => {
       internalUserId = u?.id ?? null;
     }
 
-    const { prompt_version_id, variable_values, model_ids, raw_prompt_text } = await req.json();
+    const { prompt_version_id, variable_values, model_ids, raw_prompt_text, eval_criteria, eval_model_id } = await req.json();
     if (!model_ids?.length) return errorResponse("model_ids required");
     if (!prompt_version_id && !raw_prompt_text) return errorResponse("prompt_version_id or raw_prompt_text required");
 
@@ -65,7 +65,9 @@ serve(async (req) => {
         prompt_version_id: prompt_version_id ?? null,
         raw_prompt_text: raw_prompt_text ?? null,
         variable_values: variable_values ?? {},
-        model_ids,                         // store selected models on the record
+        model_ids,
+        eval_criteria: eval_criteria ?? [],
+        eval_model_id: eval_model_id ?? null,
         status: "pending",
       })
       .select("id")
