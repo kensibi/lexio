@@ -106,16 +106,16 @@ export default function NewPromptPage() {
           <div className="card-base p-4 space-y-4">
             <div>
               <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Name</Label>
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Customer Support" className="h-8 text-[12px] border-[#d1d5db] focus:border-[#3ecf8e]" />
+              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Customer Support" className="h-8 text-[12px] border-[#d1d5db] focus:border-[#3b82f6]" />
             </div>
             <div>
               <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Slug</Label>
-              <Input value={slug} onChange={e => { setSlug(e.target.value); setSlugManual(true); }} placeholder="customer-support" className="h-8 text-[11px] font-mono border-[#d1d5db] focus:border-[#3ecf8e]" />
+              <Input value={slug} onChange={e => { setSlug(e.target.value); setSlugManual(true); }} placeholder="customer-support" className="h-8 text-[11px] font-mono border-[#d1d5db] focus:border-[#3b82f6]" />
               <p className="text-[10px] text-[#9ca3af] mt-1">Used in SDK: <code className="font-mono">lexio.get(&quot;{slug || "your-slug"}&quot;)</code></p>
             </div>
             <div>
               <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Description</Label>
-              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="What does this prompt do?" className="text-[12px] border-[#d1d5db] focus:border-[#3ecf8e] resize-none" rows={3} />
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="What does this prompt do?" className="text-[12px] border-[#d1d5db] focus:border-[#3b82f6] resize-none" rows={3} />
             </div>
             <div>
               <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Tags</Label>
@@ -127,7 +127,7 @@ export default function NewPromptPage() {
                   </span>
                 ))}
               </div>
-              <Input value={tagsInput} onChange={e => setTagsInput(e.target.value)} onKeyDown={addTag} placeholder="Type tag and press Enter" className="h-8 text-[12px] border-[#d1d5db] focus:border-[#3ecf8e]" />
+              <Input value={tagsInput} onChange={e => setTagsInput(e.target.value)} onKeyDown={addTag} placeholder="Type tag and press Enter" className="h-8 text-[12px] border-[#d1d5db] focus:border-[#3b82f6]" />
             </div>
           </div>
 
@@ -170,7 +170,7 @@ export default function NewPromptPage() {
               </span>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => router.back()} className="h-7 text-[12px] border-[#e5e7eb]">Cancel</Button>
-                <Button onClick={handleSave} disabled={saving || !name || !userPrompt} className="h-7 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+                <Button onClick={handleSave} disabled={saving || !name || !userPrompt} className="h-7 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white">
                   {saving ? "Saving…" : "Save as Draft"}
                 </Button>
               </div>

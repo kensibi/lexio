@@ -57,7 +57,7 @@ export default function PromptDetailPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center min-h-[400px]">
-        <div className="w-6 h-6 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -102,7 +102,7 @@ export default function PromptDetailPage() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[12px] font-medium text-[#374151]">v{v.version_number}</span>
-                      {v.is_stable && <span className="text-[9px] text-[#3ecf8e] bg-[#e6faf2] px-1.5 py-0.5 rounded">stable</span>}
+                      {v.is_stable && <span className="text-[9px] text-[#3b82f6] bg-[#eff6ff] px-1.5 py-0.5 rounded">stable</span>}
                     </div>
                     <p className="text-[10px] text-[#9ca3af] mt-0.5">{v.label}</p>
                   </button>
@@ -118,7 +118,7 @@ export default function PromptDetailPage() {
             <div className="card-base flex flex-col items-center justify-center py-20 text-center">
               <p className="text-[13px] font-medium text-[#374151] mb-1">No version selected</p>
               <p className="text-[12px] text-[#9ca3af] mb-4">Select a version from the list or create a new one.</p>
-              <Button onClick={() => router.push("/app/prompts/new")} className="h-7 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white gap-1.5">
+              <Button onClick={() => router.push("/app/prompts/new")} className="h-7 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white gap-1.5">
                 <Edit className="w-3.5 h-3.5" /> Create version
               </Button>
             </div>
@@ -151,7 +151,7 @@ export default function PromptDetailPage() {
         {/* Actions */}
         <div className="w-[160px] flex-shrink-0 space-y-2">
           {selected && !selected.is_stable && (
-            <Button onClick={() => handlePromote(selected.id)} disabled={promoting} className="w-full h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white gap-1.5 justify-start">
+            <Button onClick={() => handlePromote(selected.id)} disabled={promoting} className="w-full h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white gap-1.5 justify-start">
               <Star className="w-3.5 h-3.5" /> {promoting ? "Promoting…" : "Promote Stable"}
             </Button>
           )}

@@ -40,7 +40,7 @@ export default function CompareDetailPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center min-h-[400px]">
-        <div className="w-6 h-6 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -67,12 +67,12 @@ export default function CompareDetailPage() {
         action={
           <div className="flex items-center gap-2">
             <span className={`text-[11px] px-2 py-0.5 rounded ${
-              comparison.status === "complete" ? "bg-[#0d2b1e] text-[#3ecf8e]" :
+              comparison.status === "complete" ? "bg-[#0d1b3e] text-[#3b82f6]" :
               comparison.status === "failed"   ? "bg-[#2d1a1a] text-[#cc4b4b]" :
                                                   "bg-[#2d2510] text-[#f59e0b]"
             }`}>{comparison.status}</span>
             <Button onClick={handleShare} variant="outline" className="h-8 text-[12px] border-[#2f2f2f] gap-1.5">
-              {copied ? <Check className="w-3.5 h-3.5 text-[#3ecf8e]" /> : <Link2 className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-[#3b82f6]" /> : <Link2 className="w-3.5 h-3.5" />}
               {copied ? "Copied!" : "Share"}
             </Button>
             <Button variant="outline" className="h-8 text-[12px] border-[#2f2f2f] gap-1.5">
@@ -97,16 +97,16 @@ export default function CompareDetailPage() {
       ) : (
         <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${results.length}, minmax(0, 1fr))` }}>
           {results.map(r => (
-            <div key={r.id} className={`card-base overflow-hidden ${r.id === best?.id ? "ring-2 ring-[#3ecf8e]" : ""}`}>
+            <div key={r.id} className={`card-base overflow-hidden ${r.id === best?.id ? "ring-2 ring-[#3b82f6]" : ""}`}>
               <div className="px-4 py-2.5 border-b border-[#2f2f2f] flex items-center justify-between">
                 <div>
                   <p className="text-[12px] font-semibold text-[#ededed]">{r.model_id}</p>
                   <p className="text-[10px] text-[#52525b]">{r.invocation_source}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  {r.id === best?.id && <span className="text-[9px] font-semibold text-[#3ecf8e] bg-[#0d2b1e] px-1.5 py-0.5 rounded">BEST</span>}
+                  {r.id === best?.id && <span className="text-[9px] font-semibold text-[#3b82f6] bg-[#0d1b3e] px-1.5 py-0.5 rounded">BEST</span>}
                   {r.composite_score != null && <span className="text-[10px] text-[#6b7280]">{(r.composite_score * 100).toFixed(0)}%</span>}
-                  {r.output_text ? <CheckCircle2 className="w-4 h-4 text-[#3ecf8e]" /> : <XCircle className="w-4 h-4 text-[#cc4b4b]" />}
+                  {r.output_text ? <CheckCircle2 className="w-4 h-4 text-[#3b82f6]" /> : <XCircle className="w-4 h-4 text-[#cc4b4b]" />}
                 </div>
               </div>
               <div className="p-4">

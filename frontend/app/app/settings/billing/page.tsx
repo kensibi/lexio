@@ -87,7 +87,7 @@ export default function BillingPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center min-h-[400px]">
-        <div className="w-6 h-6 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -106,7 +106,7 @@ export default function BillingPage() {
             </p>
           </div>
           {plan === "free" ? (
-            <Button onClick={() => handleUpgrade("pro")} disabled={upgrading} className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+            <Button onClick={() => handleUpgrade("pro")} disabled={upgrading} className="h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white">
               {upgrading ? "Loading…" : "Upgrade to Pro"}
             </Button>
           ) : (
@@ -127,7 +127,7 @@ export default function BillingPage() {
                 <span className="text-[#71717a]">{m.label}</span>
                 {m.limit ? <span className="text-[#d4d4d8] font-medium">{m.used} / {m.limit}</span> : <span className="text-[#d4d4d8] font-medium">{m.used}</span>}
               </div>
-              {m.limit && <Progress value={m.pct} className={`h-1.5 ${m.pct >= 80 ? "[&>div]:bg-amber-400" : "[&>div]:bg-[#3ecf8e]"}`} />}
+              {m.limit && <Progress value={m.pct} className={`h-1.5 ${m.pct >= 80 ? "[&>div]:bg-amber-400" : "[&>div]:bg-[#3b82f6]"}`} />}
             </div>
           ))}
         </div>
@@ -139,11 +139,11 @@ export default function BillingPage() {
         </div>
         <div className="grid grid-cols-3 divide-x divide-[#2f2f2f]">
           {PLANS.map(p => (
-            <div key={p.id} className={`p-5 ${p.id === plan ? "bg-[#0d2b1e]" : ""}`}>
+            <div key={p.id} className={`p-5 ${p.id === plan ? "bg-[#0d1b3e]" : ""}`}>
               <div className="flex items-center justify-between mb-1">
                 <h4 className="text-[14px] font-semibold text-[#ededed]">{p.name}</h4>
                 {p.id === plan && (
-                  <span className="text-[10px] font-medium text-[#3ecf8e] bg-[#0d2b1e] px-2 py-0.5 rounded">Current</span>
+                  <span className="text-[10px] font-medium text-[#3b82f6] bg-[#0d1b3e] px-2 py-0.5 rounded">Current</span>
                 )}
               </div>
               <p className="text-[18px] font-semibold text-[#0f172a] mb-0.5">{p.price}</p>
@@ -151,13 +151,13 @@ export default function BillingPage() {
               <ul className="space-y-1.5 mb-4">
                 {p.features.map(f => (
                   <li key={f} className="flex items-start gap-1.5 text-[11px] text-[#d4d4d8]">
-                    <Check className="w-3 h-3 text-[#3ecf8e] mt-0.5 flex-shrink-0" />
+                    <Check className="w-3 h-3 text-[#3b82f6] mt-0.5 flex-shrink-0" />
                     {f}
                   </li>
                 ))}
               </ul>
               {p.id !== plan && (
-                <Button onClick={() => handleUpgrade(p.id)} disabled={upgrading} className="w-full h-7 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+                <Button onClick={() => handleUpgrade(p.id)} disabled={upgrading} className="w-full h-7 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white">
                   {upgrading ? "Loading…" : `Upgrade to ${p.name}`}
                 </Button>
               )}
@@ -171,10 +171,10 @@ export default function BillingPage() {
         {plan === "free" ? (
           <p className="text-[11px] text-[#52525b]">
             Invoice history is available for Pro and Team plans via the Stripe Customer Portal.{" "}
-            <button onClick={() => handleUpgrade("pro")} className="text-[#3ecf8e] hover:underline">Upgrade to access →</button>
+            <button onClick={() => handleUpgrade("pro")} className="text-[#3b82f6] hover:underline">Upgrade to access →</button>
           </p>
         ) : (
-          <button onClick={handleManageBilling} className="text-[11px] text-[#3ecf8e] hover:underline">
+          <button onClick={handleManageBilling} className="text-[11px] text-[#3b82f6] hover:underline">
             Open Stripe Customer Portal for invoice history →
           </button>
         )}

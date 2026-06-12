@@ -60,7 +60,7 @@
   --card-foreground:      #f0f0f0;
   --popover:              #2a2a2a;
   --popover-foreground:   #f0f0f0;
-  --primary:              #3ecf8e;
+  --primary:              #3b82f6;
   --primary-foreground:   #ffffff;
   --secondary:            #2a2a2a;
   --secondary-foreground: #f0f0f0;
@@ -71,10 +71,10 @@
   --destructive:          #cc4b4b;
   --border:               #2d2d2d;
   --input:                #2d2d2d;
-  --ring:                 #3ecf8e;
+  --ring:                 #3b82f6;
 
   /* Charts */
-  --chart-1: #3ecf8e;
+  --chart-1: #3b82f6;
   --chart-2: #60a5fa;
   --chart-3: #f59e0b;
   --chart-4: #f87171;
@@ -85,16 +85,16 @@
   /* Sidebar */
   --sidebar:                    #1c1c1c;
   --sidebar-foreground:         #a1a1aa;
-  --sidebar-primary:            #3ecf8e;
+  --sidebar-primary:            #3b82f6;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent:             #2a2a2a;
   --sidebar-accent-foreground:  #e4e4e7;
   --sidebar-border:             #2a2a2a;
-  --sidebar-ring:               #3ecf8e;
+  --sidebar-ring:               #3b82f6;
 
   /* Custom tokens */
-  --lexio-emerald:       #3ecf8e;
-  --lexio-emerald-hover: #2db97d;
+  --lexio-emerald:       #3b82f6;
+  --lexio-emerald-hover: #2563eb;
   --lexio-sidebar:       #1c1c1c;
   --lexio-sidebar-hover: #2a2a2a;
   --lexio-card-border:   #2d2d2d;

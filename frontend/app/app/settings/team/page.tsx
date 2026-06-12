@@ -19,7 +19,7 @@ import { callFunction } from "@/lib/api";
 import type { Role, TeamMember, Organisation } from "@/types";
 
 const roleStyle: Record<Role, string> = {
-  owner:  "bg-[#0d2b1e] text-[#3ecf8e] border-0",
+  owner:  "bg-[#0d1b3e] text-[#3b82f6] border-0",
   admin:  "bg-[#0d1a2d] text-[#60a5fa] border-0",
   member: "bg-[#2a2a2a] text-[#d4d4d8] border-0",
   viewer: "bg-[#1e1e1e] text-[#52525b] border-0",
@@ -93,7 +93,7 @@ export default function TeamPage() {
             onClick={() => setShowInvite(true)}
             disabled={isFreeTier}
             title={isFreeTier ? "Team members require Pro plan" : undefined}
-            className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white gap-1.5 disabled:opacity-50"
+            className="h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white gap-1.5 disabled:opacity-50"
           >
             <UserPlus className="w-3.5 h-3.5" /> Invite member
           </Button>
@@ -112,7 +112,7 @@ export default function TeamPage() {
       <div className="card-base overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="w-5 h-5 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
           <table className="w-full">
@@ -129,7 +129,7 @@ export default function TeamPage() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
                       <Avatar className="w-7 h-7">
-                        <AvatarFallback className="text-[10px] bg-[#3ecf8e]/10 text-[#3ecf8e]">
+                        <AvatarFallback className="text-[10px] bg-[#3b82f6]/10 text-[#3b82f6]">
                           {(m.display_name ?? m.email).slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -180,7 +180,7 @@ export default function TeamPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowInvite(false)} className="h-8 text-[12px]">Cancel</Button>
-            <Button onClick={handleInvite} disabled={sending || !inviteEmail} className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+            <Button onClick={handleInvite} disabled={sending || !inviteEmail} className="h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white">
               {sending ? "Sending…" : "Send invite"}
             </Button>
           </DialogFooter>

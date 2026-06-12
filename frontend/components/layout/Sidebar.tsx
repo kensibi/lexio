@@ -39,7 +39,7 @@ const settingsNav: NavItem[] = [
 
 const planColors: Record<Plan, { bg: string; text: string }> = {
   free:       { bg: "#252525", text: "#606060" },
-  pro:        { bg: "rgba(62,207,142,0.12)", text: "#3ecf8e" },
+  pro:        { bg: "rgba(59,130,246,0.12)", text: "#3b82f6" },
   team:       { bg: "rgba(96,165,250,0.12)", text: "#60a5fa" },
   enterprise: { bg: "rgba(167,139,250,0.12)", text: "#a78bfa" },
 };
@@ -85,7 +85,7 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
         >
           <div
             className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 text-[10px] font-bold"
-            style={{ background: "rgba(62,207,142,0.15)", color: "#3ecf8e" }}
+            style={{ background: "rgba(59,130,246,0.15)", color: "#3b82f6" }}
           >
             {orgName.charAt(0).toUpperCase()}
           </div>
@@ -121,7 +121,7 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
                   className={`nav-item flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium ${active ? "nav-active" : "hover:bg-[#222222]"}`}
                   style={{ color: active ? "#f0f0f0" : "#606060" }}
                 >
-                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: active ? "#3ecf8e" : "#505050" }} />
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: active ? "#3b82f6" : "#505050" }} />
                   {item.label}
                 </Link>
               </li>
@@ -144,7 +144,7 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
                   className={`nav-item flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[12px] font-medium ${active ? "nav-active" : "hover:bg-[#222222]"}`}
                   style={{ color: active ? "#f0f0f0" : "#606060" }}
                 >
-                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: active ? "#3ecf8e" : "#505050" }} />
+                  <Icon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: active ? "#3b82f6" : "#505050" }} />
                   {item.label}
                 </Link>
               </li>
@@ -182,7 +182,7 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
           <DropdownMenuTrigger>
             <button className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-[#222222]">
               <Avatar className="w-6 h-6">
-                <AvatarFallback className="text-[9px] font-semibold" style={{ background: "rgba(62,207,142,0.12)", color: "#3ecf8e" }}>
+                <AvatarFallback className="text-[9px] font-semibold" style={{ background: "rgba(59,130,246,0.12)", color: "#3b82f6" }}>
                   {userInitials}
                 </AvatarFallback>
               </Avatar>

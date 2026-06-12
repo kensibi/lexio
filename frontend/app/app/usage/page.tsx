@@ -64,7 +64,7 @@ export default function UsagePage() {
         action={
           <div className="flex rounded border border-[#2f2f2f] overflow-hidden">
             {([7, 30, 90] as const).map(p => (
-              <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-1 text-[11px] transition-colors ${period === p ? "bg-[#3ecf8e] text-white" : "bg-[#242424] text-[#71717a] hover:bg-[#2a2a2a]"}`}>
+              <button key={p} onClick={() => setPeriod(p)} className={`px-3 py-1 text-[11px] transition-colors ${period === p ? "bg-[#3b82f6] text-white" : "bg-[#242424] text-[#71717a] hover:bg-[#2a2a2a]"}`}>
                 {p}d
               </button>
             ))}
@@ -93,7 +93,7 @@ export default function UsagePage() {
         <p className="text-[11px] text-[#71717a] mb-4">Daily breakdown · input vs output</p>
         {loading ? (
           <div className="flex items-center justify-center min-h-[180px]">
-            <div className="w-5 h-5 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : usage.length === 0 ? (
           <div className="flex flex-col items-center justify-center min-h-[180px]">
@@ -109,7 +109,7 @@ export default function UsagePage() {
                 <div key={r.usage_date} className="flex items-center gap-3 text-[11px]">
                   <span className="w-20 text-[#9ca3af] flex-shrink-0">{new Date(r.usage_date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
                   <div className="flex-1 bg-[#2a2a2a] rounded-full h-2">
-                    <div className="bg-[#3ecf8e] h-2 rounded-full" style={{ width: `${pct}%` }} />
+                    <div className="bg-[#3b82f6] h-2 rounded-full" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="w-16 text-right" style={{color:"#d4d4d8"}}>{fmtK(total)}</span>
                   <span className="w-16 text-right text-[#9ca3af]">${Number(r.cost_usd).toFixed(4)}</span>
@@ -135,7 +135,7 @@ export default function UsagePage() {
                     {new Date(r.usage_date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                   </span>
                   <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ background: "#2a2a2a" }}>
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#3ecf8e" }} />
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "#3b82f6" }} />
                   </div>
                   <span className="text-[11px] w-16 text-right font-mono" style={{ color: "#d4d4d8" }}>
                     ${Number(r.cost_usd).toFixed(4)}
@@ -163,7 +163,7 @@ export default function UsagePage() {
                 <span className="text-[11px] text-[#6b7280]">{fmtK(r.used)} / {fmtK(r.limit)}</span>
               </div>
               <div className="w-full bg-[#2a2a2a] rounded-full h-2">
-                <div className="bg-[#3ecf8e] h-2 rounded-full" style={{ width: `${r.pct}%` }} />
+                <div className="bg-[#3b82f6] h-2 rounded-full" style={{ width: `${r.pct}%` }} />
               </div>
               <p className="text-[10px] text-[#9ca3af] mt-1">Resets: {r.reset}</p>
             </div>

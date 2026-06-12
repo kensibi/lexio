@@ -75,7 +75,7 @@ export function TopBar({ userInitials, userEmail }: TopBarProps) {
         <Avatar className="w-7 h-7 cursor-pointer">
           <AvatarFallback
             className="text-[10px] font-semibold"
-            style={{ background: "rgba(62,207,142,0.15)", color: "#3ecf8e" }}
+            style={{ background: "rgba(59,130,246,0.15)", color: "#3b82f6" }}
             title={userEmail}
           >
             {userInitials}

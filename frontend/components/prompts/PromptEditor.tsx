@@ -80,8 +80,8 @@ export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: 
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         data-placeholder={placeholder}
-        className={`font-mono text-[12px] text-[#374151] leading-relaxed p-3 border rounded-[4px] outline-none transition-colors resize-none whitespace-pre-wrap break-words focus:border-[#3ecf8e] ${
-          isFocused ? "border-[#3ecf8e] ring-1 ring-[#3ecf8e]/20" : "border-[#d1d5db]"
+        className={`font-mono text-[12px] text-[#374151] leading-relaxed p-3 border rounded-[4px] outline-none transition-colors resize-none whitespace-pre-wrap break-words focus:border-[#3b82f6] ${
+          isFocused ? "border-[#3b82f6] ring-1 ring-[#3b82f6]/20" : "border-[#d1d5db]"
         } empty:before:content-[attr(data-placeholder)] empty:before:text-[#9ca3af] empty:before:pointer-events-none`}
         style={{ minHeight, fontFamily: "var(--font-jetbrains), monospace" }}
       />

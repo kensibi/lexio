@@ -184,13 +184,13 @@ export default function ComparePage() {
                           key={m.model_id}
                           className="flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border"
                           style={selected
-                            ? { borderColor: MODEL_COLORS[key] ?? "#3ecf8e", background: `${MODEL_COLORS[key] ?? "#3ecf8e"}10` }
+                            ? { borderColor: MODEL_COLORS[key] ?? "#3b82f6", background: `${MODEL_COLORS[key] ?? "#3b82f6"}10` }
                             : { borderColor: "#252525", background: "#1e1e1e" }
                           }
                         >
                           <div className="flex items-center gap-2">
                             <input type="checkbox" checked={selected} onChange={() => toggleModel(m.model_id)}
-                              className="w-3 h-3 accent-[#3ecf8e]" />
+                              className="w-3 h-3 accent-[#3b82f6]" />
                             <span className="text-[11px] font-medium" style={{ color: selected ? "#e0e0e0" : "#606060" }}>
                               {m.display_name}
                             </span>
@@ -218,13 +218,13 @@ export default function ComparePage() {
           <div className="flex items-center gap-2 mb-3 text-[10px]" style={{ color: "#404040" }}>
             <Lock className="w-3 h-3" />
             <span>LLM scoring · </span>
-            <a href="/app/settings/billing" className="underline" style={{ color: "#3ecf8e" }}>Pro plan</a>
+            <a href="/app/settings/billing" className="underline" style={{ color: "#3b82f6" }}>Pro plan</a>
           </div>
           <Button
             onClick={handleRun}
             disabled={running || !promptText || selectedModels.size === 0}
             className="w-full h-9 text-[12px] font-medium text-white gap-2 rounded-lg transition-opacity hover:opacity-90 disabled:opacity-40"
-            style={{ background: "#3ecf8e" }}
+            style={{ background: "#3b82f6" }}
           >
             <Play className="w-3.5 h-3.5" />
             {running ? "Running…" : `Compare ${selectedModels.size > 0 ? selectedModels.size : ""} model${selectedModels.size !== 1 ? "s" : ""}`}
@@ -251,7 +251,7 @@ export default function ComparePage() {
           >
             {results.map((r, i) => {
               const model = models.find(m => m.model_id === r.modelId);
-              const accentColor = MODEL_COLORS[r.provider] ?? "#3ecf8e";
+              const accentColor = MODEL_COLORS[r.provider] ?? "#3b82f6";
               const isBest = bestResult?.modelId === r.modelId && r.status === "complete";
 
               return (

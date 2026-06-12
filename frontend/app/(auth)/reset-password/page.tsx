@@ -33,7 +33,7 @@ export default function ResetPasswordPage() {
         <div className="w-full max-w-[400px] bg-white rounded-lg border border-[#e5e7eb] p-8 text-center animate-fade-in">
           <h2 className="text-[15px] font-semibold mb-2">Check your email</h2>
           <p className="text-[12px] text-[#71717a]">A password reset link was sent to <strong>{email}</strong>.</p>
-          <Link href="/login" className="block mt-5 text-[12px] text-[#3ecf8e] hover:underline">Back to sign in</Link>
+          <Link href="/login" className="block mt-5 text-[12px] text-[#3b82f6] hover:underline">Back to sign in</Link>
         </div>
       </div>
     );
@@ -49,14 +49,14 @@ export default function ResetPasswordPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label className="text-[12px] font-medium text-[#d4d4d8] mb-1.5 block">Email address</Label>
-            <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="you@company.com" className="h-9 text-[13px] border-[#d1d5db] focus:border-[#3ecf8e] rounded-[6px]" />
+            <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="you@company.com" className="h-9 text-[13px] border-[#d1d5db] focus:border-[#3b82f6] rounded-[6px]" />
           </div>
-          <Button type="submit" disabled={loading} className="w-full h-9 text-[13px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white rounded-[6px]">
+          <Button type="submit" disabled={loading} className="w-full h-9 text-[13px] bg-[#3b82f6] hover:bg-[#2563eb] text-white rounded-[6px]">
             {loading ? "Sending…" : "Send reset link"}
           </Button>
         </form>
         <p className="mt-5 text-center text-[12px] text-[#71717a]">
-          <Link href="/login" className="text-[#3ecf8e] hover:underline">Back to sign in</Link>
+          <Link href="/login" className="text-[#3b82f6] hover:underline">Back to sign in</Link>
         </p>
       </div>
     </div>

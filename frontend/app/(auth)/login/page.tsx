@@ -85,13 +85,13 @@ export default function LoginPage() {
               onChange={e => setEmail(e.target.value)}
               placeholder="you@company.com"
               required
-              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#242424] text-[#e0e0e0] rounded-[6px]"
+              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3b82f6] focus:ring-[#3b82f6] bg-[#242424] text-[#e0e0e0] rounded-[6px]"
             />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <Label className="text-[12px] font-medium text-[#d4d4d8]">Password</Label>
-              <Link href="/reset-password" className="text-[11px] text-[#3ecf8e] hover:underline">
+              <Link href="/reset-password" className="text-[11px] text-[#3b82f6] hover:underline">
                 Forgot password?
               </Link>
             </div>
@@ -101,13 +101,13 @@ export default function LoginPage() {
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
               required
-              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3ecf8e] focus:ring-[#3ecf8e] bg-[#242424] text-[#e0e0e0] rounded-[6px]"
+              className="h-9 text-[13px] border-[#2f2f2f] focus:border-[#3b82f6] focus:ring-[#3b82f6] bg-[#242424] text-[#e0e0e0] rounded-[6px]"
             />
           </div>
           <Button
             type="submit"
             disabled={loading}
-            className="w-full h-9 text-[13px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white rounded-[6px]"
+            className="w-full h-9 text-[13px] bg-[#3b82f6] hover:bg-[#2563eb] text-white rounded-[6px]"
           >
             {loading ? "Signing in…" : "Sign in"}
           </Button>
@@ -115,7 +115,7 @@ export default function LoginPage() {
 
         <p className="mt-5 text-center text-[12px] text-[#71717a]">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-[#3ecf8e] hover:underline">
+          <Link href="/signup" className="text-[#3b82f6] hover:underline">
             Create an account
           </Link>
         </p>

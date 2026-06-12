@@ -27,9 +27,9 @@ export default function Home() {
             <span
               className="text-[11px] font-medium tracking-widest uppercase px-3 py-1 rounded-full border"
               style={{
-                color: "#3ecf8e",
-                borderColor: "rgba(62,207,142,0.3)",
-                background: "rgba(62,207,142,0.07)",
+                color: "#3b82f6",
+                borderColor: "rgba(59,130,246,0.3)",
+                background: "rgba(59,130,246,0.07)",
               }}
             >
               LLM Evaluation Platform
@@ -50,7 +50,7 @@ export default function Home() {
             <span
               style={{
                 fontStyle: "italic",
-                background: "linear-gradient(135deg, #3ecf8e 0%, #22c55e 100%)",
+                background: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
                 WebkitBackgroundClip: "text",
                 WebkitTextFillColor: "transparent",
               }}
@@ -73,7 +73,7 @@ export default function Home() {
             <Link
               href="/signup"
               className="flex items-center justify-center gap-1.5 w-full sm:w-auto px-5 h-9 rounded-md text-sm font-medium text-white transition-all hover:opacity-90"
-              style={{ background: "#3ecf8e" }}
+              style={{ background: "#3b82f6" }}
             >
               + Get started for free
             </Link>
@@ -109,7 +109,7 @@ export default function Home() {
               <div key={label} className="flex flex-col items-center gap-2">
                 <span
                   className="text-lg"
-                  style={{ color: "#3ecf8e" }}
+                  style={{ color: "#3b82f6" }}
                 >
                   {icon}
                 </span>

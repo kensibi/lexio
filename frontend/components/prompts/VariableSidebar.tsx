@@ -64,7 +64,7 @@ export function VariableSidebar({ variables, onChange }: VariableSidebarProps) {
               type="checkbox"
               checked={v.required}
               onChange={e => update(v.name, "required", e.target.checked)}
-              className="w-3 h-3 accent-[#3ecf8e]"
+              className="w-3 h-3 accent-[#3b82f6]"
             />
             <span className="text-[11px] text-[#6b7280]">Required</span>
           </label>

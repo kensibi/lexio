@@ -79,9 +79,9 @@ export function OnboardingWizard() {
 
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
-            style={{ background: "rgba(62,207,142,0.12)" }}
+            style={{ background: "rgba(59,130,246,0.12)" }}
           >
-            <Icon className="w-5 h-5" style={{ color: "#3ecf8e" }} />
+            <Icon className="w-5 h-5" style={{ color: "#3b82f6" }} />
           </div>
 
           <h2 className="text-[18px] font-semibold mb-2" style={{ color: "#ededed" }}>
@@ -100,7 +100,7 @@ export function OnboardingWizard() {
               className="h-1 rounded-full transition-all"
               style={{
                 width: i === step ? 20 : 6,
-                background: i === step ? "#3ecf8e" : "#2f2f2f",
+                background: i === step ? "#3b82f6" : "#2f2f2f",
               }}
             />
           ))}
@@ -114,7 +114,7 @@ export function OnboardingWizard() {
           <button
             onClick={handleCta}
             className="flex items-center gap-2 px-4 h-9 rounded-md text-[13px] font-medium text-white transition-opacity hover:opacity-90"
-            style={{ background: "#3ecf8e" }}
+            style={{ background: "#3b82f6" }}
           >
             {current.cta}
             <ArrowRight className="w-3.5 h-3.5" />

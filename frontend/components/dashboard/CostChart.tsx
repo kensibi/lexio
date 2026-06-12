@@ -13,7 +13,7 @@ const MOCK_DATA = [
   { model: "gpt-4o-mini",     cost: 3.4 },
 ];
 
-const COLORS = ["#3ecf8e", "#60a5fa", "#f59e0b", "#f87171", "#a78bfa"];
+const COLORS = ["#3b82f6", "#60a5fa", "#f59e0b", "#f87171", "#a78bfa"];
 
 const CustomTooltip = ({ active, payload }: any) => {
   if (!active || !payload?.length) return null;

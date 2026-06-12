@@ -18,7 +18,7 @@ type Scope = "read" | "write" | "admin";
 
 const scopeStyle: Record<Scope, string> = {
   read:  "bg-[#0d1a2d] text-[#60a5fa] border-0",
-  write: "bg-[#0d2b1e] text-[#3ecf8e] border-0",
+  write: "bg-[#0d1b3e] text-[#3b82f6] border-0",
   admin: "bg-[#2d2510] text-[#f59e0b] border-0",
 };
 
@@ -107,7 +107,7 @@ export default function ApiKeysPage() {
           <Button
             onClick={() => setShowGenModal(true)}
             disabled={atLimit}
-            className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white rounded-[6px] gap-1.5 disabled:opacity-50"
+            className="h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white rounded-[6px] gap-1.5 disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" /> Generate new key
           </Button>
@@ -124,7 +124,7 @@ export default function ApiKeysPage() {
       <div className="card-base overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="w-5 h-5 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : keys.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
@@ -186,7 +186,7 @@ export default function ApiKeysPage() {
               <div className="space-y-2">
                 {(["read", "write", "admin"] as Scope[]).map(s => (
                   <label key={s} className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={selectedScopes.has(s)} onChange={() => toggleScope(s)} className="w-3.5 h-3.5 accent-[#3ecf8e]" />
+                    <input type="checkbox" checked={selectedScopes.has(s)} onChange={() => toggleScope(s)} className="w-3.5 h-3.5 accent-[#3b82f6]" />
                     <span className="text-[12px] text-[#374151] capitalize">{s}</span>
                     {s === "admin" && <span className="text-[10px] text-[#52525b]">(implies write)</span>}
                   </label>
@@ -196,7 +196,7 @@ export default function ApiKeysPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowGenModal(false)} className="h-8 text-[12px]">Cancel</Button>
-            <Button onClick={handleGenerate} disabled={generating || !keyName} className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+            <Button onClick={handleGenerate} disabled={generating || !keyName} className="h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white">
               {generating ? "Generating…" : "Generate"}
             </Button>
           </DialogFooter>
@@ -211,7 +211,7 @@ export default function ApiKeysPage() {
             <div className="p-3 rounded border border-[#2f2f2f] bg-[#f8f9fa] flex items-center gap-2">
               <code className="text-[11px] font-mono text-[#374151] flex-1 break-all">{newKeyValue}</code>
               <Button onClick={handleCopy} variant="outline" className="h-7 w-7 p-0 flex-shrink-0 border-[#2f2f2f]">
-                {copied ? <Check className="w-3.5 h-3.5 text-[#3ecf8e]" /> : <Copy className="w-3.5 h-3.5 text-[#52525b]" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-[#3b82f6]" /> : <Copy className="w-3.5 h-3.5 text-[#52525b]" />}
               </Button>
             </div>
             <p className="text-[11px] text-[#cc4b4b] flex items-center gap-1.5">
@@ -221,7 +221,7 @@ export default function ApiKeysPage() {
             </p>
           </div>
           <DialogFooter>
-            <Button onClick={() => setShowKeyModal(false)} disabled={!copied && countdown > 0} className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">Done</Button>
+            <Button onClick={() => setShowKeyModal(false)} disabled={!copied && countdown > 0} className="h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white">Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

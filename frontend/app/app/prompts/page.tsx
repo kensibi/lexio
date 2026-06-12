@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase";
 import type { Prompt } from "@/types";
 
 const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
-  stable:   { bg: "rgba(62,207,142,0.1)",  text: "#3ecf8e", dot: "#3ecf8e" },
+  stable:   { bg: "rgba(59,130,246,0.1)",  text: "#3b82f6", dot: "#3b82f6" },
   draft:    { bg: "rgba(245,158,11,0.1)",  text: "#f59e0b", dot: "#f59e0b" },
   archived: { bg: "rgba(80,80,80,0.2)",    text: "#606060", dot: "#404040" },
 };
@@ -48,7 +48,7 @@ export default function PromptsPage() {
         <Link
           href="/app/prompts/new"
           className="flex items-center gap-1.5 h-8 px-4 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-          style={{ background: "#3ecf8e" }}
+          style={{ background: "#3b82f6" }}
         >
           <Plus className="w-3.5 h-3.5" /> New Prompt
         </Link>
@@ -78,7 +78,7 @@ export default function PromptsPage() {
                 onClick={() => setActiveTag(activeTag === tag ? null : tag)}
                 className="px-2 py-0.5 rounded-full text-[11px] font-medium transition-all"
                 style={activeTag === tag
-                  ? { background: "#3ecf8e", color: "#fff" }
+                  ? { background: "#3b82f6", color: "#fff" }
                   : { background: "#242424", color: "#606060", border: "1px solid #2d2d2d" }
                 }
               >
@@ -95,7 +95,7 @@ export default function PromptsPage() {
       {/* Content */}
       {loading ? (
         <div className="flex items-center justify-center py-24">
-          <div className="w-5 h-5 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+          <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
         </div>
       ) : filtered.length === 0 ? (
         <div
@@ -112,7 +112,7 @@ export default function PromptsPage() {
           <Link
             href="/app/prompts/new"
             className="flex items-center gap-1.5 px-4 py-2 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-            style={{ background: "#3ecf8e" }}
+            style={{ background: "#3b82f6" }}
           >
             <Plus className="w-3.5 h-3.5" /> New Prompt
           </Link>
@@ -137,7 +137,7 @@ export default function PromptsPage() {
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1 min-w-0">
                     <p
-                      className="text-[14px] font-medium truncate transition-colors group-hover:text-[#3ecf8e]"
+                      className="text-[14px] font-medium truncate transition-colors group-hover:text-[#3b82f6]"
                       style={{ color: "#e0e0e0" }}
                     >
                       {p.name}

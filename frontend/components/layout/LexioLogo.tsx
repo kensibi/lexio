@@ -4,7 +4,7 @@ export function LexioLogo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   return (
     <div className="flex items-center gap-2">
       <svg width={px} height={px} viewBox="0 0 28 28" fill="none">
-        <rect width="28" height="28" rx="6" fill="#3ecf8e" />
+        <rect width="28" height="28" rx="6" fill="#3b82f6" />
         <path
           d="M7 8h4v12H7V8zM13 8h8v4h-8V8zM13 14h6v4h-6v-4z"
           fill="#fff"

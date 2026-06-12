@@ -35,7 +35,7 @@ export default async function DashboardPage() {
   const recent = (recentRes.data ?? []) as CompRow[];
 
   const metrics = [
-    { label: "Tokens this month", value: totalTokens > 0 ? fmtTokens(totalTokens) : "—", sub: "input + output", icon: Zap, color: "#3ecf8e" },
+    { label: "Tokens this month", value: totalTokens > 0 ? fmtTokens(totalTokens) : "—", sub: "input + output", icon: Zap, color: "#3b82f6" },
     { label: "Monthly cost",      value: totalCost > 0 ? `$${totalCost.toFixed(2)}` : "$0.00", sub: "estimated total", icon: DollarSign, color: "#60a5fa" },
     { label: "Active runs",       value: String(activeCount), sub: "running now", icon: TrendingUp, color: "#f59e0b" },
     { label: "Total comparisons", value: String(recent.length), sub: "last 8 shown", icon: GitCompare, color: "#a78bfa" },
@@ -54,7 +54,7 @@ export default async function DashboardPage() {
         <Link
           href="/app/compare"
           className="flex items-center gap-1.5 h-8 px-4 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-          style={{ background: "#3ecf8e" }}
+          style={{ background: "#3b82f6" }}
         >
           <Plus className="w-3.5 h-3.5" /> New comparison
         </Link>
@@ -69,7 +69,7 @@ export default async function DashboardPage() {
           <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: "#f59e0b" }} />
           <p className="text-[12px]" style={{ color: "#a0a0a0" }}>
             Most recent comparison <span style={{ color: "#f59e0b" }}>failed</span>.{" "}
-            <Link href={`/app/compare/${recent[0].id}`} className="underline" style={{ color: "#3ecf8e" }}>View details →</Link>
+            <Link href={`/app/compare/${recent[0].id}`} className="underline" style={{ color: "#3b82f6" }}>View details →</Link>
           </p>
         </div>
       )}
@@ -103,7 +103,7 @@ export default async function DashboardPage() {
       <div className="rounded-xl border overflow-hidden" style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}>
         <div className="flex items-center justify-between px-5 py-3.5 border-b" style={{ borderColor: "#2d2d2d" }}>
           <h3 className="text-[13px] font-medium" style={{ color: "#e0e0e0" }}>Recent Comparisons</h3>
-          <Link href="/app/compare" className="flex items-center gap-1 text-[11px] transition-opacity hover:opacity-70" style={{ color: "#3ecf8e" }}>
+          <Link href="/app/compare" className="flex items-center gap-1 text-[11px] transition-opacity hover:opacity-70" style={{ color: "#3b82f6" }}>
             View all <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
@@ -118,7 +118,7 @@ export default async function DashboardPage() {
             <Link
               href="/app/compare"
               className="flex items-center gap-1.5 px-4 py-2 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-              style={{ background: "#3ecf8e" }}
+              style={{ background: "#3b82f6" }}
             >
               <Plus className="w-3.5 h-3.5" /> New comparison
             </Link>
@@ -152,7 +152,7 @@ export default async function DashboardPage() {
                       <span
                         className="text-[10px] font-medium px-2 py-0.5 rounded-full"
                         style={
-                          c.status === "complete" ? { background: "rgba(62,207,142,0.1)", color: "#3ecf8e" } :
+                          c.status === "complete" ? { background: "rgba(59,130,246,0.1)", color: "#3b82f6" } :
                           c.status === "failed"   ? { background: "rgba(204,75,75,0.1)", color: "#cc4b4b" } :
                                                     { background: "rgba(245,158,11,0.1)", color: "#f59e0b" }
                         }
