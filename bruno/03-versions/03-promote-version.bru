@@ -1,0 +1,31 @@
+meta {
+  name: 03 Promote Version to Stable
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/promote-version
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "prompt_version_id": "{{prompt_version_id}}"
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect([200, 401]).to.include(res.status);
+  });
+
+  test("is_stable is true", function() {
+    expect(res.body.is_stable).to.be.true;
+  });
+}

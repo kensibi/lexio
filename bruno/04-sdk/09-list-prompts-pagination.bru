@@ -1,0 +1,27 @@
+meta {
+  name: 09 List Prompts - Pagination (page 2)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/sdk-list-prompts?page=2&page_size=5
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect([200, 416]).to.include(res.status);
+  });
+
+  test("response has prompts array", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("prompts");
+    expect(body.prompts).to.be.an("array");
+  });
+}

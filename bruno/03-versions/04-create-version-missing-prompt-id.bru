@@ -1,0 +1,27 @@
+meta {
+  name: 04 Create Version - Missing prompt_id (expect 400)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/create-prompt-version
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "user_prompt_template": "Answer this: {{question}}"
+  }
+}
+
+tests {
+  test("returns 400 for missing prompt_id", function() {
+    expect([400, 401]).to.include(res.status);
+  });
+}

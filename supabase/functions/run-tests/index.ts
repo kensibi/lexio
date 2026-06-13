@@ -177,7 +177,9 @@ serve(async (req) => {
       const { resolved: userPrompt, unresolved, missingRequired } = validateVariables(
         pvRow.user_prompt_template,
         entry.variables ?? {},
-        (pvRow.variables ?? []).filter((v: { required?: boolean }) => v.required).map((v: { name: string }) => v.name),
+        Array.isArray(pvRow.variables)
+          ? pvRow.variables.filter((v: { required?: boolean }) => v.required).map((v: { name: string }) => v.name)
+          : Object.entries(pvRow.variables ?? {}).filter(([, v]) => (v as { required?: boolean })?.required).map(([k]) => k),
       );
       if (missingRequired.length > 0) return errorResponse(`Missing required variables: ${missingRequired.join(", ")}`, 400);
       if (unresolved.length > 0) return errorResponse(`Unresolved template variables: ${unresolved.join(", ")}`, 400);

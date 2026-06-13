@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Lexio API",
+  "type": "collection",
+  "ignore": [],
+  "tls": {
+    "verify": false
+  }
+}

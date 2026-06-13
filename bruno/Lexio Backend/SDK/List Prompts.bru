@@ -1,0 +1,21 @@
+meta {
+  name: List Prompts
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/sdk-list-prompts?page=1&page_size=20
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  page_size: 20
+  ~tags: prod,baseline
+}
+
+headers {
+  x-api-key: {{apiKey}}
+}

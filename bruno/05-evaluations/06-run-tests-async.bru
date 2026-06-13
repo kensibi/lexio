@@ -1,0 +1,45 @@
+meta {
+  name: 06 Run Tests - Force Async
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [
+      { "slug": "{{test_prompt_slug}}", "variables": { "name": "Claude" } }
+    ],
+    "models": ["openai/gpt-4o-mini"],
+    "async": true
+  }
+}
+
+script:post-response {
+  if (res.body.run_id) {
+    bru.setVar("run_id", res.body.run_id);
+  }
+}
+
+tests {
+  test("status 202 for async", function() {
+    expect(res.status).to.equal(202);
+  });
+
+  test("run_id returned", function() {
+    expect(res.body.run_id).to.be.a("string");
+  });
+
+  test("status is pending", function() {
+    expect(res.body.status).to.equal("pending");
+  });
+}

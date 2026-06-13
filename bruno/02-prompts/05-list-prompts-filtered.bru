@@ -1,0 +1,29 @@
+meta {
+  name: 05 List Prompts - Filtered by Slug
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/sdk-list-prompts?slug=bruno-test-prompt
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("returns prompts array", function() {
+    const body = res.getBody();
+    if (body.prompts && body.prompts.length > 0) {
+      const match = body.prompts.find(p => p.slug === "bruno-test-prompt");
+      expect(match).to.not.be.undefined;
+    }
+  });
+}

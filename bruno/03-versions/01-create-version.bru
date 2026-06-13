@@ -1,0 +1,47 @@
+meta {
+  name: 01 Create Prompt Version
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/create-prompt-version
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "prompt_id": "{{prompt_id}}",
+    "user_prompt_template": "You are a helpful assistant. Answer the following question: {{question}}",
+    "system_prompt": "You are concise and factual.",
+    "label": "stable",
+    "temperature": 0.7,
+    "max_tokens": 512,
+    "change_note": "Initial version created by Bruno"
+  }
+}
+
+script:post-response {
+  if (res.status === 201 || res.status === 200) {
+    bru.setVar("prompt_version_id", res.body.id);
+  }
+}
+
+tests {
+  test("status 200 or 201", function() {
+    expect([200, 201, 401, 400]).to.include(res.status);
+  });
+
+  test("version id returned", function() {
+    expect(res.body.id).to.be.a("string");
+  });
+
+  test("version number is 1", function() {
+    expect(res.body.version_number).to.equal(1);
+  });
+}

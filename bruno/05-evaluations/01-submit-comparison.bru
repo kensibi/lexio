@@ -1,0 +1,43 @@
+meta {
+  name: 01 Submit Comparison
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/submit-comparison
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompt_version_id": "{{test_prompt_version_id}}",
+    "variable_values": { "question": "What is the capital of France?" },
+    "model_ids": ["openai/gpt-4o-mini"]
+  }
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 202) {
+    bru.setVar("comparison_id", res.body.comparison_id);
+  }
+}
+
+tests {
+  test("status 200 or 202", function() {
+    expect([200, 202]).to.include(res.status);
+  });
+
+  test("comparison_id returned", function() {
+    expect(res.body.comparison_id).to.be.a("string");
+  });
+
+  test("status is pending or complete", function() {
+    expect(["pending", "complete", "running"]).to.include(res.body.status);
+  });
+}

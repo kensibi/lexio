@@ -1,0 +1,23 @@
+meta {
+  name: Score Outputs (QStash)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/score-outputs
+  body: json
+  auth: none
+}
+
+headers {
+  Upstash-Signature: {{qstashSignature}}
+}
+
+body:json {
+  {
+    "result_id": "your-result-id",
+    "comparison_id": "your-comparison-id",
+    "model_id": "gpt-4o"
+  }
+}

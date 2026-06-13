@@ -1,0 +1,28 @@
+meta {
+  name: 07 Run Tests - No Prompts (expect 400)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [],
+    "models": ["openai/gpt-4o-mini"]
+  }
+}
+
+tests {
+  test("returns 400 for empty prompts", function() {
+    expect(res.status).to.equal(400);
+  });
+}

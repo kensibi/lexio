@@ -1,0 +1,28 @@
+meta {
+  name: 03 Submit Comparison - No Models (expect 400)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/submit-comparison
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "raw_prompt_text": "Hello world",
+    "model_ids": []
+  }
+}
+
+tests {
+  test("returns 400 without models", function() {
+    expect(res.status).to.equal(400);
+  });
+}

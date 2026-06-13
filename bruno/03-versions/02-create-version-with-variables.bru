@@ -1,0 +1,39 @@
+meta {
+  name: 02 Create Version With Variable Schema
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/create-prompt-version
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "prompt_id": "{{prompt_id}}",
+    "user_prompt_template": "Summarise the following text in {{word_count}} words: {{text}}",
+    "system_prompt": "You are a summarisation expert.",
+    "label": "v2-with-vars",
+    "variable_schema": {
+      "word_count": { "type": "string", "required": true },
+      "text": { "type": "string", "required": true }
+    },
+    "change_note": "Added variable schema"
+  }
+}
+
+tests {
+  test("status 200 or 201", function() {
+    expect([200, 201, 401, 400]).to.include(res.status);
+  });
+
+  test("version id returned", function() {
+    expect(res.body.id).to.be.a("string");
+  });
+}

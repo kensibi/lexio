@@ -1,0 +1,25 @@
+meta {
+  name: 07 SDK List Comparisons
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/sdk-list-comparisons?limit=10
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("comparisons is an array", function() {
+    expect(res.body.comparisons).to.be.an("array");
+  });
+}

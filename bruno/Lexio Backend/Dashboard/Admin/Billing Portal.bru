@@ -1,0 +1,15 @@
+meta {
+  name: Create Billing Portal
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/create-billing-portal
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{userJwt}}
+}

@@ -1,0 +1,27 @@
+meta {
+  name: 14 Apply Suggestion
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{base_url}}/apply-suggestion
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "suggestion_id": "{{suggestion_id}}"
+  }
+}
+
+tests {
+  test("returns 200 or 404 (suggestion may not exist)", function() {
+    expect([200, 404]).to.include(res.status);
+  });
+}

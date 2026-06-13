@@ -1,0 +1,21 @@
+meta {
+  name: Apply Suggestion
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/apply-suggestion
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{userJwt}}
+}
+
+body:json {
+  {
+    "suggestion_id": "your-suggestion-id"
+  }
+}

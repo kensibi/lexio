@@ -1,0 +1,54 @@
+meta {
+  name: 05 Reference Answer Scoring
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{ollama_url}}/v1/chat/completions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ollama_secret}}
+}
+
+body:json {
+  {
+    "model": "{{ollama_model}}",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are an impartial evaluator scoring a language model output on a single criterion.\nFirst write exactly two sentences explaining your reasoning. Then output a JSON object on the final line.\nReturn the JSON object last, with no text after it.\n\nRequired JSON format:\n{\"score\": <integer 1-5>, \"max\": 5, \"reasoning\": \"<your two sentences combined into one>\"}"
+      },
+      {
+        "role": "user",
+        "content": "Criterion: accuracy\nDefinition: Does the output correctly answer the question?\n\nReference answer: Photosynthesis converts light energy, water, and carbon dioxide into glucose and oxygen using chlorophyll.\n\nOriginal prompt:\nExplain photosynthesis in one sentence.\n\nOutput to evaluate:\nPhotosynthesis is the process by which plants use sunlight, water and CO2 to produce food and release oxygen."
+      }
+    ],
+    "max_tokens": 256,
+    "temperature": 0
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("score is between 1 and 5", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.at.least(1);
+    expect(parsed.score).to.be.at.most(5);
+  });
+
+  test("output close to reference scores 3 or above", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.at.least(3);
+  });
+}

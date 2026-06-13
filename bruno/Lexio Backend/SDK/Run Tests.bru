@@ -1,0 +1,35 @@
+meta {
+  name: Run Tests
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{apiKey}}
+}
+
+body:json {
+  {
+    "prompts": [
+      {
+        "slug": "onboarding-welcome",
+        "tag": "baseline",
+        "variables": {
+          "userName": "Alice"
+        }
+      }
+    ],
+    "models": [
+      "gpt-4o",
+      "claude-3-5-sonnet-20240620"
+    ],
+    "evaluator": true,
+    "async": false
+  }
+}

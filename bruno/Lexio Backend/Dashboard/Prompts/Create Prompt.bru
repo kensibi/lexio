@@ -1,0 +1,23 @@
+meta {
+  name: Create Prompt
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/create-prompt
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{userJwt}}
+}
+
+body:json {
+  {
+    "slug": "new-onboarding",
+    "name": "New Onboarding Prompt",
+    "description": "Improved welcome message for new users"
+  }
+}

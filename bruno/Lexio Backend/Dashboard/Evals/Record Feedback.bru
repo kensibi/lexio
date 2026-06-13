@@ -1,0 +1,22 @@
+meta {
+  name: Record Feedback
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/record-feedback
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{userJwt}}
+}
+
+body:json {
+  {
+    "suggestion_id": "your-suggestion-id",
+    "event_type": "feedback_positive"
+  }
+}

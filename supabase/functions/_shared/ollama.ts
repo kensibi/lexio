@@ -49,11 +49,18 @@ export async function invokeOllama(req: OllamaRequest): Promise<OllamaResult> {
     const secret = getOllamaSecret();
     if (secret) headers["Authorization"] = `Bearer ${secret}`;
 
+    const caCert = Deno.env.get("OLLAMA_CA_CERT");
+    const client = caCert
+      ? Deno.createHttpClient({ caCerts: [caCert] })
+      : undefined;
+
     res = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
       signal: controller.signal,
+      // @ts-ignore — Deno-specific client option
+      client,
     });
   } finally {
     clearTimeout(timeout);

@@ -27,7 +27,7 @@ serve(async (req) => {
       .select(
         `id, status, model_ids, created_at, completed_at,
          prompt_version_id,
-         prompt_versions(prompts(slug))`,
+         prompt_versions!comparisons_prompt_version_id_fkey(prompts(slug))`,
         { count: "exact" },
       )
       .eq("organisation_id", orgId)

@@ -1,0 +1,28 @@
+meta {
+  name: Create Version
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/create-prompt-version
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{userJwt}}
+}
+
+body:json {
+  {
+    "prompt_id": "your-prompt-id",
+    "user_prompt_template": "Hello {{userName}}, welcome to our app!",
+    "system_prompt": "You are a helpful assistant.",
+    "variable_schema": {
+      "userName": { "type": "string", "required": true }
+    },
+    "model_hint": "gpt-4o",
+    "label": "v1-baseline"
+  }
+}

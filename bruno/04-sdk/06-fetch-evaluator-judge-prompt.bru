@@ -1,0 +1,37 @@
+meta {
+  name: 06 SDK Fetch Evaluator Judge Prompt (live)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/sdk-fetch-prompt?slug=evaluator-criterion-judge
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("slug is evaluator-criterion-judge", function() {
+    expect(res.body.slug).to.equal("evaluator-criterion-judge");
+  });
+
+  test("is stable version", function() {
+    expect(res.body.is_stable).to.be.true;
+  });
+
+  test("contains CoT instruction", function() {
+    expect(res.body.user_prompt_template).to.include("two sentences");
+  });
+
+  test("contains JSON format spec", function() {
+    expect(res.body.user_prompt_template).to.include('"score"');
+  });
+}

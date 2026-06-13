@@ -1,0 +1,23 @@
+{
+  "name": "Lexio Backend",
+  "version": "1",
+  "items": [],
+  "environments": [
+    {
+      "name": "Local",
+      "variables": {
+        "baseUrl": "http://localhost:54321/functions/v1",
+        "apiKey": "your-api-key",
+        "userJwt": "your-user-jwt"
+      }
+    },
+    {
+      "name": "Production",
+      "variables": {
+        "baseUrl": "https://api.lexio.dev/functions/v1",
+        "apiKey": "your-api-key",
+        "userJwt": "your-user-jwt"
+      }
+    }
+  ]
+}

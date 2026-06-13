@@ -1,0 +1,21 @@
+meta {
+  name: 10 Get Result - Not Found (expect 404)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/sdk-get-result?run_id=00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 404 for unknown run_id", function() {
+    expect(res.status).to.equal(404);
+  });
+}

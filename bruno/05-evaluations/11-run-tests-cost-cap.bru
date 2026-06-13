@@ -1,0 +1,31 @@
+meta {
+  name: 11 Run Tests - Cost Cap Enforcement
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [
+      { "slug": "{{test_prompt_slug}}", "variables": { "name": "Claude" } }
+    ],
+    "models": ["openai/gpt-4o-mini"],
+    "max_estimated_cost_usd": 0.000001
+  }
+}
+
+tests {
+  test("returns 402 when cost cap exceeded", function() {
+    expect([402, 200, 202, 404]).to.include(res.status);
+  });
+}

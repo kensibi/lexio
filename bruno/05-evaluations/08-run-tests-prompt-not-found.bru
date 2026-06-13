@@ -1,0 +1,28 @@
+meta {
+  name: 08 Run Tests - Prompt Slug Not Found (expect 404)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [{ "slug": "nonexistent-prompt-xyz" }],
+    "models": ["openai/gpt-4o-mini"]
+  }
+}
+
+tests {
+  test("returns 404 for unknown slug", function() {
+    expect(res.status).to.equal(404);
+  });
+}
