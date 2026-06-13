@@ -36,6 +36,7 @@ export class LexioClient {
 
   private cachedEntitlement: EntitlementStatus | null = null;
   private entitlementCachedAt = 0;
+  private pendingRequests = new Map<string, Promise<any>>();
 
   constructor(options: LexioClientOptions = {}) {
     const key = options.apiKey ?? (typeof process !== 'undefined' ? process.env.LEXIO_API_KEY : undefined);
@@ -55,7 +56,11 @@ export class LexioClient {
     body?: unknown,
     params?: Record<string, string>,
   ): Promise<T> {
-    return withRetry(async () => {
+    const requestKey = `${method}:${path}:${JSON.stringify(body)}:${JSON.stringify(params)}`;
+    const pending = this.pendingRequests.get(requestKey);
+    if (pending) return pending;
+
+    const promise = withRetry(async () => {
       const url = new URL(`${this.baseUrl}${path}`);
       if (params) {
         for (const [k, v] of Object.entries(params)) {
@@ -107,7 +112,12 @@ export class LexioClient {
       }
 
       return res.json() as Promise<T>;
+    }).finally(() => {
+      this.pendingRequests.delete(requestKey);
     });
+
+    this.pendingRequests.set(requestKey, promise);
+    return promise;
   }
 
   // ── Public methods ───────────────────────────────────────────────────────
@@ -129,7 +139,7 @@ export class LexioClient {
       remaining_tokens: number;
       reset_at: string;
       concurrent_comparisons_allowed: number;
-    }>('GET', '/check-quotas');
+    }>('GET', '/get-entitlement');
 
     const result: EntitlementStatus = {
       plan: raw.plan as EntitlementStatus['plan'],
@@ -156,9 +166,21 @@ export class LexioClient {
 
     if (this.cache) {
       const cached = this.cache.get(slug, tag, version);
-      if (cached) return cached;
+      if (cached) {
+        if (cached.isStale) {
+          // SWR: Trigger background revalidation
+          this.fetchAndCachePrompt(slug, options).catch(() => {});
+        }
+        return this.interpolatePrompt(cached.value, variables);
+      }
     }
 
+    const raw = await this.fetchAndCachePrompt(slug, options);
+    return this.interpolatePrompt(raw, variables);
+  }
+
+  private async fetchAndCachePrompt(slug: string, options: GetPromptOptions): Promise<PromptResult> {
+    const { tag, version } = options;
     const params: Record<string, string> = { slug };
     if (tag) params.tag = tag;
     if (version !== undefined) params.version = String(version);
@@ -173,9 +195,27 @@ export class LexioClient {
       model_hint: string | null;
     }>('GET', '/sdk-fetch-prompt', undefined, params);
 
+    const result: PromptResult = {
+      slug: raw.slug,
+      version: raw.version,
+      tag: raw.tag,
+      text: raw.user_prompt_template ?? '', // Store raw template in cache
+      modelHints: raw.model_hint ? [raw.model_hint] : [],
+      cachedAt: null,
+      _variablesSchema: raw.variables, // Internal field for interpolation validation
+    };
+
+    if (this.cache) {
+      this.cache.set(slug, raw.tag, raw.version, result);
+    }
+
+    return result;
+  }
+
+  private async interpolatePrompt(prompt: PromptResult & { _variablesSchema?: any }, variables?: Record<string, string>): Promise<PromptResult> {
     // Validate required variables
-    const required = Object.entries(raw.variables ?? {})
-      .filter(([, v]) => v?.required)
+    const required = Object.entries(prompt._variablesSchema ?? {})
+      .filter(([, v]: [any, any]) => v?.required)
       .map(([k]) => k);
     const missing = required.filter((k) => !(variables ?? {})[k]);
     if (missing.length > 0) {
@@ -184,25 +224,12 @@ export class LexioClient {
     }
 
     // Interpolate
-    let text = raw.user_prompt_template ?? '';
+    let text = prompt.text;
     for (const [k, v] of Object.entries(variables ?? {})) {
       text = text.replaceAll(`{{${k}}}`, v);
     }
 
-    const result: PromptResult = {
-      slug: raw.slug,
-      version: raw.version,
-      tag: raw.tag,
-      text,
-      modelHints: raw.model_hint ? [raw.model_hint] : [],
-      cachedAt: null,
-    };
-
-    if (this.cache) {
-      this.cache.set(slug, raw.tag, raw.version, { ...result, cachedAt: new Date().toISOString() });
-    }
-
-    return result;
+    return { ...prompt, text };
   }
 
   async runTests(config: RunTestsConfig): Promise<TestRunResult> {
@@ -340,12 +367,13 @@ export class LexioClient {
     if (options.pageSize !== undefined) params.page_size = String(options.pageSize);
 
     const raw = await this.request<{
-      data: Array<{
+      prompts: Array<{
         slug: string;
-        latest_version: number;
+        name?: string;
+        description?: string;
+        latest_version: { version_number: number } | null;
         tags: string[];
         created_at: string;
-        updated_at: string;
       }>;
       total: number;
       page: number;
@@ -353,12 +381,12 @@ export class LexioClient {
     }>('GET', '/sdk-list-prompts', undefined, params);
 
     return {
-      data: (raw.data ?? []).map((p) => ({
+      data: (raw.prompts ?? []).map((p) => ({
         slug: p.slug,
-        latestVersion: p.latest_version,
+        latestVersion: p.latest_version?.version_number ?? 0,
         tags: p.tags ?? [],
         createdAt: p.created_at,
-        updatedAt: p.updated_at,
+        updatedAt: p.created_at,
       })),
       total: raw.total ?? 0,
       page: raw.page ?? 1,
@@ -369,7 +397,8 @@ export class LexioClient {
   async listComparisons(promptSlug?: string, limit = 20): Promise<unknown[]> {
     const params: Record<string, string> = { limit: String(limit) };
     if (promptSlug) params.prompt_slug = promptSlug;
-    return this.request<unknown[]>('GET', '/sdk-list-comparisons', undefined, params);
+    const raw = await this.request<{ comparisons: unknown[] }>('GET', '/sdk-list-comparisons', undefined, params);
+    return raw.comparisons ?? [];
   }
 
   async getQuotaStatus(): Promise<EntitlementStatus> {

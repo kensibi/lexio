@@ -22,6 +22,7 @@ class PromptResult:
     text: str
     model_hints: list[str]
     cached_at: str | None
+    _variables_schema: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

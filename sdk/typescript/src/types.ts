@@ -24,6 +24,7 @@ export interface PromptResult {
   text: string;
   modelHints: string[];
   cachedAt: string | null;
+  _variablesSchema?: Record<string, { required?: boolean }>;
 }
 
 export interface GetPromptOptions {

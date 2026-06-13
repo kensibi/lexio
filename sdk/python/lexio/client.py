@@ -2,6 +2,8 @@ from __future__ import annotations
 import os
 import re
 import time
+import json
+import asyncio
 from typing import Any
 
 import httpx
@@ -166,7 +168,7 @@ class LexioClient:
             and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
         ):
             return self._cached_entitlement
-        raw = self._request("GET", "/check-quotas")
+        raw = self._request("GET", "/get-entitlement")
         result = _parse_entitlement(raw)
         self._cached_entitlement = result
         self._entitlement_cached_at = time.monotonic()
@@ -187,8 +189,24 @@ class LexioClient:
         if self._cache:
             cached = self._cache.get(slug, tag, version)
             if cached:
-                return cached
+                if cached.is_stale:
+                    # SWR: Trigger background revalidation (best-effort sync)
+                    try:
+                        self._fetch_and_cache_prompt(slug, tag=tag, version=version)
+                    except Exception:
+                        pass
+                return self._interpolate_prompt(cached.value, variables)
 
+        result = self._fetch_and_cache_prompt(slug, tag=tag, version=version)
+        return self._interpolate_prompt(result, variables)
+
+    def _fetch_and_cache_prompt(
+        self,
+        slug: str,
+        *,
+        tag: str | None = None,
+        version: int | None = None,
+    ) -> PromptResult:
         params: dict[str, str] = {"slug": slug}
         if tag:
             params["tag"] = tag
@@ -197,32 +215,42 @@ class LexioClient:
 
         raw = self._request("GET", "/sdk-fetch-prompt", params=params)
 
-        var_schema: dict[str, Any] = raw.get("variables", {})
+        result = PromptResult(
+            slug=raw["slug"],
+            version=raw["version"],
+            tag=raw.get("tag"),
+            text=raw.get("user_prompt_template", ""),
+            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
+            cached_at=None,
+            _variables_schema=raw.get("variables", {}),
+        )
+
+        if self._cache:
+            self._cache.set(slug, raw.get("tag"), raw["version"], result)
+
+        return result
+
+    def _interpolate_prompt(self, prompt: PromptResult, variables: dict[str, str] | None) -> PromptResult:
+        var_schema = prompt._variables_schema
         required = [k for k, v in var_schema.items() if isinstance(v, dict) and v.get("required")]
         missing = [k for k in required if not (variables or {}).get(k)]
         if missing:
             raise LexioVariableInterpolationError(missing)
 
-        text: str = raw.get("user_prompt_template", "")
+        text = prompt.text
         for k, v in (variables or {}).items():
             text = text.replace("{{" + k + "}}", v)
-
-        result = PromptResult(
-            slug=raw["slug"],
-            version=raw["version"],
-            tag=raw.get("tag"),
+        
+        # Return a copy with interpolated text
+        return PromptResult(
+            slug=prompt.slug,
+            version=prompt.version,
+            tag=prompt.tag,
             text=text,
-            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
-            cached_at=None,
+            model_hints=prompt.model_hints,
+            cached_at=prompt.cached_at,
+            _variables_schema=prompt._variables_schema
         )
-
-        if self._cache:
-            from datetime import datetime, timezone
-            self._cache.set(slug, raw.get("tag"), raw["version"], PromptResult(
-                **{**result.__dict__, "cached_at": datetime.now(timezone.utc).isoformat()}
-            ))
-
-        return result
 
     def run_tests(self, config: RunTestsConfig) -> TestRunResult:
         body: dict[str, Any] = {
@@ -288,14 +316,21 @@ class LexioClient:
         if tags:
             params["tags"] = ",".join(tags)
         raw = self._request("GET", "/sdk-list-prompts", params=params)
-        return PaginatedList(
-            data=[PromptMetadata(
+        
+        prompts = []
+        for p in raw.get("prompts", []):
+            lv = p.get("latest_version")
+            v_num = lv.get("version_number") if isinstance(lv, dict) else 0
+            prompts.append(PromptMetadata(
                 slug=p["slug"],
-                latest_version=p["latest_version"],
+                latest_version=v_num,
                 tags=p.get("tags", []),
                 created_at=p["created_at"],
-                updated_at=p["updated_at"],
-            ) for p in raw.get("data", [])],
+                updated_at=p.get("updated_at", p["created_at"]),
+            ))
+            
+        return PaginatedList(
+            data=prompts,
             total=raw.get("total", 0),
             page=raw.get("page", page),
             page_size=raw.get("page_size", page_size),
@@ -305,7 +340,8 @@ class LexioClient:
         params: dict[str, str] = {"limit": str(limit)}
         if prompt_slug:
             params["prompt_slug"] = prompt_slug
-        return self._request("GET", "/sdk-list-comparisons", params=params)
+        raw = self._request("GET", "/sdk-list-comparisons", params=params)
+        return raw.get("comparisons", [])
 
     def get_quota_status(self) -> EntitlementStatus:
         return self.check_entitlement(force=True)
@@ -333,6 +369,7 @@ class AsyncLexioClient:
         self._entitlement_ttl = entitlement_ttl
         self._cached_entitlement: EntitlementStatus | None = None
         self._entitlement_cached_at: float = 0.0
+        self._pending_requests: dict[str, asyncio.Future] = {}
         self._http = httpx.AsyncClient(
             timeout=timeout,
             headers={
@@ -358,6 +395,15 @@ class AsyncLexioClient:
         body: dict[str, Any] | None = None,
         params: dict[str, str] | None = None,
     ) -> Any:
+        # Deduplication key
+        req_key = f"{method}:{path}:{json.dumps(body, sort_keys=True)}:{json.dumps(params, sort_keys=True)}"
+        
+        if req_key in self._pending_requests:
+            return await self._pending_requests[req_key]
+        
+        fut = asyncio.get_running_loop().create_future()
+        self._pending_requests[req_key] = fut
+
         async def _do() -> Any:
             url = f"{self._base_url}{path}"
             try:
@@ -369,7 +415,15 @@ class AsyncLexioClient:
             _raise_for_response(res, path)
             return res.json()
 
-        return await async_with_retry(_do)
+        try:
+            result = await async_with_retry(_do)
+            fut.set_result(result)
+            return result
+        except Exception as e:
+            fut.set_exception(e)
+            raise
+        finally:
+            del self._pending_requests[req_key]
 
     async def check_entitlement(self, force: bool = False) -> EntitlementStatus:
         if (
@@ -378,7 +432,7 @@ class AsyncLexioClient:
             and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
         ):
             return self._cached_entitlement
-        raw = await self._request("GET", "/check-quotas")
+        raw = await self._request("GET", "/get-entitlement")
         result = _parse_entitlement(raw)
         self._cached_entitlement = result
         self._entitlement_cached_at = time.monotonic()
@@ -399,8 +453,21 @@ class AsyncLexioClient:
         if self._cache:
             cached = self._cache.get(slug, tag, version)
             if cached:
-                return cached
+                if cached.is_stale:
+                    # SWR: Trigger background revalidation
+                    asyncio.create_task(self._fetch_and_cache_prompt(slug, tag=tag, version=version))
+                return self._interpolate_prompt(cached.value, variables)
 
+        result = await self._fetch_and_cache_prompt(slug, tag=tag, version=version)
+        return self._interpolate_prompt(result, variables)
+
+    async def _fetch_and_cache_prompt(
+        self,
+        slug: str,
+        *,
+        tag: str | None = None,
+        version: int | None = None,
+    ) -> PromptResult:
         params: dict[str, str] = {"slug": slug}
         if tag:
             params["tag"] = tag
@@ -409,32 +476,41 @@ class AsyncLexioClient:
 
         raw = await self._request("GET", "/sdk-fetch-prompt", params=params)
 
-        var_schema: dict[str, Any] = raw.get("variables", {})
+        result = PromptResult(
+            slug=raw["slug"],
+            version=raw["version"],
+            tag=raw.get("tag"),
+            text=raw.get("user_prompt_template", ""),
+            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
+            cached_at=None,
+            _variables_schema=raw.get("variables", {}),
+        )
+
+        if self._cache:
+            self._cache.set(slug, raw.get("tag"), raw["version"], result)
+
+        return result
+
+    def _interpolate_prompt(self, prompt: PromptResult, variables: dict[str, str] | None) -> PromptResult:
+        var_schema = prompt._variables_schema
         required = [k for k, v in var_schema.items() if isinstance(v, dict) and v.get("required")]
         missing = [k for k in required if not (variables or {}).get(k)]
         if missing:
             raise LexioVariableInterpolationError(missing)
 
-        text: str = raw.get("user_prompt_template", "")
+        text = prompt.text
         for k, v in (variables or {}).items():
             text = text.replace("{{" + k + "}}", v)
-
-        result = PromptResult(
-            slug=raw["slug"],
-            version=raw["version"],
-            tag=raw.get("tag"),
+        
+        return PromptResult(
+            slug=prompt.slug,
+            version=prompt.version,
+            tag=prompt.tag,
             text=text,
-            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
-            cached_at=None,
+            model_hints=prompt.model_hints,
+            cached_at=prompt.cached_at,
+            _variables_schema=prompt._variables_schema
         )
-
-        if self._cache:
-            from datetime import datetime, timezone
-            self._cache.set(slug, raw.get("tag"), raw["version"], PromptResult(
-                **{**result.__dict__, "cached_at": datetime.now(timezone.utc).isoformat()}
-            ))
-
-        return result
 
     async def run_tests(self, config: RunTestsConfig) -> TestRunResult:
         body: dict[str, Any] = {
@@ -501,14 +577,21 @@ class AsyncLexioClient:
         if tags:
             params["tags"] = ",".join(tags)
         raw = await self._request("GET", "/sdk-list-prompts", params=params)
-        return PaginatedList(
-            data=[PromptMetadata(
+        
+        prompts = []
+        for p in raw.get("prompts", []):
+            lv = p.get("latest_version")
+            v_num = lv.get("version_number") if isinstance(lv, dict) else 0
+            prompts.append(PromptMetadata(
                 slug=p["slug"],
-                latest_version=p["latest_version"],
+                latest_version=v_num,
                 tags=p.get("tags", []),
                 created_at=p["created_at"],
-                updated_at=p["updated_at"],
-            ) for p in raw.get("data", [])],
+                updated_at=p.get("updated_at", p["created_at"]),
+            ))
+            
+        return PaginatedList(
+            data=prompts,
             total=raw.get("total", 0),
             page=raw.get("page", page),
             page_size=raw.get("page_size", page_size),
@@ -518,7 +601,8 @@ class AsyncLexioClient:
         params: dict[str, str] = {"limit": str(limit)}
         if prompt_slug:
             params["prompt_slug"] = prompt_slug
-        return await self._request("GET", "/sdk-list-comparisons", params=params)
+        raw = await self._request("GET", "/sdk-list-comparisons", params=params)
+        return raw.get("comparisons", [])
 
     async def get_quota_status(self) -> EntitlementStatus:
         return await self.check_entitlement(force=True)
