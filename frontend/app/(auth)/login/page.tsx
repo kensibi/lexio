@@ -44,7 +44,12 @@ export default function LoginPage() {
 
   return (
     <div className="auth-bg flex flex-col items-center justify-center min-h-screen p-4">
-      <div className="mb-8">
+      <div className="mb-8 flex flex-col items-center gap-3">
+        <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: "rgba(59,130,246,0.2)" }}>
+          <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2v-4M9 21H5a2 2 0 0 1-2-2v-4m0 0h18"/>
+          </svg>
+        </div>
         <LexioLogo size="lg" />
       </div>
 
@@ -120,6 +125,9 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
+      <p className="mt-8 text-center text-[11px]" style={{ color: "#383838" }}>
+        © 2026 Lexio Inc. · <a href="#" className="hover:underline">Privacy</a> · <a href="#" className="hover:underline">Terms</a>
+      </p>
     </div>
   );
 }

@@ -72,6 +72,14 @@ export function TopBar({ userInitials, userEmail }: TopBarProps) {
           <kbd className="ml-1 font-mono" style={{ color: "#404040" }}>⌘K</kbd>
         </button>
 
+        <Link
+          href="/app/compare"
+          className="flex items-center gap-1.5 h-7 px-3 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+          style={{ background: "#3b82f6" }}
+        >
+          Deploy
+        </Link>
+
         <Avatar className="w-7 h-7 cursor-pointer">
           <AvatarFallback
             className="text-[10px] font-semibold"

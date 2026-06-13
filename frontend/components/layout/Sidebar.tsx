@@ -155,6 +155,15 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
 
       {/* Bottom */}
       <div className="px-3 pb-4 pt-2 space-y-1" style={{ borderTop: "1px solid #2d2d2d" }}>
+        {plan === "free" && (
+          <a
+            href="/app/settings/billing"
+            className="flex items-center justify-center gap-1.5 w-full h-8 rounded-lg text-[12px] font-medium text-white mb-2 transition-opacity hover:opacity-90"
+            style={{ background: "#3b82f6" }}
+          >
+            Upgrade Plan
+          </a>
+        )}
         {/* ⌘K hint */}
         <div
           className="flex items-center justify-between px-2.5 py-1.5 rounded-lg mb-1"

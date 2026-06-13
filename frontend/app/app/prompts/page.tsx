@@ -190,6 +190,45 @@ export default function PromptsPage() {
           })}
         </div>
       )}
+
+      {!loading && filtered.length > 0 && (
+        <div className="mt-6 rounded-xl border overflow-hidden" style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}>
+          <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: "#2d2d2d" }}>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[13px] font-medium" style={{ color: "#e0e0e0" }}>Recent Executions</h2>
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded" style={{ background: "rgba(59,130,246,0.12)", color: "#3b82f6" }}>REAL-TIME</span>
+            </div>
+            <button className="text-[11px] transition-opacity hover:opacity-70" style={{ color: "#3b82f6" }}>View Logs →</button>
+          </div>
+          <table className="w-full text-[12px]">
+            <thead>
+              <tr style={{ borderBottom: "1px solid #2a2a2a", background: "#1a1a1a" }}>
+                {["Prompt", "Status", "Version", "Model", "Updated"].map(h => (
+                  <th key={h} className="text-left px-4 py-2.5 font-medium" style={{ color: "#606060" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.slice(0, 5).map((p, i) => (
+                <tr key={p.id} className="row-hover" style={{ borderBottom: i < Math.min(filtered.length, 5) - 1 ? "1px solid #1f1f1f" : "none" }}>
+                  <td className="px-4 py-3" style={{ color: "#e0e0e0" }}>{p.name}</td>
+                  <td className="px-4 py-3">
+                    <span className="flex items-center gap-1.5 text-[11px]">
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: p.status === "stable" ? "#3b82f6" : "#f59e0b" }} />
+                      <span style={{ color: p.status === "stable" ? "#3b82f6" : "#f59e0b" }}>{p.status.toUpperCase()}</span>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3" style={{ color: "#606060" }}>v{p.version_count}</td>
+                  <td className="px-4 py-3">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono" style={{ background: "#252525", color: "#a0a0a0" }}>—</span>
+                  </td>
+                  <td className="px-4 py-3" style={{ color: "#606060" }}>{new Date(p.updated_at).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
