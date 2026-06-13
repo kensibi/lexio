@@ -10,15 +10,19 @@ import {
   idempotentIncr,
   type InvokeResult,
 } from "../_shared/providers.ts";
+import { detectPii, redactPii } from "../_shared/safety.ts";
+import { validateVariables } from "../_shared/variables.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
   if (!verifyQStashSignature(req)) return errorResponse("Unauthorized", 401);
 
   let comparison_id: string | undefined;
+  let org_id_for_decr: string | undefined;
   try {
     let org_id: string;
     ({ comparison_id, org_id } = await req.json());
+    org_id_for_decr = org_id;
     if (!comparison_id || !org_id) return errorResponse("Missing comparison_id or org_id");
 
     const db = serviceClient();
@@ -40,6 +44,18 @@ serve(async (req) => {
       return jsonResponse({ comparison_id, status: comparison.status });
     }
 
+    // Load org safety/storage policy
+    // @ts-ignore
+    const { data: org } = await privateDb
+      .from("organisations")
+      .select("pii_redaction_enabled, raw_output_storage_enabled, safety_policy_level")
+      .eq("id", org_id)
+      .single();
+
+    const piiRedactionEnabled: boolean = org?.pii_redaction_enabled ?? false;
+    const rawOutputStorageEnabled: boolean = org?.raw_output_storage_enabled ?? true;
+    const safetyPolicyLevel: string = org?.safety_policy_level ?? "standard";
+
     // Mark running (safe to repeat — UPDATE is idempotent)
     // @ts-ignore
     await privateDb.from("comparisons").update({ status: "running" }).eq("id", comparison_id);
@@ -59,12 +75,18 @@ serve(async (req) => {
 
       if (pv) {
         systemPrompt = pv.system_prompt ?? null;
-        userPrompt = pv.user_prompt_template ?? "";
-        // Interpolate {{variable}} placeholders
-        for (const [k, v] of Object.entries(comparison.variable_values ?? {})) {
-          userPrompt = userPrompt.replaceAll(`{{${k}}}`, String(v));
-        }
+        const { resolved, unresolved } = validateVariables(pv.user_prompt_template ?? "", comparison.variable_values ?? {});
+        if (unresolved.length > 0) return errorResponse(`Unresolved template variables: ${unresolved.join(", ")}`, 400);
+        userPrompt = resolved;
       }
+    }
+
+    // Apply PII redaction to prompt before sending to provider
+    let promptPiiRedacted = false;
+    if (piiRedactionEnabled) {
+      const { redacted, hadPii } = redactPii(userPrompt);
+      userPrompt = redacted;
+      promptPiiRedacted = hadPii;
     }
 
     const activeModels = await loadModelConfigs(db);
@@ -134,6 +156,27 @@ serve(async (req) => {
         costUsd = invokeRes.costUsd;
         resultStatus = errorMessage ? "failed" : "complete";
 
+        // Determine safety status and output storage
+        let safetyStatus: string | null = null;
+        let outputPiiRedacted = false;
+        let outputToStore = invokeRes.output;
+
+        if (safetyPolicyLevel === "strict" && invokeRes.output) {
+          const { hasPii } = detectPii(invokeRes.output);
+          if (hasPii) safetyStatus = "flagged";
+        }
+
+        if (piiRedactionEnabled && invokeRes.output) {
+          const { redacted, hadPii } = redactPii(invokeRes.output);
+          outputToStore = redacted;
+          outputPiiRedacted = hadPii;
+        }
+
+        const rawOutputStored = rawOutputStorageEnabled;
+        if (!rawOutputStorageEnabled) {
+          outputToStore = "[output redacted by org policy]";
+        }
+
         // INSERT result — ON CONFLICT (comparison_id, model_id) means concurrent retries
         // that both passed the "existing?" check above will have one succeed and one fail.
         // Catch the conflict and fall through as if the row already existed.
@@ -144,13 +187,16 @@ serve(async (req) => {
             comparison_id,
             model_id: model.model_id,
             invocation_source: invocationSource,
-            output_text: invokeRes.output,
+            output_text: outputToStore,
             input_tokens: inputTokens,
             output_tokens: outputTokens,
             cost_usd: costUsd,
             latency_ms: invokeRes.latencyMs,
             error_message: errorMessage,
             accounting_done: false,
+            safety_status: safetyStatus,
+            pii_redacted: promptPiiRedacted || outputPiiRedacted,
+            raw_output_stored: rawOutputStored,
           })
           .select("id")
           .maybeSingle();
@@ -227,7 +273,7 @@ serve(async (req) => {
         result_id: resultId!,
         comparison_id,
         model_id: model.model_id,
-      }, { retries: 3, deduplicationId: `score:${resultId!}` }).catch(() => {});
+      }, { retries: 3, deduplicationId: `score-${resultId!}` }).catch(() => {});
     }
 
     const anySucceeded = invocationResults.some((r) => r.status !== "failed");
@@ -246,6 +292,14 @@ serve(async (req) => {
       payload: { comparison_id, status: finalStatus },
     }, { retries: 3 }).catch(() => {});
 
+    // Decrement the concurrent counter now that the job is complete.
+    try {
+      const e = redis.env();
+      const concurrentKey = `lx:${e}:rl:${org_id}:concurrent`;
+      const cur = parseInt((await redis.get(concurrentKey)) ?? "0");
+      if (cur > 0) await redis.set(concurrentKey, String(cur - 1));
+    } catch { /* non-fatal */ }
+
     return jsonResponse({ comparison_id, status: finalStatus, results: invocationResults });
   } catch (err) {
     console.error("[run-comparison] Fatal error:", (err as Error).message);
@@ -257,6 +311,15 @@ serve(async (req) => {
         .update({ status: "failed", completed_at: new Date().toISOString() })
         .eq("id", comparison_id)
         .catch(() => {});
+    }
+    // Decrement the concurrent counter on error path as well.
+    if (org_id_for_decr) {
+      try {
+        const e = redis.env();
+        const concurrentKey = `lx:${e}:rl:${org_id_for_decr}:concurrent`;
+        const cur = parseInt((await redis.get(concurrentKey)) ?? "0");
+        if (cur > 0) await redis.set(concurrentKey, String(cur - 1));
+      } catch { /* non-fatal */ }
     }
     return errorResponse((err as Error).message, 500);
   }

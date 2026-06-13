@@ -244,11 +244,7 @@ export async function idempotentIncr(
       Authorization: `Bearer ${TOKEN}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      script,
-      keys: [counterKey, doneMarkerKey],
-      args: [String(amount), String(markerTtlSeconds)],
-    }),
+    body: JSON.stringify([script, 2, counterKey, doneMarkerKey, String(amount), String(markerTtlSeconds)]),
   });
 
   if (!res.ok) throw new Error(`Redis eval failed: ${res.status}`);

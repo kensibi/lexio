@@ -27,7 +27,7 @@ serve(async (req) => {
       internalUserId = u?.id ?? null;
     }
 
-    const { prompt_version_id, variable_values, model_ids, raw_prompt_text, eval_criteria, eval_model_id } = await req.json();
+    const { prompt_version_id, variable_values, model_ids, raw_prompt_text, eval_criteria, eval_model_id, idempotency_key } = await req.json();
     if (!model_ids?.length) return errorResponse("model_ids required");
     if (!prompt_version_id && !raw_prompt_text) return errorResponse("prompt_version_id or raw_prompt_text required");
 
@@ -40,6 +40,17 @@ serve(async (req) => {
     const e = redis.env();
     const db = serviceClient();
 
+    if (idempotency_key) {
+      const { data: existing } = await db
+        .schema("private" as never)
+        .from("comparisons")
+        .select("id, status")
+        .eq("organisation_id", orgId)
+        .eq("idempotency_key", idempotency_key)
+        .maybeSingle();
+      if (existing) return jsonResponse({ comparison_id: existing.id, status: existing.status }, 200);
+    }
+
     const { data: org } = await db
       .schema("private" as never)
       .from("organisations")
@@ -49,11 +60,17 @@ serve(async (req) => {
 
     const concurrentKey = `lx:${e}:rl:${orgId}:concurrent`;
     const limit = PLAN_DEFAULTS[(org?.plan ?? "free") as Plan].concurrentComparisons;
-    let current = 0;
-    try {
-      current = parseInt((await redis.get(concurrentKey)) ?? "0");
-    } catch { /* fail open */ }
-    if (current >= limit) return errorResponse("Concurrent comparison limit reached", 429);
+    // Atomic check-and-increment via Lua — prevents race condition between read and write
+    const luaResult = await redis.evalScript(
+      `local cur = tonumber(redis.call('get', KEYS[1]) or 0)
+       if cur >= tonumber(ARGV[1]) then return nil end
+       local n = redis.call('incr', KEYS[1])
+       redis.call('expire', KEYS[1], 300)
+       return n`,
+      [concurrentKey],
+      [limit],
+    ).catch(() => -1);
+    if (luaResult === null) return errorResponse("Concurrent comparison limit reached", 429);
 
     const { data: comparison, error } = await db
       .schema("private" as never)
@@ -69,11 +86,14 @@ serve(async (req) => {
         eval_criteria: eval_criteria ?? [],
         eval_model_id: eval_model_id ?? null,
         status: "pending",
+        idempotency_key: idempotency_key ?? null,
       })
       .select("id")
       .single();
 
     if (error) return errorResponse(error.message, 500);
+
+    // Counter already incremented atomically above — nothing more needed here
 
     await publish("run-comparison", {
       comparison_id: comparison.id,

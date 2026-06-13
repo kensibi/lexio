@@ -1,15 +1,15 @@
 const QSTASH_URL = "https://qstash.upstash.io/v2/publish";
-const TOKEN = Deno.env.get("QSTASH_TOKEN")!;
-const BASE_URL = Deno.env.get("SUPABASE_URL")!.replace("supabase.co", "supabase.co") + "/functions/v1";
 
 export async function publish(
   functionName: string,
   body: unknown,
   opts?: { delay?: number; retries?: number; deduplicationId?: string },
 ): Promise<void> {
-  const url = `${BASE_URL}/${functionName}`;
+  const token = Deno.env.get("QSTASH_TOKEN")!;
+  const baseUrl = Deno.env.get("SUPABASE_URL")! + "/functions/v1";
+  const url = `${baseUrl}/${functionName}`;
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${TOKEN}`,
+    Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
     "Upstash-Forward-Authorization": `Bearer ${Deno.env.get("QSTASH_INTERNAL_SECRET")}`,
   };

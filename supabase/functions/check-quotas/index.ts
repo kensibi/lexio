@@ -60,8 +60,8 @@ serve(async (req) => {
         .from("token_usage")
         .select("input_tokens, output_tokens, cost_usd")
         .eq("organisation_id", org.id)
-        .gte("created_at", periodStart.toISOString())
-        .lt("created_at", periodEnd.toISOString());
+        .gte("recorded_at", periodStart.toISOString())
+        .lt("recorded_at", periodEnd.toISOString());
 
       const totalTokens = (usage ?? []).reduce((s, r) => s + (r.input_tokens ?? 0) + (r.output_tokens ?? 0), 0);
       const totalCost = (usage ?? []).reduce((s, r) => s + Number(r.cost_usd ?? 0), 0);
