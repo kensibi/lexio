@@ -57,7 +57,7 @@ export default function BillingPage() {
     });
   }, []);
 
-  async function handleUpgrade(planId: string) {
+  async function handleUpgrade(_planId?: string) {
     setUpgrading(true);
     try {
       const { url } = await callFunction<{ url: string }>("create-billing-portal");
