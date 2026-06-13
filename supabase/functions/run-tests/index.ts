@@ -5,6 +5,7 @@ import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { publish } from "../_shared/qstash.ts";
 import * as redis from "../_shared/redis.ts";
 import { PLAN_DEFAULTS, Plan } from "../_shared/plan-defaults.ts";
+import { validateVariables } from "../_shared/variables.ts";
 import {
   invokeModel,
   resolveProviderKey,
@@ -12,7 +13,6 @@ import {
   idempotentIncr,
 } from "../_shared/providers.ts";
 
-// Sync invocation threshold: matrices larger than this are forced to async
 const SYNC_INVOCATION_LIMIT = 4;
 
 interface PromptEntry {
@@ -33,11 +33,19 @@ interface RunTestsBody {
   max_estimated_cost_usd?: number;
 }
 
+interface ResolvedPrompt {
+  entry: PromptEntry;
+  promptVersionId: string;
+  systemPrompt: string | null;
+  userPromptTemplate: string;
+  maxTokens: number | null;
+  temperature: number | null;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
 
   try {
-    // ── Auth resolution ──────────────────────────────────────────────────────
     let orgId: string;
     let internalUserId: string | null = null;
     let apiKeyId: string | null = null;
@@ -52,6 +60,9 @@ serve(async (req) => {
       if (!kCtx.scopes.includes("write")) return errorResponse("API key missing write scope", 403);
     } else {
       const ctx = await resolveAuthContext(req);
+      if (!["owner", "admin"].includes(ctx.role)) {
+        return errorResponse("Insufficient permissions", 403);
+      }
       orgId = ctx.orgId;
       const db = serviceClient();
       // @ts-ignore
@@ -66,7 +77,6 @@ serve(async (req) => {
     if (!prompts?.length) return errorResponse("prompts array required");
     if (!models?.length) return errorResponse("models array required");
 
-    // ── Rate limit check ─────────────────────────────────────────────────────
     const rl = await checkRateLimit(orgId);
     if (!rl.allowed) {
       return jsonResponse({ error: "Rate limit exceeded" }, 429, {
@@ -78,7 +88,6 @@ serve(async (req) => {
     const db = serviceClient();
     const privateDb = db.schema("private" as never);
 
-    // ── Entitlement check ────────────────────────────────────────────────────
     // @ts-ignore
     const { data: org } = await privateDb.from("organisations")
       .select("plan, monthly_token_limit, token_overage_hard_cap")
@@ -89,7 +98,6 @@ serve(async (req) => {
     const planDefaults = PLAN_DEFAULTS[plan];
     const e = redis.env();
 
-    // Check models-per-comparison plan limit
     if (models.length > planDefaults.modelsPerComparison) {
       return errorResponse(
         `Plan ${plan} allows up to ${planDefaults.modelsPerComparison} models per comparison. Requested: ${models.length}`,
@@ -97,7 +105,6 @@ serve(async (req) => {
       );
     }
 
-    // Check quota via Redis snapshot
     const quotaKey = `lx:${e}:quota:${orgId}`;
     let remainingTokens: number | null = null;
     try {
@@ -110,15 +117,6 @@ serve(async (req) => {
     }
 
     // ── Resolve prompt versions ──────────────────────────────────────────────
-    interface ResolvedPrompt {
-      entry: PromptEntry;
-      promptVersionId: string;
-      systemPrompt: string | null;
-      userPromptTemplate: string;
-      maxTokens: number | null;
-      temperature: number | null;
-    }
-
     const resolvedPrompts: ResolvedPrompt[] = [];
 
     for (const entry of prompts) {
@@ -133,12 +131,11 @@ serve(async (req) => {
       if (entry.prompt_version_id) {
         // @ts-ignore
         const { data } = await privateDb.from("prompt_versions")
-          .select("id, system_prompt, user_prompt_template, max_tokens, temperature")
+          .select("id, system_prompt, user_prompt_template, variables, max_tokens, temperature")
           .eq("id", entry.prompt_version_id)
           .single();
         pvRow = data;
       } else if (entry.slug) {
-        // Find prompt by slug, then version by tag/version number or stable
         // @ts-ignore
         const { data: prompt } = await privateDb.from("prompts")
           .select("id")
@@ -150,14 +147,13 @@ serve(async (req) => {
         if (prompt) {
           let pvQuery = (privateDb as ReturnType<typeof db.schema>)
             .from("prompt_versions")
-            .select("id, system_prompt, user_prompt_template, max_tokens, temperature")
+            .select("id, system_prompt, user_prompt_template, variables, max_tokens, temperature")
             .eq("prompt_id", prompt.id);
 
           if (entry.version !== undefined) {
             // @ts-ignore
             pvQuery = pvQuery.eq("version_number", entry.version);
           } else if (entry.tag) {
-            // tag maps to label in the DB
             // @ts-ignore
             pvQuery = pvQuery.eq("label", entry.tag);
           } else {
@@ -178,11 +174,13 @@ serve(async (req) => {
         );
       }
 
-      // Interpolate variables
-      let userPrompt = pvRow.user_prompt_template;
-      for (const [k, v] of Object.entries(entry.variables ?? {})) {
-        userPrompt = userPrompt.replaceAll(`{{${k}}}`, v);
-      }
+      const { resolved: userPrompt, unresolved, missingRequired } = validateVariables(
+        pvRow.user_prompt_template,
+        entry.variables ?? {},
+        (pvRow.variables ?? []).filter((v: { required?: boolean }) => v.required).map((v: { name: string }) => v.name),
+      );
+      if (missingRequired.length > 0) return errorResponse(`Missing required variables: ${missingRequired.join(", ")}`, 400);
+      if (unresolved.length > 0) return errorResponse(`Unresolved template variables: ${unresolved.join(", ")}`, 400);
 
       resolvedPrompts.push({
         entry,
@@ -197,62 +195,82 @@ serve(async (req) => {
     const totalInvocations = resolvedPrompts.length * models.length;
     const forceAsync = totalInvocations > SYNC_INVOCATION_LIMIT || body.async;
 
-    // ── Async path ────────────────────────────────────────────────────────────
-    if (forceAsync) {
-      // Create one comparison record per prompt × model matrix
+    // ── Create test_run record ───────────────────────────────────────────────
+    // @ts-ignore
+    const { data: testRun, error: trErr } = await privateDb.from("test_runs").insert({
+      organisation_id: orgId,
+      created_by_user_id: internalUserId,
+      created_by_api_key_id: apiKeyId,
+      status: "pending",
+      model_ids: models,
+      comparison_ids: [],
+    }).select("id").single();
+
+    if (trErr) return errorResponse(trErr.message, 500);
+    const runId: string = testRun.id;
+
+    // ── Create one comparison per prompt ─────────────────────────────────────
+    const comparisonIds: string[] = [];
+
+    for (const rp of resolvedPrompts) {
       // @ts-ignore
-      const { data: comparison, error: cmpErr } = await privateDb.from("comparisons").insert({
+      const { data: cmp, error: cmpErr } = await privateDb.from("comparisons").insert({
         organisation_id: orgId,
         created_by_user_id: internalUserId,
         created_by_api_key_id: apiKeyId,
-        prompt_version_id: resolvedPrompts[0]?.promptVersionId ?? null,
+        prompt_version_id: rp.promptVersionId,
         raw_prompt_text: null,
-        variable_values: prompts[0]?.variables ?? {},
+        variable_values: rp.entry.variables ?? {},
         model_ids: models,
         eval_criteria: evaluator ? [{ name: "composite", weight: 1, description: reference_answer ?? "" }] : [],
         status: "pending",
       }).select("id").single();
 
       if (cmpErr) return errorResponse(cmpErr.message, 500);
-
-      await publish("run-comparison", {
-        comparison_id: comparison.id,
-        org_id: orgId,
-      }, {
-        deduplicationId: body.idempotency_key ?? comparison.id,
-        retries: 3,
-      });
-
-      return jsonResponse({ run_id: comparison.id, status: "queued" }, 202);
+      comparisonIds.push(cmp.id);
     }
 
-    // ── Sync path (≤ SYNC_INVOCATION_LIMIT pairs) ─────────────────────────────
+    // Update test_run with all comparison IDs
+    // @ts-ignore
+    await privateDb.from("test_runs").update({ comparison_ids: comparisonIds }).eq("id", runId);
+
+    // ── Async path ────────────────────────────────────────────────────────────
+    if (forceAsync) {
+      for (const comparisonId of comparisonIds) {
+        await publish("run-comparison", {
+          comparison_id: comparisonId,
+          org_id: orgId,
+        }, {
+          deduplicationId: body.idempotency_key ? `${body.idempotency_key}:${comparisonId}` : comparisonId,
+          retries: 3,
+        });
+      }
+
+      return jsonResponse({ run_id: runId, comparison_ids: comparisonIds, status: "pending" }, 202);
+    }
+
+    // ── Sync path (≤ SYNC_INVOCATION_LIMIT total invocations) ────────────────
     const activeModels = await loadModelConfigs(db);
     const modelsToRun = activeModels.filter((m) => models.includes(m.model_id));
 
     if (!modelsToRun.length) return errorResponse("No active models matched the requested model IDs", 400);
 
-    // Create comparison record so results can be tracked
+    // Mark comparisons running
+    for (const comparisonId of comparisonIds) {
+      // @ts-ignore
+      await privateDb.from("comparisons").update({ status: "running" }).eq("id", comparisonId);
+    }
     // @ts-ignore
-    const { data: comparison } = await privateDb.from("comparisons").insert({
-      organisation_id: orgId,
-      created_by_user_id: internalUserId,
-      created_by_api_key_id: apiKeyId,
-      prompt_version_id: resolvedPrompts[0]?.promptVersionId ?? null,
-      raw_prompt_text: null,
-      variable_values: prompts[0]?.variables ?? {},
-      model_ids: models,
-      eval_criteria: [],
-      status: "running",
-    }).select("id").single();
+    await privateDb.from("test_runs").update({ status: "running" }).eq("id", runId);
 
-    const comparisonId: string = comparison.id;
     const syncResults = [];
     let estimatedCostSoFar = 0;
 
-    for (const rp of resolvedPrompts) {
+    for (let i = 0; i < resolvedPrompts.length; i++) {
+      const rp = resolvedPrompts[i];
+      const comparisonId = comparisonIds[i];
+
       for (const model of modelsToRun) {
-        // Stage 1 guard (same as run-comparison)
         // @ts-ignore
         const { data: existing } = await privateDb.from("comparison_results")
           .select("id, output_text, input_tokens, output_tokens, cost_usd, accounting_done")
@@ -296,10 +314,13 @@ serve(async (req) => {
           latencyMs = invokeRes.latencyMs;
           estimatedCostSoFar += costUsd;
 
-          // Abort if max cost threshold crossed before next invocation
           if (max_estimated_cost_usd !== undefined && estimatedCostSoFar > max_estimated_cost_usd) {
+            for (const cid of comparisonIds) {
+              // @ts-ignore
+              await privateDb.from("comparisons").update({ status: "failed" }).eq("id", cid);
+            }
             // @ts-ignore
-            await privateDb.from("comparisons").update({ status: "failed" }).eq("id", comparisonId);
+            await privateDb.from("test_runs").update({ status: "failed" }).eq("id", runId);
             return errorResponse(
               `Aborted: estimated cost $${estimatedCostSoFar.toFixed(6)} exceeded max_estimated_cost_usd $${max_estimated_cost_usd}`,
               402,
@@ -372,36 +393,47 @@ serve(async (req) => {
           total_tokens: inputTokens + outputTokens,
           estimated_cost_usd: costUsd,
           latency_ms: latencyMs,
-          evaluator_score: null, // populated below if evaluator: true
+          evaluator_score: null,
         });
       }
+
+      // Mark each comparison complete as we finish it
+      // @ts-ignore
+      await privateDb.from("comparisons").update({
+        status: "complete",
+        completed_at: new Date().toISOString(),
+      }).eq("id", comparisonId);
     }
 
     // @ts-ignore
-    await privateDb.from("comparisons").update({
+    await privateDb.from("test_runs").update({
       status: "complete",
       completed_at: new Date().toISOString(),
-    }).eq("id", comparisonId);
+    }).eq("id", runId);
 
-    // Fire scoring asynchronously — don't block the sync response
+    // Fire scoring asynchronously
     if (evaluator) {
-      for (const r of syncResults) {
-        // @ts-ignore
-        const { data: resultRow } = await privateDb.from("comparison_results")
-          .select("id").eq("comparison_id", comparisonId).eq("model_id", r.model_id).maybeSingle();
-        if (resultRow?.id) {
-          await publish("score-outputs", {
-            result_id: resultRow.id,
-            comparison_id: comparisonId,
-            model_id: r.model_id,
-            reference_answer,
-          }, { retries: 3, deduplicationId: `score:${resultRow.id}` }).catch(() => {});
+      for (let i = 0; i < resolvedPrompts.length; i++) {
+        const comparisonId = comparisonIds[i];
+        for (const r of syncResults.filter((s) => s.prompt_version_id === resolvedPrompts[i].promptVersionId)) {
+          // @ts-ignore
+          const { data: resultRow } = await privateDb.from("comparison_results")
+            .select("id").eq("comparison_id", comparisonId).eq("model_id", r.model_id).maybeSingle();
+          if (resultRow?.id) {
+            await publish("score-outputs", {
+              result_id: resultRow.id,
+              comparison_id: comparisonId,
+              model_id: r.model_id,
+              reference_answer,
+            }, { retries: 3, deduplicationId: `score-${resultRow.id}` }).catch(() => {});
+          }
         }
       }
     }
 
     return jsonResponse({
-      run_id: comparisonId,
+      run_id: runId,
+      comparison_ids: comparisonIds,
       status: "complete",
       results: syncResults,
     });
