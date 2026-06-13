@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LexioLogo } from "./LexioLogo";
 import { ArrowRight, FileText, Play, Key } from "lucide-react";
@@ -32,12 +32,10 @@ const STEPS = [
 export function OnboardingWizard() {
   const router = useRouter();
   const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const done = localStorage.getItem("lexio_onboarding_done");
-    if (!done) setVisible(true);
-  }, []);
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return !localStorage.getItem("lexio_onboarding_done");
+  });
 
   function dismiss() {
     localStorage.setItem("lexio_onboarding_done", "1");

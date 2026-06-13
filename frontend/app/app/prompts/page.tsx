@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Search, Plus, Tag, FileText, Clock } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Sparkline } from "@/components/shared/Sparkline";
 import { createClient } from "@/lib/supabase";
 import type { Prompt } from "@/types";
