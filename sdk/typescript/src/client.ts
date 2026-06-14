@@ -22,7 +22,7 @@ import type {
   WaitForResultOptions,
 } from './types.js';
 
-const DEFAULT_BASE_URL = 'https://api.lexio.dev/functions/v1';
+const DEFAULT_BASE_URL = 'https://app.lexio.studio/functions/v1';
 const DEFAULT_CACHE_MAX_AGE = 300;
 const DEFAULT_ENTITLEMENT_TTL_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 30_000;

@@ -18,7 +18,7 @@ import type {
   SubmitComparisonOptions,
 } from './types.js';
 
-const DEFAULT_BASE_URL = 'https://api.lexio.dev/functions/v1';
+const DEFAULT_BASE_URL = 'https://app.lexio.studio/functions/v1';
 const RETRY_DELAYS_MS = [250, 500, 1000] as const;
 
 interface CacheEntry<T> {
