@@ -16,9 +16,9 @@
 
 ### Vercel setup
 
-1. Project → **Settings → Domains**
-2. Add `lexio.studio` and `www.lexio.studio`
-3. Vercel verifies DNS automatically (up to 48h propagation)
+- Project name: `lexio` (team: `skenthottils-projects`)
+- Domain `lexio.studio` assigned via: `vercel domains add lexio.studio lexio --scope skenthottils-projects`
+- Vercel verifies DNS automatically (up to 48h propagation)
 
 ---
 
@@ -28,13 +28,15 @@
 
 | Type | Host | Value |
 |------|------|-------|
-| `CNAME` | `app` | `<project-ref>.supabase.co` |
+| `CNAME` | `app` | `onrhakwmnrvaushraxfv.supabase.co` |
 
-Add the TXT record Supabase provides for ownership verification:
+Add the TXT record Supabase provides for SSL verification:
 
 | Type | Host | Value |
 |------|------|-------|
-| `TXT` | `_vercel` | *(provided by Supabase during custom domain setup)* |
+| `TXT` | `_acme-challenge.app` | `vtej36HAepilSP5hDQvjPBXUTzDXcqSoH7-ZuUQsbiA` |
+
+> Squarespace strips the root domain automatically — use `_acme-challenge.app`, not the full `_acme-challenge.app.lexio.studio`.
 
 ### Supabase setup
 

@@ -12,7 +12,7 @@ from .errors import (
 )
 from .retry import with_retry, async_with_retry
 
-DEFAULT_BASE_URL = "https://api.lexio.dev/functions/v1"
+DEFAULT_BASE_URL = "https://app.lexio.studio/functions/v1"
 # Regression calls are synchronous and can take ~60 s for large test suites.
 DEFAULT_TIMEOUT = 120.0
 

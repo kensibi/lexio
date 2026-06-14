@@ -3,7 +3,8 @@
 **Project:** Lexio — LLM Prompt Comparison Platform  
 **Branch:** feature/initial  
 **Last verified:** 2026-06-14  
-**Local stack status:** 28 migrations applied; production Supabase project active at `onrhakwmnrvaushraxfv`.
+**Local stack status:** 28 migrations applied; production Supabase project active at `onrhakwmnrvaushraxfv`.  
+**Custom domain:** https://app.lexio.studio
 
 ---
 
