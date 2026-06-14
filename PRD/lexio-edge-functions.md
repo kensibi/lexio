@@ -86,6 +86,10 @@ reconcile-billing
 QStash Schedule - weekly Sunday 02:00 UTC
 Compares SUM(overage_tokens) from billing_hourly_ledger (WHERE stripe_reported_at IS NOT NULL) against Stripe invoice line items via stripe.invoiceItems.list(). Flags rows where delta > 5% by setting reconciliation_flag=true. Never auto-corrects Stripe — surfaces mismatches to on-call via Logflare alert.
 
+prompt-regression
+POST - write scope (x-api-key)
+Synchronous, stateless regression check for CI/CD pipelines. Accepts a prompt slug, candidate identifier (label or version number), a list of test cases (max 20), optional eval criteria, an inference model, and a score threshold. Resolves both the stable (baseline) and candidate `prompt_versions` rows for the given org. For each test case, invokes the inference model against both versions in parallel, then scores both outputs using the LLM judge (same `_shared/evaluator.ts` logic as `score-outputs`). Returns a normalised 0–1 overall score for baseline and candidate, the per-case delta breakdown, and a `passed` boolean (`delta >= threshold`). **No DB writes. No QStash. No migrations required.** Enforces standard API-key auth and rate limiting. Maximum 20 test cases per call to bound latency. Used by `LexioRegressionClient.checkRegression()`, `.checkPRCommit()`, and `.checkPipelineTollgate()` in the TypeScript and Python SDKs.
+
 rotate-byok-master-key
 POST - admin only (internal tooling, not customer-facing)
 Re-encrypts all BYOK keys when the master encryption key is rotated. Required before any customer keys exist in production.

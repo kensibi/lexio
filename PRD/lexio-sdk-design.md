@@ -486,6 +486,151 @@ Options:
 
 ---
 
+## 3.3. Regression & CI/CD Layer (`LexioRegressionClient`)
+
+A separate, self-contained client class for CI/CD quality gates. Lives in its own module (`sdk/src/regression.ts` / `sdk/python/lexio/regression.py`) and has zero dependency on `LexioClient`. Uses the same `x-api-key` authentication.
+
+**Backend endpoint:** `POST /functions/v1/prompt-regression`
+
+The endpoint resolves both the `stable` (baseline) and the candidate version of a prompt, runs every test case through both versions against the chosen model, scores all outputs with the LLM judge, and returns an aggregated pass/fail verdict. Fully synchronous — no QStash involvement. Stateless — no DB writes. Maximum 20 test cases per call.
+
+### Types
+
+```typescript
+interface RegressionTestCase {
+  inputs?: Record<string, string>;   // variable values for the prompt template
+  referenceAnswer?: string;           // optional golden answer for the judge
+}
+
+interface RegressionResult {
+  passed: boolean;
+  promptSlug: string;
+  baselineVersion: number;
+  candidateVersion: number;
+  baselineScore: number;   // 0–1 normalised
+  candidateScore: number;  // 0–1 normalised
+  delta: number;           // candidateScore − baselineScore
+  threshold: number;
+  results: RegressionCaseResult[];
+}
+
+interface RegressionCaseResult {
+  inputs: Record<string, string>;
+  baselineOutput: string;
+  candidateOutput: string;
+  baselineScore: number;
+  candidateScore: number;
+  delta: number;
+}
+
+// Tollgate — multi-prompt deployment gate
+interface TollgatePromptSpec {
+  slug: string;
+  candidateLabel?: string;
+  candidateVersion?: number;
+  testCases: RegressionTestCase[];
+  evalCriteria?: Array<{ name: string; description?: string }>;
+}
+
+interface TollgateResult {
+  passed: boolean;            // true only when ALL prompts pass
+  environment?: string;
+  passedCount: number;
+  failedCount: number;
+  summary: string;            // "1 of 2 prompts failed regression check (staging)."
+  results: TollgatePromptResult[];
+}
+
+// PR commit check
+interface PRCommitResult extends RegressionResult {
+  prNumber: number;
+  candidateLabel: string;     // "pr-42"
+  statusLine: string;         // "✓ PASS my-prompt: +2.3% vs stable (v3)"
+}
+```
+
+### Methods
+
+#### `checkRegression(options)`
+
+Core primitive. Runs one prompt's stable baseline against a candidate and returns a detailed pass/fail with per-case breakdown.
+
+```typescript
+const result = await client.checkRegression({
+  promptSlug: 'customer-support',
+  candidateLabel: 'v2-candidate',   // OR candidateVersion: 5
+  testCases: [
+    { inputs: { name: 'Alice' }, referenceAnswer: 'Acknowledge and escalate.' },
+  ],
+  evalCriteria: [
+    { name: 'helpfulness' },
+    { name: 'tone', description: 'Is the tone empathetic?' },
+  ],
+  modelId: 'claude-haiku-4-5-20251001',
+  threshold: 0,        // candidate must match or beat baseline
+});
+
+if (!result.passed) process.exit(1);
+```
+
+**Default `evalCriteria`:** `[{ name: "quality", description: "Overall quality, accuracy, and helpfulness" }]` — used when no criteria are specified.
+
+**Default `threshold`:** `0` — zero regression tolerance.
+
+---
+
+#### `checkPRCommit(options)`
+
+Wrapper designed for PR webhook scripts. Automatically forms `candidateLabel = pr-<prNumber>`. Default threshold is `-0.05` (5 % slack, appropriate for work-in-progress). Returns `statusLine` — a single string ready to log or set as a GitHub commit status description.
+
+```typescript
+const result = await client.checkPRCommit({
+  promptSlug: 'customer-support',
+  prNumber: 42,
+  testCases: [...],
+});
+console.log(result.statusLine);
+// "✓ PASS customer-support: +2.3% vs stable (v3)"
+// "✗ FAIL customer-support: -6.1% vs stable (v3) — threshold: -5.0%"
+process.exit(result.passed ? 0 : 1);
+```
+
+---
+
+#### `checkPipelineTollgate(options)`
+
+Deployment gate. Checks multiple prompts. Runs them in parallel (TypeScript / Python async) or sequentially (Python sync). Never throws on individual prompt failures — collects all results and returns a complete report. Default threshold is `0` (zero tolerance for production deploys).
+
+```typescript
+const gate = await client.checkPipelineTollgate({
+  environment: 'staging',
+  threshold: 0,
+  prompts: [
+    { slug: 'support-prompt', candidateLabel: 'staging', testCases: [...] },
+    { slug: 'summary-prompt', candidateLabel: 'staging', testCases: [...] },
+  ],
+});
+console.log(gate.summary);
+// "All 2 prompts passed regression check (staging)."
+// "1 of 2 prompts failed regression check (staging)."
+if (!gate.passed) process.exit(1);
+```
+
+### Threshold guide
+
+| Context | Recommended threshold | Rationale |
+|---|---|---|
+| PR commit check | `-0.05` (default) | 5 % slack for WIP |
+| Staging deployment | `0` | No regression allowed |
+| Production deployment | `0` or `+0.02` | Require improvement or parity |
+| Hotfix fast-lane | `-0.10` | Emergency tolerance |
+
+### Python availability
+
+All three methods available on both `LexioRegressionClient` (sync) and `AsyncLexioRegressionClient` (async via `asyncio.gather` for the tollgate).
+
+---
+
 ## 9. Repo Structure
 
 ```

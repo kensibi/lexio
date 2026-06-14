@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
-  Key, Webhook, Users, CreditCard,
-  LogOut, ChevronDown, ShieldCheck,
+  Key, Webhook, Users, CreditCard, ExternalLink,
+  LogOut, ChevronDown, ShieldCheck, BookOpen,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
@@ -27,6 +27,7 @@ const mainNav: NavItem[] = [
   { href: "/app/prompts",   label: "Prompts",   icon: FileText },
   { href: "/app/compare",   label: "Compare",   icon: Columns2 },
   { href: "/app/usage",     label: "Usage",     icon: BarChart2 },
+  { href: "/app/docs",      label: "SDK Docs",  icon: BookOpen },
 ];
 
 const settingsNav: NavItem[] = [

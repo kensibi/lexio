@@ -30,6 +30,12 @@ All tables live in the `private` schema, invisible to PostgREST. The `api` schem
 | `private.webhooks` | Org-registered webhook endpoints with event filter array and HMAC signing secret. | FK → organisations |
 | `private.webhook_deliveries` | Delivery attempt log per webhook event — status, response code, attempt count, next retry time. | FK → webhooks |
 
+### 1.1a New Edge Functions (added 2026-06-14)
+
+| Function | Trigger | Purpose |
+|---|---|---|
+| `prompt-regression` | POST — write scope (`x-api-key`) | Synchronous regression check for CI/CD. Resolves stable + candidate prompt versions, invokes inference model against both in parallel per test case, scores outputs via shared evaluator, returns `{ passed, delta, baselineScore, candidateScore, results[] }`. Stateless — no DB writes, no QStash. Max 20 test cases. Used by `LexioRegressionClient` in TypeScript and Python SDKs. |
+
 ### 1.2 API Schema Views (10 total)
 
 All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> organisation_id`. Sensitive columns (key hashes, encrypted BYOK material, invocation URLs, signing secrets, auth header names) are never selected.
