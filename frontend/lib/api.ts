@@ -6,7 +6,7 @@ const KEY  = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 export async function callFunction<T = unknown>(
   name: string,
   body?: unknown,
-  method: "POST" | "GET" = "POST",
+  method: "POST" | "GET" | "DELETE" = "POST",
 ): Promise<T> {
   const supabase = createClient();
   const { data: { session } } = await supabase.auth.getSession();

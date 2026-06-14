@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lexio Analytics - Professional Prompt Management</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "surface-container": "#122131",
+                "on-background": "#d4e4fa",
+                "error-container": "#93000a",
+                "inverse-primary": "#494bd6",
+                "surface-container-low": "#0d1c2d",
+                "surface-bright": "#2c3a4c",
+                "on-tertiary": "#233144",
+                "primary-fixed-dim": "#c0c1ff",
+                "on-secondary-fixed": "#131b2e",
+                "on-primary-container": "#0d0096",
+                "tertiary-fixed": "#d5e3fd",
+                "primary-container": "#8083ff",
+                "surface-variant": "#273647",
+                "surface-dim": "#051424",
+                "secondary-container": "#3f465c",
+                "on-secondary-container": "#adb4ce",
+                "primary-fixed": "#e1e0ff",
+                "surface-tint": "#c0c1ff",
+                "tertiary-fixed-dim": "#b9c7e0",
+                "surface": "#051424",
+                "secondary": "#bec6e0",
+                "on-error": "#690005",
+                "on-primary": "#1000a9",
+                "on-error-container": "#ffdad6",
+                "inverse-on-surface": "#233143",
+                "surface-container-highest": "#273647",
+                "secondary-fixed-dim": "#bec6e0",
+                "outline": "#908fa0",
+                "inverse-surface": "#d4e4fa",
+                "surface-container-high": "#1c2b3c",
+                "on-surface": "#d4e4fa",
+                "outline-variant": "#464554",
+                "on-surface-variant": "#c7c4d7",
+                "secondary": "#bec6e0",
+                "on-primary-fixed-variant": "#2f2ebe",
+                "on-primary-fixed": "#07006c",
+                "on-tertiary-fixed-variant": "#3a485c",
+                "on-tertiary-container": "#1c2a3d",
+                "on-tertiary-fixed": "#0d1c2f",
+                "background": "#051424",
+                "on-secondary-fixed-variant": "#3f465c",
+                "tertiary-container": "#8392a9",
+                "error": "#ffb4ab",
+                "on-secondary": "#283044",
+                "surface-container-lowest": "#010f1f"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "base": "4px",
+                "lg": "1.5rem",
+                "xl": "2.5rem",
+                "md": "1rem",
+                "xs": "0.25rem",
+                "sm": "0.5rem",
+                "margin-mobile": "1rem",
+                "margin-desktop": "2rem",
+                "gutter": "1.5rem"
+        },
+        "fontFamily": {
+                "body-sm": ["Inter"],
+                "body-md": ["Inter"],
+                "body-lg": ["Inter"],
+                "display-lg": ["Inter"],
+                "label-sm": ["Inter"],
+                "headline-lg-mobile": ["Inter"],
+                "headline-lg": ["Inter"],
+                "label-md": ["Inter"],
+                "headline-md": ["Inter"]
+        },
+        "fontSize": {
+                "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}]
+        }
+      },
+    },
+  }
+</script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .blur-overlay {
+      backdrop-filter: blur(12px);
+      background-color: rgba(5, 20, 36, 0.7);
+    }
+    .locked-card {
+      filter: grayscale(0.2) blur(4px);
+      opacity: 0.3;
+    }
+    body {
+      background-color: #051424;
+    }
+  </style>
+</head>
+<body class="font-body-md text-on-surface bg-background">
+<!-- Side Navigation Bar -->
+<aside class="w-80 h-screen fixed left-0 top-0 bg-surface-container-low border-r border-outline-variant flex flex-col p-md gap-xs z-50">
+<div class="flex items-center gap-3 px-2 mb-8">
+<img alt="Lexio Logo" class="w-10 h-10 rounded-lg" src="https://lh3.googleusercontent.com/aida/AP1WRLsMQDw5360ndtGm3eoo5FgA2bQMJ__bnEf2XCsnnUNgyjbObvTwIH_Iy-7KC-hrY8K3eD0hKPXi9NT05YLBFA-BDD3blWPu02N9afXUZSxPlzAWYSNWNq7lmHo3LFj40UsNpIBOensGNVD5dok58Iav3Ncx3RsMSGtFgBiFyzg2it16mejMitSC9_HgALjwezFkcP-oVOVTisMHNIOGOTMSHG9ZpInJ7nq5FXK2FmshOnWu1uBfMVSxMw"/>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-primary leading-none">PromptLab Pro</h1>
+<p class="font-label-sm text-label-sm text-secondary">Free Tier</p>
+</div>
+</div>
+<button class="flex items-center gap-3 px-4 py-3 mb-6 bg-primary text-on-primary rounded-xl font-semibold transition-all hover:brightness-110">
+<span class="material-symbols-outlined">add</span>
+<span class="font-body-md text-body-md">New Prompt</span>
+</button>
+<nav class="flex-1 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-2.5 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">science</span>
+<span class="font-body-md text-body-md">Playground</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2.5 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">book</span>
+<span class="font-body-md text-body-md">Library</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2.5 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-body-md text-body-md">SDK</span>
+</a>
+<!-- Active Tab: Analytics (Locked) -->
+<a class="flex items-center justify-between px-4 py-2.5 bg-secondary-container text-on-secondary-container font-semibold rounded-lg" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined">analytics</span>
+<span class="font-body-md text-body-md">Analytics</span>
+</div>
+<span class="material-symbols-outlined text-sm">lock</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-outline-variant pt-4 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">description</span>
+<span class="font-body-md text-body-md">Documentation</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Settings</span>
+</a>
+<div class="flex items-center gap-3 px-4 py-4 mt-2">
+<div class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center border border-outline-variant overflow-hidden">
+<img alt="User Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDG8ZnFgyYN3BWVOSODzbnuurNlq3GH3y71M-xd5QT3PNeYWk61o4ZCfegT6FvJETOzRPM4h6Fz_BU_5ffentMOJGnp9zme-TQ88SXQ0Afj9ctR2C17Gr2rEj1k1xkgg47aYM75Sp-PJExyCNVqK3d3N0sscm2-QVsq6Sfa89DOklFRyX6-cVnagJ9M0Uhok8nrU1A6ARuO1bKBSdACQ8TOfnSQBALAiqwkV4ff4IYk9x_999ItgnQdg6wiClPRnz0grrgmZOVFOX0"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-md text-label-md font-semibold truncate">Alex Rivera</p>
+<p class="font-label-sm text-label-sm text-secondary truncate">Free Account</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Top Navigation Bar -->
+<header class="fixed top-0 right-0 w-[calc(100%-320px)] h-16 bg-surface-dim border-b border-outline-variant flex justify-between items-center px-margin-desktop h-16 ml-80 z-40">
+<div class="flex items-center gap-4 flex-1">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary text-sm">search</span>
+<input class="w-full bg-surface-container-low border border-outline-variant rounded-full py-1.5 pl-10 pr-4 text-body-md focus:ring-2 focus:ring-primary focus:outline-none transition-all placeholder:text-outline" placeholder="Search prompts or logs..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-4 text-secondary">
+<button class="hover:text-primary transition-colors"><span class="material-symbols-outlined">notifications</span></button>
+<button class="hover:text-primary transition-colors"><span class="material-symbols-outlined">help_outline</span></button>
+</div>
+<button class="px-6 py-1.5 bg-primary text-on-primary rounded-lg font-semibold text-body-md shadow-sm hover:brightness-110 transition-all">
+        Deploy
+      </button>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="ml-80 pt-20 p-8 min-h-screen relative overflow-hidden bg-background">
+<!-- Breadcrumbs -->
+<nav class="flex items-center gap-2 mb-6 text-label-sm text-secondary">
+<span>Dashboard</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="text-on-surface font-semibold">Analytics Overview</span>
+</nav>
+<!-- Content Header -->
+<div class="mb-8">
+<h2 class="font-headline-md text-headline-md text-on-surface mb-2">Platform Performance Insights</h2>
+<p class="text-on-surface-variant font-body-md">Lexio is your Professional Prompt Management Platform. View your deployment health and cost metrics across all LLM providers.</p>
+</div>
+<!-- Bento Grid (Blurred/Locked) -->
+<div class="grid grid-cols-12 gap-6 relative">
+<!-- Key Metric 1 -->
+<div class="col-span-12 lg:col-span-3 bg-surface-container border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Total Prompt Executions</p>
+<h3 class="text-display-lg font-bold text-on-surface">124.8k</h3>
+<div class="mt-4 flex items-center gap-2 text-emerald-400 text-label-sm">
+<span class="material-symbols-outlined text-sm">trending_up</span>
+<span>12% vs last month</span>
+</div>
+</div>
+<!-- Key Metric 2 -->
+<div class="col-span-12 lg:col-span-3 bg-surface-container border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Avg. Latency (P95)</p>
+<h3 class="text-display-lg font-bold text-on-surface">840ms</h3>
+<div class="mt-4 flex items-center gap-2 text-rose-400 text-label-sm">
+<span class="material-symbols-outlined text-sm">trending_up</span>
+<span>4% increase</span>
+</div>
+</div>
+<!-- Key Metric 3 -->
+<div class="col-span-12 lg:col-span-3 bg-surface-container border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Active Prompt Templates</p>
+<h3 class="text-display-lg font-bold text-on-surface">42</h3>
+<div class="mt-4 flex items-center gap-2 text-secondary text-label-sm">
+<span>Current active set</span>
+</div>
+</div>
+<!-- Key Metric 4 -->
+<div class="col-span-12 lg:col-span-3 bg-surface-container border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Estimated Monthly Cost</p>
+<h3 class="text-display-lg font-bold text-on-surface">$1,290.40</h3>
+<div class="mt-4 flex items-center gap-2 text-secondary text-label-sm">
+<span>Based on token usage</span>
+</div>
+</div>
+<!-- Main Chart Area -->
+<div class="col-span-12 lg:col-span-8 bg-surface-container border border-outline-variant rounded-xl p-6 h-80 flex flex-col locked-card">
+<div class="flex justify-between items-center mb-6">
+<h4 class="font-headline-sm text-body-lg font-semibold text-on-surface">Execution Volume over Time</h4>
+<div class="flex gap-2">
+<div class="h-6 w-16 bg-surface-container-high rounded"></div>
+<div class="h-6 w-16 bg-surface-container-high rounded"></div>
+</div>
+</div>
+<div class="flex-1 w-full bg-surface-container-lowest/50 rounded-lg relative overflow-hidden">
+<!-- Mock Chart SVG lines -->
+<svg class="absolute bottom-0 w-full h-full opacity-30" preserveaspectratio="none" viewbox="0 0 100 100">
+<path d="M0,80 Q25,20 50,70 T100,30" fill="none" stroke="#c0c1ff" stroke-width="2"></path>
+<path d="M0,90 Q30,50 60,80 T100,50" fill="none" stroke="#908fa0" stroke-width="1"></path>
+</svg>
+</div>
+</div>
+<!-- Side List Area -->
+<div class="col-span-12 lg:col-span-4 bg-surface-container border border-outline-variant rounded-xl p-6 h-80 flex flex-col locked-card">
+<h4 class="font-headline-sm text-body-lg font-semibold mb-4 text-on-surface">Top Models by Cost</h4>
+<div class="space-y-4">
+<div class="flex items-center justify-between">
+<span class="text-body-md text-on-surface-variant">GPT-4 Turbo</span>
+<div class="h-2 w-32 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary-container w-[70%]"></div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-body-md text-on-surface-variant">Claude 3 Opus</span>
+<div class="h-2 w-32 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary-container w-[50%]"></div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-body-md text-on-surface-variant">Gemini Pro</span>
+<div class="h-2 w-32 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary-container w-[30%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Upgrade Overlay Modal -->
+<div class="absolute inset-0 z-10 flex items-center justify-center px-4">
+<div class="blur-overlay absolute inset-0 rounded-2xl"></div>
+<div class="relative bg-surface-container-high border border-primary-container/30 shadow-2xl rounded-2xl p-xl max-w-lg w-full text-center transform transition-all">
+<div class="w-16 h-16 bg-primary-container rounded-full flex items-center justify-center mx-auto mb-6 text-on-primary">
+<span class="material-symbols-outlined text-4xl">workspace_premium</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface mb-3">Unlock Advanced Insights</h2>
+<p class="text-on-surface-variant font-body-md mb-8 px-4">
+            Advanced analytics, cost tracking, and real-time latency monitoring are reserved for Lexio Pro users. Empower your development team with deeper visibility into prompt performance.
+          </p>
+<div class="flex flex-col sm:flex-row gap-3 justify-center">
+<button class="px-8 py-3 bg-primary text-on-primary rounded-xl font-bold text-body-lg shadow-lg hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] transition-all">
+              Upgrade to Pro
+            </button>
+<button class="px-8 py-3 bg-surface-container border border-outline-variant text-on-surface rounded-xl font-bold text-body-lg hover:bg-surface-container-highest transition-all">
+              Compare Plans
+            </button>
+</div>
+<p class="mt-6 text-label-sm text-secondary italic">Trusted by 2,000+ engineering teams worldwide.</p>
+</div>
+</div>
+</div>
+<!-- Background Decorative Elements -->
+<div class="absolute top-0 right-0 -z-10 opacity-20">
+<div class="w-[500px] h-[500px] bg-gradient-to-br from-primary-container/30 to-transparent blur-[120px] rounded-full"></div>
+</div>
+</main>
+<script>
+    // Micro-interaction: Hover effects for the upgrade card
+    const upgradeCard = document.querySelector('.relative.bg-surface-container-high');
+    if (upgradeCard) {
+      upgradeCard.addEventListener('mousemove', (e) => {
+        const rect = upgradeCard.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        upgradeCard.style.setProperty('--mouse-x', `${x}px`);
+        upgradeCard.style.setProperty('--mouse-y', `${y}px`);
+      });
+    }
+  </script>
+</body></html>

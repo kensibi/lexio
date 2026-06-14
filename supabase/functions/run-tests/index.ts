@@ -31,6 +31,7 @@ interface RunTestsBody {
   async?: boolean;
   idempotency_key?: string;
   max_estimated_cost_usd?: number;
+  byok_keys?: Record<string, string>;
 }
 
 interface ResolvedPrompt {
@@ -72,7 +73,7 @@ serve(async (req) => {
     }
 
     const body: RunTestsBody = await req.json();
-    const { prompts, models, evaluator = false, reference_answer, max_estimated_cost_usd } = body;
+    const { prompts, models, evaluator = false, reference_answer, max_estimated_cost_usd, byok_keys } = body;
 
     if (!prompts?.length) return errorResponse("prompts array required");
     if (!models?.length) return errorResponse("models array required");
@@ -297,7 +298,10 @@ serve(async (req) => {
           latencyMs = 0;
           invocationSource = "platform";
         } else {
-          const { key, source } = await resolveProviderKey(model.provider, orgId, privateDb);
+          const inlineKey = byok_keys?.[model.provider];
+          const { key, source } = inlineKey
+            ? { key: inlineKey, source: "byok" as const }
+            : await resolveProviderKey(model.provider, orgId, privateDb);
           invocationSource = source;
 
           const invokeRes = await invokeModel({

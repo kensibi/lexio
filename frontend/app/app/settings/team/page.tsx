@@ -16,7 +16,7 @@ import {
 import { UserPlus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { callFunction } from "@/lib/api";
-import type { Role, TeamMember, Organisation } from "@/types";
+import type { Role, TeamMember } from "@/types";
 
 const roleStyle: Record<Role, string> = {
   owner:  "bg-[#0d1b3e] text-[#3b82f6] border-0",
@@ -27,7 +27,6 @@ const roleStyle: Record<Role, string> = {
 
 export default function TeamPage() {
   const [members, setMembers] = useState<TeamMember[]>([]);
-  const [org, setOrg] = useState<Organisation | null>(null);
   const [loading, setLoading] = useState(true);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -38,17 +37,12 @@ export default function TeamPage() {
 
   useEffect(() => {
     const supabase = createClient();
-    Promise.all([
-      supabase.schema("api" as never).from("my_team_members").select("*").order("joined_at"),
-      supabase.schema("api" as never).from("my_organisation").select("*").single(),
-    ]).then(([membersRes, orgRes]) => {
+    supabase.schema("api" as never).from("my_team_members").select("*").order("joined_at")
+    .then((membersRes) => {
       setMembers((membersRes.data ?? []) as TeamMember[]);
-      setOrg((orgRes.data ?? null) as Organisation | null);
       setLoading(false);
     });
   }, []);
-
-  const isFreeTier = !org || org.plan === "free";
 
   async function handleInvite() {
     if (!inviteEmail) return;
@@ -91,22 +85,13 @@ export default function TeamPage() {
         action={
           <Button
             onClick={() => setShowInvite(true)}
-            disabled={isFreeTier}
-            title={isFreeTier ? "Team members require Pro plan" : undefined}
-            className="h-8 text-[12px] text-white gap-1.5 disabled:opacity-50"
+            className="h-8 text-[12px] text-white gap-1.5"
             style={{ background: "#3b82f6" }}
           >
             <UserPlus className="w-3.5 h-3.5" /> Invite member
           </Button>
         }
       />
-
-      {isFreeTier && (
-        <div className="mb-4 flex items-center justify-between px-4 py-2.5 rounded border text-[12px]" style={{ borderColor: "#4a3800", background: "rgba(245,158,11,0.08)", color: "#f59e0b" }}>
-          <span>Team members require Pro plan.</span>
-          <a href="/app/settings/billing" className="font-medium underline">Upgrade to add up to 3 members →</a>
-        </div>
-      )}
 
       {error && <p className="mb-4 text-[12px] px-3 py-2 rounded" style={{ color: "#cc4b4b", background: "rgba(204,75,75,0.08)" }}>{error}</p>}
 

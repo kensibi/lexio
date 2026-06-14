@@ -59,8 +59,9 @@ Environment variables: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBL
 | Route | Status | Notes |
 |---|---|---|
 | `/app/settings/api-keys` | ✅ Live | Fetches `api.my_api_keys`; generate key via `generate-api-key`; raw key shown once on creation; revoke wired |
+| `/app/settings/provider-keys` | ✅ Live | Manage BYOK provider credentials (Anthropic, OpenAI, Google). Add/update via `manage-provider-key` POST; remove via DELETE. Keys encrypted before storage, never echoed back. |
 | `/app/settings/team` | ✅ Live | Fetches `api.my_team_members` + `api.my_organisation`; invite via `manage-team`; free tier member cap enforced client-side |
-| `/app/settings/billing` | ✅ Live | Fetches live plan, token usage, prompt count; upgrade/manage billing via `create-billing-portal` (Stripe portal); plan comparison table; spend cap indicator |
+| `/app/settings/billing` | ✅ Live (read-only) | Shows current plan, token usage, spend cap. **Subscription UI disabled (Day 2):** upgrade buttons, Stripe portal link, and invoice history removed. Pro/Team plans shown as "Paused / Not selectable". Sidebar "Upgrade Plan" CTA also removed. |
 
 ### Usage
 
@@ -118,15 +119,24 @@ All views enforce org-scoping via `auth.jwt() -> 'app_metadata' ->> 'organisatio
 
 ---
 
+## Day 2 Features (Intentionally Deferred)
+
+- **Subscription / plan upgrade** — upgrade buttons, Stripe Customer Portal link, and invoice history removed from billing page. Pro and Team plans show as "Paused". `create-billing-portal` edge function exists but is not called from the UI. Re-enable when billing is ready to go live.
+
 ## Known Gaps / Not Yet Implemented
 
-- **Re-run comparison** — button exists on `/app/compare/[id]` but has no onClick handler
-- **Delete prompt** — button exists on `/app/prompts/[slug]` but has no onClick handler
+- ~~**Re-run comparison**~~ — ✅ Implemented
+- ~~**Delete prompt**~~ — ✅ Implemented
 - **GitHub OAuth** — requires GitHub OAuth app to be configured in Supabase Auth settings
-- **BYOK key management** — API keys page shows `is_byok` flag but no UI for configuring BYOK providers
+- ~~**BYOK key management**~~ — ✅ Implemented: `/app/settings/provider-keys` page added (2026-06-14)
 - **Webhook config** — no UI for managing outbound webhooks
 - **SDK page** — not yet built
 - **Vanity URL** — edge functions still served from `supabase.co` URLs
+
+## Changes Applied (2026-06-14)
+
+- **BYOK provider key management** — new `/app/settings/provider-keys` page; Sidebar nav entry added; `callFunction` extended to support `DELETE` method
+- PR #23 merge conflicts resolved (`check-quotas`, `sdk-list-comparisons`, `sdk-list-prompts`) and merged to main
 
 ## Fixes Applied (2026-06-13)
 

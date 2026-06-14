@@ -73,6 +73,7 @@ class RunTestsConfig:
     async_mode: bool = False
     idempotency_key: str | None = None
     max_estimated_cost_usd: float | None = None
+    byok_keys: dict[str, str] | None = None
 
 
 @dataclass

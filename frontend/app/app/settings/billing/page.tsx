@@ -2,25 +2,23 @@
 
 import { useState, useEffect } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Check } from "lucide-react";
 import { createClient } from "@/lib/supabase";
-import { callFunction } from "@/lib/api";
 import type { Organisation, UsageSummary } from "@/types";
 
 const PLANS = [
   {
     id: "free", name: "Free", price: "$0", period: "/ month forever",
-    features: ["10 prompts", "5 comparisons / day", "500K tokens / month", "2 API keys", "1 team member", "7-day history", "LLM eval scoring"],
+    features: ["Prompt library", "Prompt comparisons", "LLM eval scoring", "BYOK provider keys", "API keys", "Team workspace", "Limited prompt evaluation invocations"],
   },
   {
-    id: "pro", name: "Pro", price: "$25", period: "/ month",
-    features: ["500 prompts", "50 comparisons / day", "5M tokens / month", "10 API keys", "3 team members", "30-day history", "BYOK support", "Webhooks"],
+    id: "pro", name: "Pro", price: "Paused", period: "",
+    features: ["Higher prompt evaluation limits", "More monthly tokens", "Expanded comparison capacity", "Longer history"],
   },
   {
-    id: "team", name: "Team", price: "$599", period: "/ month",
-    features: ["Unlimited prompts", "500 comparisons / day", "50M tokens / month", "Unlimited API keys", "25 members included", "1-year history", "Dedicated Slack support", "SLA response time"],
+    id: "team", name: "Team", price: "Paused", period: "",
+    features: ["Team-scale prompt evaluation limits", "Higher monthly tokens", "Expanded workspace capacity", "Support options"],
   },
 ];
 
@@ -39,7 +37,6 @@ export default function BillingPage() {
   const [usage, setUsage] = useState<UsageSummary[]>([]);
   const [promptCount, setPromptCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [upgrading, setUpgrading] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -57,28 +54,6 @@ export default function BillingPage() {
     });
   }, []);
 
-  async function handleUpgrade(_planId?: string) {
-    setUpgrading(true);
-    try {
-      const { url } = await callFunction<{ url: string }>("create-billing-portal");
-      window.location.href = url;
-    } catch (e) {
-      alert((e as Error).message);
-      setUpgrading(false);
-    }
-  }
-
-  async function handleManageBilling() {
-    setUpgrading(true);
-    try {
-      const { url } = await callFunction<{ url: string }>("create-billing-portal");
-      window.location.href = url;
-    } catch (e) {
-      alert((e as Error).message);
-      setUpgrading(false);
-    }
-  }
-
   const plan = org?.plan ?? "free";
   const tokenLimit = org?.monthly_token_limit ?? PLAN_TOKEN_LIMITS[plan] ?? 500_000;
   const totalTokens = usage.reduce((s, r) => s + (r.input_tokens ?? 0) + (r.output_tokens ?? 0), 0);
@@ -94,7 +69,7 @@ export default function BillingPage() {
 
   return (
     <div className="p-6 animate-fade-in">
-      <PageHeader title="Billing" description="Manage your plan and subscription" />
+      <PageHeader title="Billing" description="Free tier is active while paid plan selection is paused" />
 
       <div className="card-base p-5 mb-5">
         <div className="flex items-start justify-between mb-4">
@@ -102,24 +77,18 @@ export default function BillingPage() {
             <p className="text-[11px] font-semibold uppercase tracking-wide mb-1" style={{ color: "#606060" }}>Current Plan</p>
             <h2 className="text-[22px] font-semibold capitalize" style={{ color: "#f0f0f0" }}>{plan}</h2>
             <p className="text-[12px]" style={{ color: "#707070" }}>
-              {plan === "free" ? "$0 / month forever · No credit card required" : "Billed monthly"}
+              $0 / month · BYOK and workspace features are available · Prompt evaluations remain usage-limited
             </p>
           </div>
-          {plan === "free" ? (
-            <Button onClick={() => handleUpgrade("pro")} disabled={upgrading} className="h-8 text-[12px] text-white" style={{ background: "#3b82f6" }}>
-              {upgrading ? "Loading…" : "Upgrade to Pro"}
-            </Button>
-          ) : (
-            <Button onClick={handleManageBilling} disabled={upgrading} variant="outline" className="h-8 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>
-              {upgrading ? "Loading…" : "Manage billing →"}
-            </Button>
-          )}
+          <span className="text-[11px] font-medium px-2 py-1 rounded border" style={{ color: "#60a5fa", borderColor: "rgba(59,130,246,0.25)", background: "rgba(59,130,246,0.08)" }}>
+            Plan selection paused
+          </span>
         </div>
 
         <div className="grid grid-cols-3 gap-4">
           {[
             { label: "Tokens this month", used: fmtK(totalTokens), limit: fmtK(tokenLimit), pct: tokenPct },
-            { label: "Prompts", used: String(promptCount), limit: plan === "free" ? "10" : "500+", pct: plan === "free" ? Math.min(100, Math.round((promptCount / 10) * 100)) : 0 },
+            { label: "Prompts", used: String(promptCount), limit: "", pct: 0 },
             { label: "Spend cap", used: org?.token_overage_hard_cap ? "On" : "Off", limit: "", pct: 0 },
           ].map(m => (
             <div key={m.label}>
@@ -135,7 +104,7 @@ export default function BillingPage() {
 
       <div className="card-base overflow-hidden mb-5">
         <div className="px-4 py-2.5 border-b" style={{ borderColor: "#2d2d2d" }}>
-          <h3 className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>Plan Comparison</h3>
+          <h3 className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>Plan Availability</h3>
         </div>
         <div className="grid grid-cols-3 divide-x" style={{ borderColor: "#2d2d2d" }}>
           {PLANS.map(p => (
@@ -156,10 +125,10 @@ export default function BillingPage() {
                   </li>
                 ))}
               </ul>
-              {p.id !== plan && (
-                <Button onClick={() => handleUpgrade(p.id)} disabled={upgrading} className="w-full h-7 text-[12px] text-white" style={{ background: "#3b82f6" }}>
-                  {upgrading ? "Loading…" : `Upgrade to ${p.name}`}
-                </Button>
+              {p.id !== "free" && (
+                <span className="block w-full h-7 rounded border text-center leading-7 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#707070" }}>
+                  Not selectable
+                </span>
               )}
             </div>
           ))}
@@ -167,17 +136,10 @@ export default function BillingPage() {
       </div>
 
       <div className="card-base p-5">
-        <h3 className="text-[12px] font-semibold mb-1" style={{ color: "#e0e0e0" }}>Invoice History</h3>
-        {plan === "free" ? (
-          <p className="text-[11px]" style={{ color: "#606060" }}>
-            Invoice history is available for Pro and Team plans via the Stripe Customer Portal.{" "}
-            <button onClick={() => handleUpgrade("pro")} className="hover:underline" style={{ color: "#3b82f6" }}>Upgrade to access →</button>
-          </p>
-        ) : (
-          <button onClick={handleManageBilling} className="text-[11px] hover:underline" style={{ color: "#3b82f6" }}>
-            Open Stripe Customer Portal for invoice history →
-          </button>
-        )}
+        <h3 className="text-[12px] font-semibold mb-1" style={{ color: "#e0e0e0" }}>Billing Status</h3>
+        <p className="text-[11px]" style={{ color: "#606060" }}>
+          No subscription action is available in the UI right now. Usage is limited by free-tier prompt evaluation quotas.
+        </p>
       </div>
     </div>
   );

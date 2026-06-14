@@ -49,8 +49,8 @@ const CONSENSUS_DIVERGENCE_THRESHOLD = 1;
 
 async function scoreCriterion(
   criterion: EvalCriterion,
-  judgeModel: ModelConfig,
-  apiKey: string,
+  judgeModel: ModelConfig | null,
+  apiKey: string | null,
   userPrompt: string,
   outputText: string,
   referenceAnswer: string | null | undefined,
@@ -60,21 +60,28 @@ async function scoreCriterion(
   const prompt = buildCriterionPrompt(criterion, userPrompt, outputText, referenceAnswer);
 
   if (ollamaEnabled) {
-    const res = await invokeOllama({
-      baseUrl: getOllamaBaseUrl(),
-      model: getOllamaModel(),
-      systemPrompt: judgeSystemPrompt,
-      userPrompt: prompt,
-      maxTokens: 256,
-      temperature: 0,
-    });
-    return {
-      score: parseCriterionScore(res.output, criterion.name),
-      inputTokens: res.inputTokens,
-      outputTokens: res.outputTokens,
-      costUsd: 0,
-    };
+    try {
+      const res = await invokeOllama({
+        baseUrl: getOllamaBaseUrl(),
+        model: getOllamaModel(),
+        systemPrompt: judgeSystemPrompt,
+        userPrompt: prompt,
+        maxTokens: 256,
+        temperature: 0,
+      });
+      return {
+        score: parseCriterionScore(res.output, criterion.name),
+        inputTokens: res.inputTokens,
+        outputTokens: res.outputTokens,
+        costUsd: 0,
+      };
+    } catch (e) {
+      if (!judgeModel || apiKey === null) throw e;
+      console.warn(`[score-outputs] Ollama unavailable, falling back to ${judgeModel.model_id}:`, (e as Error).message);
+    }
   }
+
+  if (!judgeModel || apiKey === null) throw new Error("No fallback eval model configured");
 
   const res = await invokeModel({
     model: judgeModel,
@@ -149,11 +156,9 @@ serve(async (req) => {
     const allModels = await loadModelConfigs(db);
     const judgeModel = allModels.find((m) => m.model_id === evalModelId);
 
-    if (!ollamaEnabled && !judgeModel) return errorResponse(`Eval model not found: ${evalModelId}`, 400);
+    if (!judgeModel) return errorResponse(`Eval model not found: ${evalModelId}`, 400);
 
-    const key = (!ollamaEnabled && judgeModel)
-      ? (await resolveProviderKey(judgeModel.provider, comparison.organisation_id, privateDb)).key
-      : "";
+    const key = (await resolveProviderKey(judgeModel.provider, comparison.organisation_id, privateDb)).key;
 
     const wallStart = Date.now();
 

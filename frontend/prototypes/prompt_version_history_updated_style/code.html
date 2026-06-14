@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lexio | Prompt Version History</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline-variant": "#434656",
+                        "on-background": "#e1e1ef",
+                        "on-surface-variant": "#c4c5d9",
+                        "inverse-on-surface": "#2e303a",
+                        "inverse-surface": "#e1e1ef",
+                        "surface-variant": "#32343e",
+                        "surface-dim": "#11131c",
+                        "on-surface": "#e1e1ef",
+                        "secondary-fixed": "#e9ddff",
+                        "tertiary-container": "#c24100",
+                        "primary-fixed-dim": "#b8c3ff",
+                        "on-secondary-fixed": "#23005c",
+                        "primary": "#b8c3ff",
+                        "inverse-primary": "#124af0",
+                        "primary-fixed": "#dde1ff",
+                        "on-primary-container": "#efefff",
+                        "outline": "#8e90a2",
+                        "on-primary-fixed-variant": "#0035be",
+                        "tertiary": "#ffb59b",
+                        "on-tertiary-fixed-variant": "#812800",
+                        "on-secondary-fixed-variant": "#5516be",
+                        "error": "#ffb4ab",
+                        "on-tertiary": "#5b1a00",
+                        "background": "#11131c",
+                        "on-tertiary-container": "#ffece6",
+                        "secondary-fixed-dim": "#d0bcff",
+                        "on-error": "#690005",
+                        "on-primary": "#002388",
+                        "surface-container": "#1d1f29",
+                        "secondary-container": "#571bc1",
+                        "surface-container-low": "#191b24",
+                        "on-error-container": "#ffdad6",
+                        "on-primary-fixed": "#001356",
+                        "on-secondary-container": "#c4abff",
+                        "primary-container": "#2e5bff",
+                        "surface-container-highest": "#32343e",
+                        "secondary": "#d0bcff",
+                        "surface-tint": "#b8c3ff",
+                        "surface-container-high": "#282933",
+                        "surface-bright": "#373943",
+                        "tertiary-fixed-dim": "#ffb59b",
+                        "surface": "#11131c",
+                        "tertiary-fixed": "#ffdbcf",
+                        "on-tertiary-fixed": "#380d00",
+                        "surface-container-lowest": "#0c0e17",
+                        "on-secondary": "#3c0091",
+                        "error-container": "#93000a"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "xs": "4px",
+                        "margin-desktop": "64px",
+                        "margin-mobile": "16px",
+                        "xl": "32px",
+                        "unit": "4px",
+                        "sm": "8px",
+                        "lg": "24px",
+                        "md": "16px",
+                        "2xl": "48px",
+                        "gutter": "24px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "display-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "500"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            background-color: #0c0e17;
+            color: #e1e1ef;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .obsidian-panel {
+            background-color: #11131c;
+            border: 1px solid #2D3142;
+        }
+        .diff-added {
+            background-color: rgba(34, 197, 94, 0.1);
+            border-left: 3px solid #22c55e;
+        }
+        .diff-removed {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-left: 3px solid #ef4444;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #2D3142;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="flex h-screen w-screen bg-surface-container-lowest">
+<!-- Sidebar (Shared Component: SideNavBar) -->
+<aside class="flex flex-col h-screen py-lg px-md bg-surface-container-lowest border-r border-outline-variant w-64 shrink-0">
+<div class="flex items-center gap-md mb-2xl">
+<img alt="Lexio Logo" class="w-10 h-10 rounded-md" src="https://lh3.googleusercontent.com/aida/AP1WRLsMQDw5360ndtGm3eoo5FgA2bQMJ__bnEf2XCsnnUNgyjbObvTwIH_Iy-7KC-hrY8K3eD0hKPXi9NT05YLBFA-BDD3blWPu02N9afXUZSxPlzAWYSNWNq7lmHo3LFj40UsNpIBOensGNVD5dok58Iav3Ncx3RsMSGtFgBiFyzg2it16mejMitSC9_HgALjwezFkcP-oVOVTisMHNIOGOTMSHG9ZpInJ7nq5FXK2FmshOnWu1uBfMVSxMw"/>
+<div class="flex flex-col">
+<span class="text-headline-md font-headline-md font-bold text-on-surface">Lexio</span>
+<span class="text-label-sm text-outline">Enterprise Tier</span>
+</div>
+</div>
+<nav class="flex-1 flex flex-col gap-sm">
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-variant transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-label-md text-label-md">Playground</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm bg-secondary-container text-on-secondary-container rounded-lg" href="#">
+<span class="material-symbols-outlined">folder_open</span>
+<span class="font-label-md text-label-md">Library</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-variant transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">code</span>
+<span class="font-label-md text-label-md">SDK</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-variant transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">lock</span>
+<span class="font-label-md text-label-md">Analytics</span>
+</a>
+</nav>
+<div class="mt-auto flex flex-col gap-sm pt-lg border-t border-outline-variant">
+<button class="w-full bg-primary-container text-on-primary-container py-md rounded-lg font-label-md hover:opacity-90 transition-opacity mb-md">
+                Upgrade Plan
+            </button>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-variant transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+<a class="flex items-center gap-md px-md py-sm text-on-surface-variant hover:bg-surface-variant transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="font-label-md text-label-md">Account</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="flex flex-col flex-1 min-w-0 overflow-hidden">
+<!-- Top Nav Bar (Shared Component: TopNavBar) -->
+<header class="flex justify-between items-center h-16 px-lg sticky top-0 z-40 bg-surface border-b border-outline-variant">
+<div class="flex items-center gap-lg flex-1">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full bg-surface-container border border-outline-variant rounded-lg pl-10 pr-4 py-2 text-label-md focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all" placeholder="Search versions..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-lg">
+<nav class="hidden md:flex gap-md">
+<a class="text-on-surface-variant hover:text-on-surface font-label-md" href="#">Docs</a>
+<a class="text-primary font-bold border-b-2 border-primary font-label-md" href="#">History</a>
+<a class="text-on-surface-variant hover:text-on-surface font-label-md" href="#">Collaborators</a>
+</nav>
+<div class="h-6 w-px bg-outline-variant mx-2"></div>
+<div class="flex items-center gap-md">
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface transition-colors">notifications</span>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-on-surface transition-colors">help</span>
+<button class="bg-primary text-on-primary px-lg py-sm rounded-lg font-label-md active:scale-95 transition-transform">Deploy</button>
+</div>
+</div>
+</header>
+<!-- Three-Column Layout -->
+<div class="flex flex-1 overflow-hidden">
+<!-- Column 1: Version List -->
+<section class="w-80 obsidian-panel border-y-0 border-l-0 custom-scrollbar overflow-y-auto flex flex-col">
+<div class="p-lg border-b border-outline-variant bg-surface-container-high flex justify-between items-center">
+<h2 class="font-headline-md text-label-md uppercase tracking-wider text-outline">Version History</h2>
+<span class="material-symbols-outlined text-outline cursor-pointer hover:text-primary transition-colors">filter_list</span>
+</div>
+<div class="flex flex-col">
+<!-- Version Item Active -->
+<div class="p-lg border-b border-outline-variant bg-surface-container-highest cursor-pointer group">
+<div class="flex justify-between items-start mb-sm">
+<span class="px-sm py-xs bg-primary-container text-on-primary-container text-[10px] font-bold rounded uppercase tracking-tighter">v2.4.0-stable</span>
+<span class="text-label-sm text-outline">2m ago</span>
+</div>
+<h3 class="font-label-md text-on-surface group-hover:text-primary transition-colors">Optimized Token Injection</h3>
+<p class="text-label-sm text-on-surface-variant mt-xs line-clamp-1">Refined the context mapping for enterprise RAG pipelines.</p>
+<div class="flex items-center gap-xs mt-md">
+<div class="w-5 h-5 rounded-full bg-secondary-container flex items-center justify-center text-[10px] text-white">JD</div>
+<span class="text-label-sm text-outline italic">John Doe</span>
+</div>
+</div>
+<!-- Version Item -->
+<div class="p-lg border-b border-outline-variant hover:bg-surface-variant cursor-pointer transition-colors group">
+<div class="flex justify-between items-start mb-sm">
+<span class="px-sm py-xs bg-surface-container-highest text-outline text-[10px] font-bold rounded uppercase tracking-tighter">v2.3.9</span>
+<span class="text-label-sm text-outline">4h ago</span>
+</div>
+<h3 class="font-label-md text-on-surface group-hover:text-primary transition-colors">Initial SDK Integration</h3>
+<p class="text-label-sm text-on-surface-variant mt-xs line-clamp-1">Merged experimental branch for automated testing.</p>
+<div class="flex items-center gap-xs mt-md">
+<div class="w-5 h-5 rounded-full bg-tertiary-container flex items-center justify-center text-[10px] text-white">AS</div>
+<span class="text-label-sm text-outline italic">Alice Smith</span>
+</div>
+</div>
+<!-- Version Item -->
+<div class="p-lg border-b border-outline-variant hover:bg-surface-variant cursor-pointer transition-colors group">
+<div class="flex justify-between items-start mb-sm">
+<span class="px-sm py-xs bg-surface-container-highest text-outline text-[10px] font-bold rounded uppercase tracking-tighter">v2.3.8</span>
+<span class="text-label-sm text-outline">Yesterday</span>
+</div>
+<h3 class="font-label-md text-on-surface group-hover:text-primary transition-colors">Bugfix: Memory Leak</h3>
+<p class="text-label-sm text-on-surface-variant mt-xs line-clamp-1">Corrected persistent state closure in hydration phase.</p>
+<div class="flex items-center gap-xs mt-md">
+<div class="w-5 h-5 rounded-full bg-secondary-container flex items-center justify-center text-[10px] text-white">JD</div>
+<span class="text-label-sm text-outline italic">John Doe</span>
+</div>
+</div>
+<!-- More Items... -->
+<div class="p-lg border-b border-outline-variant hover:bg-surface-variant cursor-pointer transition-colors group">
+<div class="flex justify-between items-start mb-sm">
+<span class="px-sm py-xs bg-surface-container-highest text-outline text-[10px] font-bold rounded uppercase tracking-tighter">v2.3.0</span>
+<span class="text-label-sm text-outline">3 days ago</span>
+</div>
+<h3 class="font-label-md text-on-surface group-hover:text-primary transition-colors">Feature: Prompt Branching</h3>
+<p class="text-label-sm text-on-surface-variant mt-xs line-clamp-1">Added support for conditional logic within templates.</p>
+<div class="flex items-center gap-xs mt-md">
+<div class="w-5 h-5 rounded-full bg-primary-container flex items-center justify-center text-[10px] text-white">KM</div>
+<span class="text-label-sm text-outline italic">K. Miller</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Column 2: Diff View -->
+<section class="flex-1 obsidian-panel border-y-0 border-l-0 flex flex-col">
+<div class="p-lg border-b border-outline-variant flex justify-between items-center bg-surface-container">
+<div class="flex items-center gap-md">
+<span class="material-symbols-outlined text-primary">difference</span>
+<h2 class="font-headline-md text-label-md">Semantic Comparison</h2>
+</div>
+<div class="flex items-center bg-surface-container-lowest rounded-lg p-1 border border-outline-variant">
+<button class="px-lg py-xs text-label-sm bg-primary-container text-on-primary-container rounded-md">Unified</button>
+<button class="px-lg py-xs text-label-sm text-outline hover:text-on-surface transition-colors">Split</button>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto custom-scrollbar p-lg">
+<div class="bg-surface-container-low rounded-lg border border-outline-variant overflow-hidden font-mono text-[13px] leading-relaxed">
+<div class="p-md text-outline border-b border-outline-variant bg-surface-container-high flex justify-between">
+<span>prompt_template_v2.json</span>
+<span>Line 1 - 42</span>
+</div>
+<!-- Diff Content -->
+<div class="flex">
+<div class="w-12 bg-surface-container-high text-outline text-center py-sm border-r border-outline-variant select-none">
+                                1<br/>2<br/>3<br/>4<br/>5<br/>6<br/>7<br/>8<br/>9<br/>10<br/>11
+                            </div>
+<div class="flex-1 py-sm px-lg">
+<div class="text-on-surface-variant whitespace-pre">{</div>
+<div class="text-on-surface-variant whitespace-pre">  "instruction": "Analyze the provided input...",</div>
+<div class="text-on-surface-variant whitespace-pre">  "context": {</div>
+<div class="diff-removed text-error px-md -mx-md">    "model_priority": "performance",</div>
+<div class="diff-added text-primary px-md -mx-md">    "model_priority": "latency-sensitive",</div>
+<div class="text-on-surface-variant whitespace-pre">    "embedding_strategy": "vector_sync",</div>
+<div class="diff-added text-primary px-md -mx-md">    "vector_retry_limit": 5,</div>
+<div class="diff-added text-primary px-md -mx-md">    "cache_ttl": "3600ms",</div>
+<div class="text-on-surface-variant whitespace-pre">    "output_format": "structured_json"</div>
+<div class="text-on-surface-variant whitespace-pre">  },</div>
+<div class="text-on-surface-variant whitespace-pre">  "safety_checks": true</div>
+</div>
+</div>
+<!-- Visual Artifact Panel (Representing Image 4 context) -->
+<div class="m-lg obsidian-panel rounded-xl overflow-hidden shadow-2xl">
+<div class="h-48 relative overflow-hidden">
+<img alt="Technical Documentation Layout" class="w-full h-full object-cover opacity-60" data-alt="A high-fidelity dashboard screenshot showing complex technical data visualizations, code snippets, and structured layout panels. The visual style is obsidian indigo with electric blue accents, matching a professional enterprise SaaS tool. The composition is balanced and data-dense, conveying high-performance software engineering tools in a dark-mode environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9tl0GFUqZxluiQ4Arxs14m1vx42SwJ85-FpSuniSvbLdwDKeVqmaT3qQW5jmcFc-Bxq4DWWZ-g5Zc5x2pJC_N0FD1kbN_Lzv73oxYaCaqdSNnf6IajH-Py8ab-xfS7w5LXq7pL-Iy1O--X-eBOXd6LolF5H7TVqaphW4mr4jQBX6DrD2gCxniKTii0BJyOflV21joETO828AJGLuaJgSKPL_BjA0AOG33WD0LDlrB8vS9TwC3KrV8EvS1zzCp1dOphOKsaGnG7mU"/>
+<div class="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent"></div>
+<div class="absolute bottom-md left-md">
+<span class="px-sm py-xs bg-primary text-on-primary text-[10px] font-bold rounded uppercase">Preview Artifact</span>
+<h4 class="text-label-md font-bold text-on-surface mt-xs">Visual State Projection v2.4.0</h4>
+</div>
+</div>
+<div class="p-lg flex flex-col gap-md">
+<div class="flex items-center justify-between text-label-sm">
+<span class="text-outline">Latency Impact</span>
+<span class="text-primary">-140ms</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[85%]"></div>
+</div>
+<p class="text-label-sm text-on-surface-variant leading-relaxed">
+                                    Heuristic evaluation suggests this prompt revision improves response coherence by approximately 18% across the enterprise dataset benchmarks.
+                                </p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Column 3: Metadata & Controls -->
+<section class="w-80 obsidian-panel border-y-0 border-r-0 flex flex-col custom-scrollbar overflow-y-auto">
+<div class="p-lg border-b border-outline-variant bg-surface-container-high">
+<h2 class="font-headline-md text-label-md uppercase tracking-wider text-outline">Properties</h2>
+</div>
+<div class="p-lg flex flex-col gap-2xl">
+<!-- Action Group -->
+<div class="flex flex-col gap-md">
+<button class="w-full py-md bg-primary text-on-primary rounded-lg font-label-md flex items-center justify-center gap-md active:scale-[0.98] transition-transform">
+<span class="material-symbols-outlined">restore</span>
+                            Restore this Version
+                        </button>
+<button class="w-full py-md border border-outline-variant text-on-surface hover:bg-surface-variant rounded-lg font-label-md flex items-center justify-center gap-md transition-colors">
+<span class="material-symbols-outlined">fork_right</span>
+                            Create Branch
+                        </button>
+</div>
+<!-- Details Accordion -->
+<div class="flex flex-col gap-lg">
+<div class="flex flex-col gap-sm">
+<label class="text-label-sm text-outline uppercase font-bold tracking-widest">Metadata</label>
+<div class="flex flex-col gap-xs p-md bg-surface-container-low border border-outline-variant rounded-lg">
+<div class="flex justify-between">
+<span class="text-label-sm text-outline">Author</span>
+<span class="text-label-sm text-on-surface">j.doe@lexio.ai</span>
+</div>
+<div class="flex justify-between">
+<span class="text-label-sm text-outline">Commit Hash</span>
+<span class="text-label-sm text-primary font-mono">8f2a11b</span>
+</div>
+<div class="flex justify-between">
+<span class="text-label-sm text-outline">Tokens</span>
+<span class="text-label-sm text-on-surface">1,402</span>
+</div>
+<div class="flex justify-between">
+<span class="text-label-sm text-outline">Model</span>
+<span class="text-label-sm text-on-surface">GPT-4-Turbo</span>
+</div>
+</div>
+</div>
+<div class="flex flex-col gap-sm">
+<label class="text-label-sm text-outline uppercase font-bold tracking-widest">Tags</label>
+<div class="flex flex-wrap gap-xs">
+<span class="px-sm py-xs bg-surface-variant border border-outline-variant rounded text-[10px] text-on-surface-variant">#production</span>
+<span class="px-sm py-xs bg-surface-variant border border-outline-variant rounded text-[10px] text-on-surface-variant">#customer-service</span>
+<span class="px-sm py-xs bg-surface-variant border border-outline-variant rounded text-[10px] text-on-surface-variant">#stable</span>
+<button class="px-sm py-xs bg-transparent border border-dashed border-outline-variant rounded text-[10px] text-outline hover:border-primary hover:text-primary transition-colors">+ Add Tag</button>
+</div>
+</div>
+<div class="flex flex-col gap-sm">
+<label class="text-label-sm text-outline uppercase font-bold tracking-widest">Feedback Loop</label>
+<div class="p-md bg-surface-container-low border border-outline-variant rounded-lg">
+<div class="flex items-center gap-md mb-md">
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-green-400 text-sm" style="font-variation-settings: 'FILL' 1;">thumb_up</span>
+<span class="text-label-sm font-bold">92%</span>
+</div>
+<div class="flex items-center gap-xs">
+<span class="material-symbols-outlined text-red-400 text-sm" style="font-variation-settings: 'FILL' 1;">thumb_down</span>
+<span class="text-label-sm font-bold">8%</span>
+</div>
+</div>
+<p class="text-[11px] text-on-surface-variant leading-relaxed">
+                                    High satisfaction recorded during UAT phase. Two reports of "verbosity" in creative tasks.
+                                </p>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer Context -->
+<div class="mt-auto p-lg bg-surface-container-high border-t border-outline-variant">
+<div class="flex items-center gap-md">
+<div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+<span class="text-label-sm text-on-surface">System Live</span>
+</div>
+<p class="text-[10px] text-outline mt-xs italic">Syncing with AWS us-east-1 Cluster...</p>
+</div>
+</section>
+</div>
+</main>
+<!-- Micro-interaction Scripts -->
+<script>
+        // Simple active state simulation for version list
+        const items = document.querySelectorAll('section:first-of-type .group');
+        items.forEach(item => {
+            item.addEventListener('click', () => {
+                items.forEach(i => i.classList.remove('bg-surface-container-highest'));
+                item.classList.add('bg-surface-container-highest');
+            });
+        });
+
+        // Hover scale for primary buttons
+        const buttons = document.querySelectorAll('button');
+        buttons.forEach(btn => {
+            btn.addEventListener('mousedown', () => btn.classList.add('scale-[0.98]'));
+            btn.addEventListener('mouseup', () => btn.classList.remove('scale-[0.98]'));
+            btn.addEventListener('mouseleave', () => btn.classList.remove('scale-[0.98]'));
+        });
+    </script>
+</body></html>

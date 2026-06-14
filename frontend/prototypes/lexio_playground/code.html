@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lexio Playground | AI Technical Suite</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "primary": "#b8c3ff",
+                    "surface-container-highest": "#32343e",
+                    "surface-bright": "#373943",
+                    "secondary-container": "#571bc1",
+                    "primary-fixed": "#dde1ff",
+                    "surface-container": "#1d1f29",
+                    "on-primary": "#002388",
+                    "on-error": "#690005",
+                    "tertiary": "#ffb59b",
+                    "on-secondary-fixed": "#23005c",
+                    "surface-container-high": "#282933",
+                    "on-tertiary-fixed": "#380d00",
+                    "surface-variant": "#32343e",
+                    "on-background": "#e1e1ef",
+                    "on-secondary-fixed-variant": "#5516be",
+                    "outline": "#8e90a2",
+                    "tertiary-fixed-dim": "#ffb59b",
+                    "on-secondary-container": "#c4abff",
+                    "error": "#ffb4ab",
+                    "on-primary-fixed": "#001356",
+                    "inverse-primary": "#124af0",
+                    "surface-container-lowest": "#0c0e17",
+                    "secondary-fixed": "#e9ddff",
+                    "on-primary-fixed-variant": "#0035be",
+                    "surface": "#11131c",
+                    "secondary-fixed-dim": "#d0bcff",
+                    "surface-dim": "#11131c",
+                    "on-tertiary": "#5b1a00",
+                    "on-tertiary-container": "#ffece6",
+                    "tertiary-fixed": "#ffdbcf",
+                    "on-secondary": "#3c0091",
+                    "tertiary-container": "#c24100",
+                    "surface-tint": "#b8c3ff",
+                    "secondary": "#d0bcff",
+                    "on-surface": "#e1e1ef",
+                    "on-error-container": "#ffdad6",
+                    "on-surface-variant": "#c4c5d9",
+                    "inverse-on-surface": "#2e303a",
+                    "surface-container-low": "#191b24",
+                    "primary-fixed-dim": "#b8c3ff",
+                    "background": "#11131c",
+                    "error-container": "#93000a",
+                    "primary-container": "#2e5bff",
+                    "on-tertiary-fixed-variant": "#812800",
+                    "on-primary-container": "#efefff",
+                    "outline-variant": "#434656",
+                    "inverse-surface": "#e1e1ef"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "xl": "32px",
+                    "lg": "24px",
+                    "2xl": "48px",
+                    "gutter": "24px",
+                    "margin-desktop": "64px",
+                    "unit": "4px",
+                    "md": "16px",
+                    "margin-mobile": "16px",
+                    "sm": "8px",
+                    "xs": "4px"
+            },
+            "fontFamily": {
+                    "label-md": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "body-md": ["Inter"],
+                    "headline-lg-mobile": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "display-lg": ["Inter"],
+                    "label-sm": ["Inter"]
+            },
+            "fontSize": {
+                    "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600"}],
+                    "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                    "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "headline-lg-mobile": ["28px", {"lineHeight": "36px", "fontWeight": "700"}],
+                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+                    "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                    "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "500"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body { background-color: #11131c; color: #e1e1ef; font-family: 'Inter', sans-serif; }
+        .editor-container { background-color: #0c0e17; border: 1px solid #2d3142; }
+        .sidebar-panel { background-color: #161925; border-left: 1px solid #2d3142; }
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 4px;
+            background: #2d3142;
+            border-radius: 2px;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            background: #b8c3ff;
+            border-radius: 50%;
+        }
+        .code-line-number { color: #434656; font-family: monospace; text-align: right; width: 32px; padding-right: 8px; user-select: none; }
+    </style>
+</head>
+<body class="overflow-hidden">
+<!-- Side Navigation Bar -->
+<aside class="fixed left-0 top-0 h-full flex flex-col py-lg px-md h-screen w-64 border-r border-outline-variant bg-surface-container-low dark:bg-surface-container-low">
+<div class="mb-xl px-xs">
+<h1 class="font-headline-md text-headline-md font-bold text-on-surface">Lexio</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant opacity-70">AI Technical Suite</p>
+</div>
+<nav class="flex flex-col gap-sm flex-1">
+<!-- Playground - ACTIVE -->
+<a class="flex items-center gap-md px-md py-sm rounded transition-all text-primary font-bold border-r-2 border-primary bg-secondary-container/10" href="#">
+<span class="material-symbols-outlined" data-icon="terminal">terminal</span>
+<span class="font-label-md text-label-md">Playground</span>
+</a>
+<!-- Library -->
+<a class="flex items-center gap-md px-md py-sm rounded transition-all text-on-surface-variant font-medium hover:bg-surface-container-high hover:text-on-surface" href="#">
+<span class="material-symbols-outlined" data-icon="folder_open">folder_open</span>
+<span class="font-label-md text-label-md">Library</span>
+</a>
+<!-- SDK -->
+<a class="flex items-center gap-md px-md py-sm rounded transition-all text-on-surface-variant font-medium hover:bg-surface-container-high hover:text-on-surface" href="#">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+<span class="font-label-md text-label-md">SDK</span>
+</a>
+<!-- Analytics -->
+<a class="flex items-center gap-md px-md py-sm rounded transition-all text-on-surface-variant font-medium hover:bg-surface-container-high hover:text-on-surface" href="#">
+<span class="material-symbols-outlined" data-icon="analytics">analytics</span>
+<span class="font-label-md text-label-md">Analytics</span>
+</a>
+</nav>
+<div class="mt-auto flex items-center gap-md px-md py-sm">
+<div class="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center overflow-hidden">
+<img alt="Lexio Logo" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDaqSktue7GdiAU8lK_qS5R__CEfqqVuPMzwrfSLLHT6WK2TlCduNzJezYXgitlb4tgOwkxfoy1lESCNOWrur6wYfepZ3FOYqRO4W5FY146KDbv6gtqnFVJNkdAhlmuDBlbJU4aS_SrgICmpeiheBUFqfXnsd3WGU5jvvykKsHnjDPHoinXO0X_yo6zl6Rylr6rII5F70ji1NgYgSc9flD0j4b8lQdxI5c2cJDoemuhgaprN3NzRaca0GhBPiD6VqWXh952Q4923nw"/>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface">v2.4.0-pro</span>
+<span class="text-[10px] text-on-surface-variant uppercase tracking-widest">Enterprise</span>
+</div>
+</div>
+</aside>
+<!-- Top App Bar -->
+<header class="fixed top-0 right-0 left-0 ml-64 h-16 border-b border-outline-variant bg-surface dark:bg-surface flex items-center justify-between px-gutter z-10">
+<div class="flex items-center gap-md">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">Lexio Playground</span>
+<div class="h-4 w-[1px] bg-outline-variant mx-sm"></div>
+<nav class="flex items-center gap-sm text-on-surface-variant font-label-sm text-label-sm">
+<span>Projects</span>
+<span class="material-symbols-outlined scale-75">chevron_right</span>
+<span class="text-on-surface">Financial_Parser_v4</span>
+</nav>
+</div>
+<div class="flex items-center gap-lg">
+<button class="bg-primary text-on-primary font-label-md text-label-md px-lg py-sm rounded-lg hover:opacity-90 transition-all flex items-center gap-sm">
+<span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+                Enhance with AI
+            </button>
+<div class="flex items-center gap-md text-on-surface-variant">
+<button class="hover:text-primary transition-colors active:scale-95"><span class="material-symbols-outlined">settings</span></button>
+<button class="hover:text-primary transition-colors active:scale-95"><span class="material-symbols-outlined">help</span></button>
+<button class="hover:text-primary transition-colors active:scale-95"><span class="material-symbols-outlined">account_circle</span></button>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="ml-64 mt-16 flex h-[calc(100vh-64px)] overflow-hidden">
+<!-- Center-Left: Prompt Editor -->
+<section class="flex-1 p-gutter flex flex-col gap-lg">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<h2 class="font-headline-md text-headline-md text-on-surface">System Prompt</h2>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Define the underlying logic and constraints for your model behavior.</p>
+</div>
+</div>
+<!-- Code Editor Component -->
+<div class="flex-1 editor-container rounded-xl overflow-hidden flex flex-col relative group">
+<!-- Editor Header -->
+<div class="h-10 bg-surface-container-high border-b border-outline-variant flex items-center px-md justify-between">
+<div class="flex items-center gap-sm">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="ml-md font-label-sm text-label-sm text-on-surface-variant">system_instructions.md</span>
+</div>
+<div class="flex items-center gap-md">
+<span class="font-label-sm text-label-sm text-outline">Line 14, Col 22</span>
+<span class="material-symbols-outlined text-[16px] text-outline">content_copy</span>
+</div>
+</div>
+<!-- Editor Text Area -->
+<div class="flex-1 flex font-mono text-[13px] leading-[22px] p-md overflow-y-auto bg-surface-container-lowest">
+<div class="flex flex-col select-none pr-md">
+<span class="code-line-number">1</span>
+<span class="code-line-number">2</span>
+<span class="code-line-number">3</span>
+<span class="code-line-number">4</span>
+<span class="code-line-number">5</span>
+<span class="code-line-number">6</span>
+<span class="code-line-number">7</span>
+<span class="code-line-number">8</span>
+<span class="code-line-number">9</span>
+<span class="code-line-number">10</span>
+<span class="code-line-number">11</span>
+<span class="code-line-number">12</span>
+<span class="code-line-number">13</span>
+<span class="code-line-number">14</span>
+<span class="code-line-number">15</span>
+<span class="code-line-number">16</span>
+</div>
+<div class="flex-1 outline-none whitespace-pre-wrap text-on-surface-variant" contenteditable="true">
+<span class="text-primary"># LEXIO SYSTEM ARCHITECTURE v4.2</span>
+<span class="text-tertiary"># IDENTITY: Technical Data Analyst</span>
+<span class="text-outline">You are an expert financial auditor specialized in high-frequency trading logs.</span>
+<span class="text-outline">Your objective is to ingest raw JSON execution data and identify:</span>
+
+1. <span class="text-primary-fixed">Latency anomalies</span> exceeding 15ms threshold.
+2. <span class="text-primary-fixed">Order mismatch</span> where execution price &gt; limit price + spread.
+3. <span class="text-primary-fixed">Regulatory drift</span> in accordance with SEC-14a protocols.
+
+<span class="text-secondary">## CONSTRAINTS:</span>
+- <span class="text-on-secondary-container">Always return structured Markdown tables.</span>
+- <span class="text-on-secondary-container">Flag all high-priority items in <span class="underline text-error">RED</span> level severity.</span>
+- <span class="text-on-secondary-container">Do not offer financial advice; focus strictly on technical reconciliation.</span>
+<span class="text-primary">## INPUT SCHEMA EXPECTATION:</span>
+{ "batch_id": UUID, "logs": [ { "ts": ISO8601, "event": "STR" } ] }
+                    </div>
+</div>
+<!-- Floating Bottom Action -->
+<div class="absolute bottom-md right-md">
+<button class="bg-secondary-container text-on-secondary-container font-label-md text-label-md px-md py-sm rounded-lg shadow-2xl flex items-center gap-sm hover:brightness-110 transition-all border border-primary/20">
+<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">bolt</span>
+                        Run Simulation
+                    </button>
+</div>
+</div>
+<!-- Footer Meta -->
+<div class="flex items-center gap-xl">
+<div class="flex items-center gap-sm text-outline font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px]">history</span>
+                    Last autosaved 2m ago
+                </div>
+<div class="flex items-center gap-sm text-outline font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+                    Syntax valid
+                </div>
+<div class="flex items-center gap-sm text-outline font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px]">database</span>
+                    1.4kb payload
+                </div>
+</div>
+</section>
+<!-- Right Sidebar: Configuration -->
+<aside class="w-80 sidebar-panel h-full p-gutter flex flex-col gap-xl overflow-y-auto">
+<div class="flex flex-col gap-sm">
+<h3 class="font-label-md text-label-md text-on-surface uppercase tracking-wider">Model Selection</h3>
+<div class="flex flex-col gap-sm mt-sm">
+<!-- Model Checkbox Items -->
+<label class="flex items-center justify-between p-sm rounded-lg border border-outline-variant bg-surface-container-high cursor-pointer hover:border-primary transition-colors group">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">GPT-4 Turbo</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant opacity-60">OpenAI • $0.03/1k</span>
+</div>
+<input checked="" class="form-checkbox h-5 w-5 rounded bg-surface border-outline-variant text-primary focus:ring-primary focus:ring-offset-surface" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between p-sm rounded-lg border border-outline-variant bg-surface-container-high cursor-pointer hover:border-primary transition-colors group">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Claude 3.5 Sonnet</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant opacity-60">Anthropic • Multi-modal</span>
+</div>
+<input class="form-checkbox h-5 w-5 rounded bg-surface border-outline-variant text-primary focus:ring-primary focus:ring-offset-surface" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between p-sm rounded-lg border border-outline-variant bg-surface-container-high cursor-pointer hover:border-primary transition-colors group">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface">Llama 3 (70B)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant opacity-60">Meta • Self-hosted</span>
+</div>
+<input checked="" class="form-checkbox h-5 w-5 rounded bg-surface border-outline-variant text-primary focus:ring-primary focus:ring-offset-surface" type="checkbox"/>
+</label>
+</div>
+</div>
+<!-- Hyperparameters -->
+<div class="flex flex-col gap-lg">
+<h3 class="font-label-md text-label-md text-on-surface uppercase tracking-wider">Parameters</h3>
+<div class="flex flex-col gap-md">
+<div class="flex items-center justify-between">
+<label class="font-label-md text-label-md text-on-surface-variant">Temperature</label>
+<span class="font-mono text-primary text-label-md" id="temp-val">0.70</span>
+</div>
+<input class="w-full" max="100" min="0" oninput="document.getElementById('temp-val').innerText = (this.value/100).toFixed(2)" type="range" value="70"/>
+<div class="flex justify-between font-label-sm text-label-sm text-outline">
+<span>Precise</span>
+<span>Creative</span>
+</div>
+</div>
+<div class="flex flex-col gap-md mt-sm">
+<div class="flex items-center justify-between">
+<label class="font-label-md text-label-md text-on-surface-variant">Reasoning Effort</label>
+<span class="font-mono text-primary text-label-md" id="effort-val">High</span>
+</div>
+<input class="w-full" max="3" min="1" oninput="const vals=['Low','Med','High']; document.getElementById('effort-val').innerText = vals[this.value-1]" type="range" value="3"/>
+</div>
+<div class="flex flex-col gap-sm mt-md">
+<label class="font-label-md text-label-md text-on-surface-variant">Stop Sequences</label>
+<div class="bg-surface-container-lowest border border-outline-variant rounded p-sm flex flex-wrap gap-xs">
+<span class="bg-surface-variant px-xs rounded text-[11px] font-mono text-on-surface flex items-center gap-xs">
+                            "\n"
+                            <button class="hover:text-error">×</button>
+</span>
+<span class="bg-surface-variant px-xs rounded text-[11px] font-mono text-on-surface flex items-center gap-xs">
+                            "###"
+                            <button class="hover:text-error">×</button>
+</span>
+<input class="bg-transparent border-none outline-none text-xs w-16 p-0 placeholder:text-outline" placeholder="Add..." type="text"/>
+</div>
+</div>
+</div>
+<!-- Visualization / Performance Card -->
+<div class="mt-auto border border-primary/20 rounded-xl p-md bg-gradient-to-br from-primary/5 to-transparent relative overflow-hidden">
+<div class="relative z-10">
+<h4 class="font-label-md text-label-md text-primary mb-sm">Compute Prediction</h4>
+<div class="flex flex-col gap-xs">
+<div class="flex justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span>Estimated Latency</span>
+<span class="text-on-surface">~420ms</span>
+</div>
+<div class="flex justify-between text-label-sm font-label-sm text-on-surface-variant">
+<span>Token Count</span>
+<span class="text-on-surface">2,140</span>
+</div>
+<div class="h-1 bg-outline-variant w-full mt-sm rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[65%]"></div>
+</div>
+</div>
+</div>
+<!-- Background visual noise -->
+<div class="absolute -right-4 -bottom-4 opacity-10">
+<span class="material-symbols-outlined text-[80px]" style="font-variation-settings: 'wght' 100;">monitoring</span>
+</div>
+</div>
+<button class="w-full py-md bg-surface-bright border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-highest transition-colors active:scale-95">
+                Save as Preset
+             </button>
+</aside>
+</main>
+<!-- Visual Polish: Ambient background glow -->
+<div class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-secondary-container/5 blur-[120px] rounded-full pointer-events-none -z-10"></div>
+<script>
+        // Simple editor interactivity
+        const editor = document.querySelector('[contenteditable="true"]');
+        editor.addEventListener('focus', () => {
+            editor.parentElement.classList.add('border-primary');
+        });
+        editor.addEventListener('blur', () => {
+            editor.parentElement.classList.remove('border-primary');
+        });
+
+        // Prevent standard paste to keep formatting
+        editor.addEventListener('paste', (e) => {
+            e.preventDefault();
+            const text = e.clipboardData.getData('text/plain');
+            document.execCommand('insertText', false, text);
+        });
+    </script>
+</body></html>

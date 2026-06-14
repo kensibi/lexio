@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lexio - Version History</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "surface-dim": "#051424",
+                "on-secondary-fixed-variant": "#3f465c",
+                "primary-fixed": "#e1e0ff",
+                "secondary-container": "#3f465c",
+                "on-tertiary": "#233144",
+                "inverse-on-surface": "#233143",
+                "primary": "#c0c1ff",
+                "on-surface-variant": "#c7c4d7",
+                "outline": "#908fa0",
+                "surface-container-high": "#1c2b3c",
+                "error-container": "#93000a",
+                "on-tertiary-fixed": "#0d1c2f",
+                "surface-bright": "#2c3a4c",
+                "secondary-fixed": "#dae2fd",
+                "surface-container-lowest": "#010f1f",
+                "on-primary-fixed": "#07006c",
+                "surface-container": "#122131",
+                "on-error-container": "#ffdad6",
+                "surface-container-low": "#0d1c2d",
+                "on-primary-container": "#0d0096",
+                "inverse-primary": "#494bd6",
+                "surface-tint": "#c0c1ff",
+                "surface-variant": "#273647",
+                "on-background": "#d4e4fa",
+                "secondary": "#bec6e0",
+                "secondary-fixed-dim": "#bec6e0",
+                "background": "#051424",
+                "on-secondary-container": "#adb4ce",
+                "on-primary": "#1000a9",
+                "surface-container-highest": "#273647",
+                "inverse-surface": "#d4e4fa",
+                "error": "#ffb4ab",
+                "primary-fixed-dim": "#c0c1ff",
+                "on-secondary": "#283044",
+                "primary-container": "#8083ff",
+                "tertiary-fixed": "#d5e3fd",
+                "on-tertiary-container": "#1c2a3d",
+                "outline-variant": "#464554",
+                "surface": "#051424",
+                "tertiary-container": "#8392a9",
+                "tertiary": "#b9c7e0",
+                "on-error": "#690005",
+                "on-surface": "#d4e4fa",
+                "on-secondary-fixed": "#131b2e",
+                "on-tertiary-fixed-variant": "#3a485c",
+                "on-primary-fixed-variant": "#2f2ebe",
+                "tertiary-fixed-dim": "#b9c7e0"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "sm": "0.5rem",
+                "xs": "0.25rem",
+                "lg": "1.5rem",
+                "margin-mobile": "1rem",
+                "margin-desktop": "2rem",
+                "base": "4px",
+                "gutter": "1.5rem",
+                "xl": "2.5rem",
+                "md": "1rem",
+                "container-max": "1440px",
+                "panel-width": "320px",
+                "margin-md": "32px",
+                "unit": "4px",
+                "margin-sm": "16px"
+        },
+        "fontFamily": {
+                "display-lg": ["Inter"],
+                "label-sm": ["Inter"],
+                "body-md": ["Inter"],
+                "body-sm": ["Inter"],
+                "headline-lg-mobile": ["Inter"],
+                "label-md": ["Inter"],
+                "headline-lg": ["Inter"],
+                "body-lg": ["Inter"],
+                "headline-md": ["Inter"],
+                "headline-sm": ["Inter"],
+                "code-md": ["Monaco", "Consolas", "monospace"]
+        },
+        "fontSize": {
+                "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                "body-sm": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                "code-md": ["13px", {"lineHeight": "20px", "fontWeight": "400"}]
+        }
+      },
+    },
+  }
+</script>
+<style>
+    .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        vertical-align: middle;
+    }
+    .diff-added { background-color: rgba(52, 211, 153, 0.2); color: #6ee7b7; text-decoration: none; padding: 0 2px; border-radius: 2px; }
+    .diff-removed { background-color: rgba(248, 113, 113, 0.2); color: #f87171; text-decoration: line-through; padding: 0 2px; border-radius: 2px; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #464554; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #908fa0; }
+</style>
+</head>
+<body class="bg-background text-on-surface font-body-md overflow-hidden">
+<!-- SideNavBar (Semantic Shell) -->
+<aside class="w-80 h-screen fixed left-0 top-0 border-r border-outline-variant bg-surface-container flex flex-col p-margin-sm gap-unit z-50">
+<div class="mb-8 px-2">
+<h1 class="font-headline-md text-headline-md font-bold text-primary">Lexio</h1>
+<p class="font-label-sm text-label-sm text-secondary">Enterprise Tier</p>
+</div>
+<button class="mb-6 flex items-center justify-center gap-2 bg-primary text-on-primary py-3 px-4 rounded-lg font-semibold hover:opacity-90 transition-all">
+<span class="material-symbols-outlined">add</span>
+            New Prompt
+        </button>
+<nav class="flex-grow space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">science</span>
+<span class="font-body-md">Playground</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 bg-secondary-container text-on-secondary-container font-semibold rounded-lg" href="#">
+<span class="material-symbols-outlined">book</span>
+<span class="font-body-md">Library</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-body-md">SDK</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">analytics</span>
+<span class="font-body-md">Analytics</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-outline-variant pt-4 space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">description</span>
+<span class="font-body-md">Documentation</span>
+</a>
+<div class="flex items-center gap-3 px-3 py-4 mt-2 bg-surface-container-high rounded-lg">
+<img alt="User Profile" class="w-8 h-8 rounded-full bg-surface-variant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDmFqyNvx5VWtMvqJf0Cu3VzpW8NmcixUK2PJOZEBd4Ean0poXzYgjqMehNPFFPDu85kBBuV0-7KsFlL-Uy0nQPNXjUBzJ0pHocOtKjU4z1GSXVuzKfqd_bcTd29jLXISvB9eaQYvmKE6tR6s10D3PlZRIeFdloHohS2paGcbXiTYh53PediKxh8a0oN71kJlQ1DVce8JYPNKVve_wE8m7rs-b_c0TvOTV0GswHvsYjTBw5ecHoYAJUY1yEuARwgP77oZkb2Zzb3ZM"/>
+<div class="overflow-hidden">
+<p class="text-xs font-bold truncate text-on-surface">Alex Chen</p>
+<p class="text-[10px] text-secondary truncate">Lead Engineer</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- TopNavBar -->
+<header class="fixed top-0 right-0 w-[calc(100%-320px)] h-16 border-b border-outline-variant bg-surface flex justify-between items-center px-margin-md z-40">
+<div class="flex items-center gap-4">
+<a class="flex items-center gap-2 text-primary font-semibold hover:text-primary-container transition-colors" href="#">
+<span class="material-symbols-outlined">arrow_back</span>
+<span class="font-label-md">Back to Library</span>
+</a>
+<div class="h-4 w-px bg-outline-variant"></div>
+<h2 class="font-headline-sm text-headline-sm font-bold text-on-surface">Customer Support Bot</h2>
+</div>
+<div class="flex items-center gap-4">
+<div class="relative group">
+<input class="pl-10 pr-4 py-1.5 rounded-full border border-outline-variant bg-surface-container-low text-on-surface text-label-md focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none w-64 placeholder-on-surface-variant" placeholder="Search versions..." type="text"/>
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline scale-90">search</span>
+</div>
+<button class="material-symbols-outlined text-secondary hover:text-primary transition-colors">notifications</button>
+<button class="material-symbols-outlined text-secondary hover:text-primary transition-colors">help_outline</button>
+<button class="bg-primary text-on-primary px-4 py-1.5 rounded font-label-md font-semibold hover:opacity-90 transition-all">Deploy</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-80 mt-16 h-[calc(100vh-64px)] flex overflow-hidden">
+<!-- Left: Version List -->
+<section class="w-1/3 border-r border-outline-variant bg-surface-container-lowest flex flex-col">
+<div class="p-6 border-b border-outline-variant bg-surface-container-low">
+<div class="flex justify-between items-end mb-4">
+<div>
+<p class="text-label-sm text-secondary uppercase tracking-wider mb-1">Total Versions</p>
+<p class="font-headline-md text-on-surface">24 Iterations</p>
+</div>
+<div class="text-right">
+<p class="text-label-sm text-secondary uppercase tracking-wider mb-1">Last Updated</p>
+<p class="text-body-sm font-medium text-on-surface">2h ago</p>
+</div>
+</div>
+<div class="flex gap-2">
+<span class="px-2 py-1 bg-surface-variant text-primary text-[10px] font-bold rounded uppercase">Production: v2.4</span>
+<span class="px-2 py-1 bg-secondary-container text-on-secondary-container text-[10px] font-bold rounded uppercase">Staging: v2.5-rc</span>
+</div>
+</div>
+<div class="flex-grow overflow-y-auto">
+<table class="w-full text-left border-collapse">
+<thead class="sticky top-0 bg-surface-container-low z-10">
+<tr class="border-b border-outline-variant">
+<th class="px-6 py-3 font-label-md text-on-surface-variant font-semibold">Version</th>
+<th class="px-6 py-3 font-label-md text-on-surface-variant font-semibold text-right">Score</th>
+</tr>
+</thead>
+<tbody>
+<!-- Version Item Active -->
+<tr class="group cursor-pointer hover:bg-surface-variant/30 transition-colors border-b border-outline-variant bg-primary/10">
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="font-body-md font-semibold text-on-surface">v2.4 (Current)</span>
+<span class="text-xs text-secondary">Alex Chen • Oct 12, 2023</span>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<span class="font-code-md text-primary font-bold">94%</span>
+</td>
+</tr>
+<!-- Version Item -->
+<tr class="group cursor-pointer hover:bg-surface-variant/30 transition-colors border-b border-outline-variant">
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="font-body-md font-semibold text-on-surface">v2.3 - Refined Tone</span>
+<span class="text-xs text-secondary">Jordan S. • Oct 10, 2023</span>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<span class="font-code-md text-on-surface-variant">88%</span>
+</td>
+</tr>
+<!-- Version Item -->
+<tr class="group cursor-pointer hover:bg-surface-variant/30 transition-colors border-b border-outline-variant">
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="font-body-md font-semibold text-on-surface">v2.2 - System Update</span>
+<span class="text-xs text-secondary">Alex Chen • Oct 08, 2023</span>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<span class="font-code-md text-on-surface-variant">85%</span>
+</td>
+</tr>
+<!-- Version Item Archived -->
+<tr class="group cursor-pointer hover:bg-surface-variant/30 transition-colors border-b border-outline-variant opacity-40">
+<td class="px-6 py-4">
+<div class="flex flex-col">
+<span class="font-body-md font-semibold text-on-surface">v1.9 - Legacy</span>
+<span class="text-xs text-secondary">Sarah M. • Sep 24, 2023</span>
+</div>
+</td>
+<td class="px-6 py-4 text-right">
+<span class="font-code-md text-on-surface-variant">72%</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- Right: Comparison View -->
+<section class="flex-grow bg-surface flex flex-col">
+<div class="h-14 border-b border-outline-variant flex items-center justify-between px-6 bg-surface-container-low">
+<div class="flex items-center gap-4">
+<span class="font-label-sm font-semibold text-secondary uppercase">Comparing v2.4 with v2.3</span>
+<button class="flex items-center gap-1 text-primary hover:underline font-label-md">
+<span class="material-symbols-outlined scale-75">swap_horiz</span> Change
+                    </button>
+</div>
+<div class="flex items-center gap-3">
+<button class="flex items-center gap-2 px-3 py-1.5 border border-outline-variant rounded hover:bg-surface-container-high transition-colors font-label-md font-medium text-on-surface">
+<span class="material-symbols-outlined scale-75">content_copy</span> Duplicate
+                    </button>
+<button class="flex items-center gap-2 px-3 py-1.5 bg-primary text-on-primary rounded hover:opacity-90 transition-colors font-label-md font-medium">
+<span class="material-symbols-outlined scale-75">restore</span> Restore
+                    </button>
+</div>
+</div>
+<div class="flex flex-grow overflow-hidden">
+<!-- Old Version -->
+<div class="w-1/2 flex flex-col border-r border-outline-variant bg-surface-container-lowest">
+<div class="p-4 bg-surface-container-high border-b border-outline-variant flex justify-between items-center">
+<span class="text-xs font-bold text-secondary uppercase">v2.3 - Refined Tone</span>
+<span class="text-[10px] px-2 py-0.5 bg-outline-variant/20 text-on-surface-variant rounded">PREVIOUS</span>
+</div>
+<div class="p-8 overflow-y-auto font-body-lg text-on-surface leading-relaxed whitespace-pre-wrap font-code-md">
+You are a customer support agent. <span class="diff-removed">Please answer questions as quickly as possible.</span> Use a helpful tone.
+
+When a user asks about shipping:
+1. Check the tracking number.
+2. Provide a delivery estimate.
+3. <span class="diff-removed">Wish them a nice day.</span>
+
+If you don't know the answer, ask for their email.
+                    </div>
+</div>
+<!-- New Version -->
+<div class="w-1/2 flex flex-col bg-surface">
+<div class="p-4 bg-primary/5 border-b border-outline-variant flex justify-between items-center">
+<span class="text-xs font-bold text-primary uppercase">v2.4 - Current</span>
+<span class="text-[10px] px-2 py-0.5 bg-primary/20 text-primary rounded border border-primary/30 font-bold">ACTIVE</span>
+</div>
+<div class="p-8 overflow-y-auto font-body-lg text-on-surface leading-relaxed whitespace-pre-wrap font-code-md">
+You are a customer support agent. <span class="diff-added">Always prioritize empathy and clarity. Aim for resolution within two responses.</span> Use a helpful tone.
+
+When a user asks about shipping:
+1. Check the tracking number.
+2. Provide a delivery estimate.
+3. <span class="diff-added">Offer to set up proactive SMS notifications.</span>
+
+If you don't know the answer, ask for their email <span class="diff-added">and create a high-priority ticket in Zendesk immediately.</span>
+</div>
+</div>
+</div>
+<!-- Meta Inspector Footer -->
+<div class="h-32 border-t border-outline-variant bg-surface-container-low p-6 flex gap-12">
+<div class="flex-shrink-0">
+<p class="text-label-sm text-secondary mb-2 uppercase font-semibold">Confidence Metric</p>
+<div class="flex items-center gap-3">
+<div class="w-48 h-2 bg-outline-variant/30 rounded-full overflow-hidden">
+<div class="h-full bg-emerald-500 w-[94%]"></div>
+</div>
+<span class="text-sm font-bold text-emerald-400">94.2%</span>
+</div>
+</div>
+<div>
+<p class="text-label-sm text-secondary mb-1 uppercase font-semibold">Model Config</p>
+<div class="flex gap-2">
+<span class="px-2 py-0.5 bg-surface-variant/40 text-on-surface text-[10px] font-bold rounded">GPT-4-TURBO</span>
+<span class="px-2 py-0.5 bg-surface-variant/40 text-on-surface text-[10px] font-bold rounded">TEMP: 0.7</span>
+</div>
+</div>
+<div class="flex-grow">
+<p class="text-label-sm text-secondary mb-1 uppercase font-semibold">Change Logs</p>
+<p class="text-xs text-on-surface-variant italic">"Added proactive shipping notifications and Zendesk escalation logic to improve CSAT scores."</p>
+</div>
+</div>
+</section>
+</main>
+<!-- Micro-interaction Scripts -->
+<script>
+    // Simple row selection highlighting updated for dark theme
+    document.querySelectorAll('tbody tr').forEach(row => {
+        row.addEventListener('click', () => {
+            document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('bg-primary/10'));
+            row.classList.add('bg-primary/10');
+        });
+    });
+</script>
+</body></html>

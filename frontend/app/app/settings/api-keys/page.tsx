@@ -95,9 +95,6 @@ export default function ApiKeysPage() {
     setRevokeTarget(null);
   }
 
-  const FREE_KEY_LIMIT = 2;
-  const atLimit = keys.length >= FREE_KEY_LIMIT;
-
   return (
     <div className="p-6 animate-fade-in">
       <PageHeader
@@ -106,21 +103,13 @@ export default function ApiKeysPage() {
         action={
           <Button
             onClick={() => setShowGenModal(true)}
-            disabled={atLimit}
-            className="h-8 text-[12px] text-white gap-1.5 disabled:opacity-50"
+            className="h-8 text-[12px] text-white gap-1.5"
             style={{ background: "#3b82f6" }}
           >
             <Plus className="w-3.5 h-3.5" /> Generate new key
           </Button>
         }
       />
-
-      {atLimit && (
-        <div className="mb-4 flex items-center justify-between px-4 py-2.5 rounded border text-[12px]" style={{ borderColor: "#4a3800", background: "rgba(245,158,11,0.08)", color: "#f59e0b" }}>
-          <span>Free plan includes {FREE_KEY_LIMIT} API keys.</span>
-          <a href="/app/settings/billing" className="font-medium underline">Upgrade to Pro for 10 keys →</a>
-        </div>
-      )}
 
       <div className="card-base overflow-hidden">
         {loading ? (

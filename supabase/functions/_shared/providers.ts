@@ -203,10 +203,13 @@ export async function loadModelConfigs(
   // deno-lint-ignore no-explicit-any
   db: any,
 ): Promise<ModelConfig[]> {
+  const isReachableFromEdge = (model: ModelConfig) =>
+    !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(model.invocation_url);
+
   const e = redis.env();
   try {
     const cached = await redis.get(`lx:${e}:models:active`);
-    if (cached) return JSON.parse(cached) as ModelConfig[];
+    if (cached) return (JSON.parse(cached) as ModelConfig[]).filter(isReachableFromEdge);
   } catch { /* fall through */ }
 
   // @ts-ignore
@@ -215,7 +218,7 @@ export async function loadModelConfigs(
     .from("model_configurations")
     .select("*")
     .eq("is_active", true);
-  return (data ?? []) as ModelConfig[];
+  return ((data ?? []) as ModelConfig[]).filter(isReachableFromEdge);
 }
 
 // ── Idempotent Redis INCR via Lua eval ────────────────────────────────────────

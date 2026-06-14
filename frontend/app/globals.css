@@ -47,6 +47,9 @@
 
 /* ── Lexio Obsidian Technical Theme ───────────────────────────────────── */
 :root {
+  --font-inter: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+
   /* Surface System (Obsidian Technical) */
   --background:           #11131c;
   --foreground:           #e1e1ef;
@@ -118,7 +121,7 @@
     font-size: 16px;
     line-height: 24px;
     -webkit-font-smoothing: antialiased;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
 
   * {

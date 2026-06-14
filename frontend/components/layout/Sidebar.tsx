@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
-  Key, Webhook, Users, CreditCard, ExternalLink,
-  LogOut, ChevronDown,
+  Key, Webhook, Users, CreditCard,
+  LogOut, ChevronDown, ShieldCheck,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
@@ -30,10 +30,11 @@ const mainNav: NavItem[] = [
 ];
 
 const settingsNav: NavItem[] = [
-  { href: "/app/settings/api-keys", label: "API Keys",  icon: Key },
-  { href: "/app/settings/webhooks", label: "Webhooks",  icon: Webhook },
-  { href: "/app/settings/team",     label: "Team",      icon: Users },
-  { href: "/app/settings/billing",  label: "Billing",   icon: CreditCard },
+  { href: "/app/settings/api-keys",      label: "API Keys",      icon: Key },
+  { href: "/app/settings/provider-keys", label: "Provider Keys", icon: ShieldCheck },
+  { href: "/app/settings/webhooks",      label: "Webhooks",      icon: Webhook },
+  { href: "/app/settings/team",          label: "Team",          icon: Users },
+  { href: "/app/settings/billing",       label: "Billing",       icon: CreditCard },
 ];
 
 const planColors: Record<Plan, { bg: string; text: string; border: string }> = {
@@ -162,15 +163,6 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
 
       {/* Bottom */}
       <div className="px-3 pb-6 pt-3 space-y-2 border-t border-sidebar-border/30">
-        {plan === "free" && (
-          <a
-            href="/app/settings/billing"
-            className="flex items-center justify-center gap-2 w-full h-9 rounded-lg text-[12px] font-bold text-primary-foreground mb-3 shadow-lg shadow-primary/10 transition-all hover:opacity-90 active:scale-[0.98] bg-primary"
-          >
-            Upgrade Plan
-          </a>
-        )}
-
         <div
           className="flex items-center justify-between px-3 py-2 rounded-lg bg-layer-lowest/50 border border-sidebar-border/30 group cursor-default"
         >

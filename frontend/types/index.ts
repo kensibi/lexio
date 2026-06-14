@@ -91,6 +91,9 @@ export interface ComparisonResult {
   composite_score: number | null;
   scores: Record<string, number> | null;
   error_message: string | null;
+  safety_status: "safe" | "flagged" | "blocked" | null;
+  pii_redacted: boolean;
+  raw_output_stored: boolean;
   created_at: string;
 }
 
@@ -108,7 +111,7 @@ export interface ApiKey {
 
 export interface ModelConfig {
   model_id: string;
-  provider: "anthropic" | "openai" | "google";
+  provider: string;
   display_name: string;
   input_cost_per_1k: number;   // DB unit — multiply by 1000 for per-million display
   output_cost_per_1k: number;
