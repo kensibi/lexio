@@ -19,3 +19,10 @@ export type {
   ListComparisonsOptions,
   QuotaStatus,
 } from './types.js';
+export { LexioRegressionClient } from './regression.js';
+export type {
+  RegressionOptions,
+  RegressionResult,
+  RegressionTestCase,
+  RegressionCaseResult,
+} from './regression.js';
