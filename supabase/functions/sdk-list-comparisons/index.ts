@@ -21,6 +21,7 @@ serve(async (req) => {
 
     const db = serviceClient();
 
+
     let query = db
       .schema("private" as never)
       .from("comparisons")
