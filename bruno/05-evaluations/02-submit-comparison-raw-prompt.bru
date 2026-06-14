@@ -1,0 +1,41 @@
+meta {
+  name: 02 Submit Comparison - Raw Prompt Text
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/submit-comparison
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "raw_prompt_text": "What is 2 + 2? Answer in one word.",
+    "model_ids": ["openai/gpt-4o-mini"],
+    "eval_criteria": [
+      { "name": "accuracy", "description": "Is the answer mathematically correct?" }
+    ]
+  }
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 202) {
+    bru.setVar("comparison_id_raw", res.body.comparison_id);
+  }
+}
+
+tests {
+  test("status 200 or 202", function() {
+    expect([200, 202]).to.include(res.status);
+  });
+
+  test("comparison_id returned", function() {
+    expect(res.body.comparison_id).to.be.a("string");
+  });
+}

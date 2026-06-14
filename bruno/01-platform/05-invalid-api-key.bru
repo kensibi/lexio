@@ -1,0 +1,21 @@
+meta {
+  name: 05 Invalid API Key (expect 401)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/get-entitlement
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: lx_live_invalid_key_000000000000000000000000000000000000000000000000000000000000
+}
+
+tests {
+  test("returns 401 for invalid key", function() {
+    expect(res.status).to.equal(401);
+  });
+}

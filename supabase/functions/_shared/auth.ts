@@ -45,7 +45,8 @@ export async function resolveApiKeyContext(
   const raw = req.headers.get("x-api-key") ?? req.headers.get("Authorization")?.replace("Bearer ", "");
   if (!raw) throw new Error("Missing API key");
 
-  const prefix = raw.split("_").slice(0, 2).join("_") + "_";
+  // Prefix format: first 16 chars + "_" — matches generate-api-key storage format
+  const prefix = raw.slice(0, 16) + "_";
   const enc = new TextEncoder();
   const hashBuf = await crypto.subtle.digest("SHA-256", enc.encode(raw));
   const hashHex = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");

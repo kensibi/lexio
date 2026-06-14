@@ -1,0 +1,22 @@
+meta {
+  name: Run Comparison (QStash)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/run-comparison
+  body: json
+  auth: none
+}
+
+headers {
+  Upstash-Signature: {{qstashSignature}}
+}
+
+body:json {
+  {
+    "comparison_id": "your-comparison-id",
+    "org_id": "your-org-id"
+  }
+}

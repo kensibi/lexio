@@ -1,0 +1,27 @@
+meta {
+  name: 04 Record Feedback - Missing suggestion_id (expect 400)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/record-feedback
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "event_type": "accepted"
+  }
+}
+
+tests {
+  test("returns 400 for missing suggestion_id", function() {
+    expect(res.status).to.equal(400);
+  });
+}

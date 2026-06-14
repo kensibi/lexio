@@ -17,9 +17,9 @@ import type { ApiKey } from "@/types";
 type Scope = "read" | "write" | "admin";
 
 const scopeStyle: Record<Scope, string> = {
-  read:  "bg-[#eff6ff] text-[#2563eb] border-0",
-  write: "bg-[#f0fdf7] text-[#16a34a] border-0",
-  admin: "bg-[#fef9c3] text-[#92400e] border-0",
+  read:  "bg-[#0d1a2d] text-[#60a5fa] border-0",
+  write: "bg-[#0d1b3e] text-[#3b82f6] border-0",
+  admin: "bg-[#2d2510] text-[#f59e0b] border-0",
 };
 
 export default function ApiKeysPage() {
@@ -107,7 +107,8 @@ export default function ApiKeysPage() {
           <Button
             onClick={() => setShowGenModal(true)}
             disabled={atLimit}
-            className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white rounded-[6px] gap-1.5 disabled:opacity-50"
+            className="h-8 text-[12px] text-white gap-1.5 disabled:opacity-50"
+            style={{ background: "#3b82f6" }}
           >
             <Plus className="w-3.5 h-3.5" /> Generate new key
           </Button>
@@ -115,7 +116,7 @@ export default function ApiKeysPage() {
       />
 
       {atLimit && (
-        <div className="mb-4 flex items-center justify-between px-4 py-2.5 rounded border border-amber-200 bg-amber-50 text-[12px] text-[#92400e]">
+        <div className="mb-4 flex items-center justify-between px-4 py-2.5 rounded border text-[12px]" style={{ borderColor: "#4a3800", background: "rgba(245,158,11,0.08)", color: "#f59e0b" }}>
           <span>Free plan includes {FREE_KEY_LIMIT} API keys.</span>
           <a href="/app/settings/billing" className="font-medium underline">Upgrade to Pro for 10 keys →</a>
         </div>
@@ -124,40 +125,41 @@ export default function ApiKeysPage() {
       <div className="card-base overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="w-5 h-5 border-2 border-[#3ecf8e] border-t-transparent rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : keys.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
-            <Key className="w-8 h-8 text-[#d1d5db] mb-3" />
-            <p className="text-[13px] font-medium text-[#374151]">No API keys</p>
-            <p className="text-[12px] text-[#9ca3af]">Generate a key to access the Lexio API and SDK</p>
+            <Key className="w-8 h-8 mb-3" style={{ color: "#404040" }} />
+            <p className="text-[13px] font-medium" style={{ color: "#e0e0e0" }}>No API keys</p>
+            <p className="text-[12px]" style={{ color: "#606060" }}>Generate a key to access the Lexio API and SDK</p>
           </div>
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b border-[#e5e7eb]">
+              <tr className="border-b" style={{ borderColor: "#2d2d2d" }}>
                 {["Name", "Prefix", "Scopes", "Last used", "Created", ""].map(h => (
-                  <th key={h} className="px-4 py-2 text-left text-[10px] font-semibold text-[#9ca3af] uppercase tracking-wide">{h}</th>
+                  <th key={h} className="px-4 py-2 text-left text-[10px] font-semibold uppercase tracking-wide" style={{ color: "#606060" }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {keys.map((k, i) => (
-                <tr key={k.id} className={`border-b border-[#f1f5f9] ${i % 2 === 0 ? "" : "bg-[#fafafa]"}`}>
-                  <td className="px-4 py-3 text-[12px] font-medium text-[#0f172a]">{k.name}</td>
-                  <td className="px-4 py-3 text-[11px] font-mono text-[#6b7280]">{k.key_prefix}•••</td>
+                <tr key={k.id} className="border-b" style={{ borderColor: "#252525", background: i % 2 === 0 ? "transparent" : "#1e1e1e" }}>
+                  <td className="px-4 py-3 text-[12px] font-medium" style={{ color: "#e0e0e0" }}>{k.name}</td>
+                  <td className="px-4 py-3 text-[11px] font-mono" style={{ color: "#707070" }}>{k.key_prefix}•••</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-1">
                       {(k.scopes ?? []).map(s => <Badge key={s} className={`text-[10px] px-1.5 py-0 ${scopeStyle[s as Scope] ?? ""}`}>{s}</Badge>)}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-[11px] text-[#6b7280]">{k.last_used_at ? new Date(k.last_used_at).toLocaleDateString() : "Never"}</td>
-                  <td className="px-4 py-3 text-[11px] text-[#6b7280]">{new Date(k.created_at).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-[11px]" style={{ color: "#707070" }}>{k.last_used_at ? new Date(k.last_used_at).toLocaleDateString() : "Never"}</td>
+                  <td className="px-4 py-3 text-[11px]" style={{ color: "#707070" }}>{new Date(k.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <Button
                       variant="outline"
                       onClick={() => setRevokeTarget(k.id)}
-                      className="h-7 text-[11px] border-red-200 text-[#cc4b4b] hover:bg-red-50 gap-1.5"
+                      className="h-7 text-[11px] gap-1.5"
+                      style={{ borderColor: "#4a2020", color: "#cc4b4b" }}
                     >
                       <Trash2 className="w-3 h-3" /> Revoke
                     </Button>
@@ -176,27 +178,28 @@ export default function ApiKeysPage() {
             <DialogTitle className="text-[15px]">Generate API Key</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            {error && <p className="text-[12px] text-[#cc4b4b] bg-red-50 px-3 py-2 rounded">{error}</p>}
+            {error && <p className="text-[12px] px-3 py-2 rounded" style={{ color: "#cc4b4b", background: "rgba(204,75,75,0.08)" }}>{error}</p>}
             <div>
-              <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Key name</Label>
-              <Input value={keyName} onChange={e => setKeyName(e.target.value)} placeholder="e.g. Production, CI/CD" className="h-8 text-[12px]" />
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Key name</Label>
+              <Input value={keyName} onChange={e => setKeyName(e.target.value)} placeholder="e.g. Production, CI/CD"
+                className="h-8 text-[12px]" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
             </div>
             <div>
-              <Label className="text-[12px] font-medium text-[#374151] mb-2 block">Scopes</Label>
+              <Label className="text-[12px] font-medium mb-2 block" style={{ color: "#a0a0a0" }}>Scopes</Label>
               <div className="space-y-2">
                 {(["read", "write", "admin"] as Scope[]).map(s => (
                   <label key={s} className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={selectedScopes.has(s)} onChange={() => toggleScope(s)} className="w-3.5 h-3.5 accent-[#3ecf8e]" />
-                    <span className="text-[12px] text-[#374151] capitalize">{s}</span>
-                    {s === "admin" && <span className="text-[10px] text-[#9ca3af]">(implies write)</span>}
+                    <input type="checkbox" checked={selectedScopes.has(s)} onChange={() => toggleScope(s)} className="w-3.5 h-3.5 accent-[#3b82f6]" />
+                    <span className="text-[12px] capitalize" style={{ color: "#c0c0c0" }}>{s}</span>
+                    {s === "admin" && <span className="text-[10px]" style={{ color: "#606060" }}>(implies write)</span>}
                   </label>
                 ))}
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowGenModal(false)} className="h-8 text-[12px]">Cancel</Button>
-            <Button onClick={handleGenerate} disabled={generating || !keyName} className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+            <Button variant="outline" onClick={() => setShowGenModal(false)} className="h-8 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>Cancel</Button>
+            <Button onClick={handleGenerate} disabled={generating || !keyName} className="h-8 text-[12px] text-white" style={{ background: "#3b82f6" }}>
               {generating ? "Generating…" : "Generate"}
             </Button>
           </DialogFooter>
@@ -208,20 +211,20 @@ export default function ApiKeysPage() {
         <DialogContent className="max-w-[440px]">
           <DialogHeader><DialogTitle className="text-[15px]">Your API Key</DialogTitle></DialogHeader>
           <div className="py-2 space-y-3">
-            <div className="p-3 rounded border border-[#e5e7eb] bg-[#f8f9fa] flex items-center gap-2">
-              <code className="text-[11px] font-mono text-[#374151] flex-1 break-all">{newKeyValue}</code>
-              <Button onClick={handleCopy} variant="outline" className="h-7 w-7 p-0 flex-shrink-0 border-[#e5e7eb]">
-                {copied ? <Check className="w-3.5 h-3.5 text-[#3ecf8e]" /> : <Copy className="w-3.5 h-3.5 text-[#9ca3af]" />}
+            <div className="p-3 rounded border flex items-center gap-2" style={{ background: "#242424", borderColor: "#2d2d2d" }}>
+              <code className="text-[11px] font-mono flex-1 break-all" style={{ color: "#e0e0e0" }}>{newKeyValue}</code>
+              <Button onClick={handleCopy} variant="outline" className="h-7 w-7 p-0 flex-shrink-0" style={{ borderColor: "#2d2d2d" }}>
+                {copied ? <Check className="w-3.5 h-3.5" style={{ color: "#3b82f6" }} /> : <Copy className="w-3.5 h-3.5" style={{ color: "#a0a0a0" }} />}
               </Button>
             </div>
-            <p className="text-[11px] text-[#cc4b4b] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#cc4b4b] pulse-dot" />
+            <p className="text-[11px] flex items-center gap-1.5" style={{ color: "#cc4b4b" }}>
+              <span className="w-2 h-2 rounded-full pulse-dot" style={{ background: "#cc4b4b" }} />
               This key will not be shown again. Copy it now.
-              {countdown > 0 && <span className="ml-auto text-[#9ca3af]">{countdown}s</span>}
+              {countdown > 0 && <span className="ml-auto" style={{ color: "#606060" }}>{countdown}s</span>}
             </p>
           </div>
           <DialogFooter>
-            <Button onClick={() => setShowKeyModal(false)} disabled={!copied && countdown > 0} className="h-8 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">Done</Button>
+            <Button onClick={() => setShowKeyModal(false)} disabled={!copied && countdown > 0} className="h-8 text-[12px] text-white" style={{ background: "#3b82f6" }}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -230,10 +233,10 @@ export default function ApiKeysPage() {
       <Dialog open={!!revokeTarget} onOpenChange={() => setRevokeTarget(null)}>
         <DialogContent className="max-w-[380px]">
           <DialogHeader><DialogTitle className="text-[15px]">Revoke API Key</DialogTitle></DialogHeader>
-          <p className="text-[12px] text-[#6b7280]">This key will stop working immediately. Any services using it will lose access. This cannot be undone.</p>
+          <p className="text-[12px]" style={{ color: "#a0a0a0" }}>This key will stop working immediately. Any services using it will lose access. This cannot be undone.</p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRevokeTarget(null)} className="h-8 text-[12px]">Cancel</Button>
-            <Button onClick={() => revokeTarget && handleRevoke(revokeTarget)} className="h-8 text-[12px] bg-[#cc4b4b] hover:bg-red-700 text-white">Revoke key</Button>
+            <Button variant="outline" onClick={() => setRevokeTarget(null)} className="h-8 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>Cancel</Button>
+            <Button onClick={() => revokeTarget && handleRevoke(revokeTarget)} className="h-8 text-[12px] text-white" style={{ background: "#cc4b4b" }}>Revoke key</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

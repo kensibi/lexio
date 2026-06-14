@@ -1,0 +1,133 @@
+name: Publish SDKs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'sdk/**'
+
+permissions:
+  contents: write
+  id-token: write  # required for OIDC npm provenance and PyPI trusted publisher
+
+jobs:
+  publish-typescript:
+    name: Publish TypeScript SDK to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: Check if version bump required
+        id: ts-version-check
+        working-directory: sdk/typescript
+        run: |
+          LOCAL=$(node -p "require('./package.json').version")
+          PUBLISHED=$(npm view @lexio/sdk version 2>/dev/null || echo "0.0.0")
+          echo "local=$LOCAL" >> "$GITHUB_OUTPUT"
+          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+          if [ "$(printf '%s\n' "$PUBLISHED" "$LOCAL" | sort -V | tail -1)" = "$LOCAL" ] && [ "$LOCAL" != "$PUBLISHED" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "No version bump detected (local=$LOCAL, published=$PUBLISHED) — skipping npm publish"
+          fi
+
+      - name: Install dependencies
+        if: steps.ts-version-check.outputs.should_publish == 'true'
+        working-directory: sdk/typescript
+        run: npm ci
+
+      - name: Build
+        if: steps.ts-version-check.outputs.should_publish == 'true'
+        working-directory: sdk/typescript
+        run: npm run build
+
+      - name: Publish to npm with provenance
+        if: steps.ts-version-check.outputs.should_publish == 'true'
+        working-directory: sdk/typescript
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
+
+  publish-python:
+    name: Publish Python SDK to PyPI
+    runs-on: ubuntu-latest
+    environment: pypi
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build tools
+        run: pip install hatchling build
+
+      - name: Check if version bump required
+        id: py-version-check
+        working-directory: sdk/python
+        run: |
+          LOCAL=$(python -c "import tomllib; f=open('pyproject.toml','rb'); d=tomllib.load(f); print(d['project']['version'])")
+          PUBLISHED=$(pip index versions lexio-sdk 2>/dev/null | grep -oP '(?<=lexio-sdk \()[^)]+' | head -1 || echo "0.0.0")
+          echo "local=$LOCAL" >> "$GITHUB_OUTPUT"
+          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+          if [ "$(printf '%s\n' "$PUBLISHED" "$LOCAL" | sort -V | tail -1)" = "$LOCAL" ] && [ "$LOCAL" != "$PUBLISHED" ]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "No version bump detected (local=$LOCAL, published=$PUBLISHED) — skipping PyPI publish"
+          fi
+
+      - name: Build distribution
+        if: steps.py-version-check.outputs.should_publish == 'true'
+        working-directory: sdk/python
+        run: python -m build
+
+      - name: Publish to PyPI via Trusted Publisher
+        if: steps.py-version-check.outputs.should_publish == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: sdk/python/dist/
+
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - publish-typescript
+      - publish-python
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get SDK versions
+        id: versions
+        run: |
+          TS=$(node -p "require('./sdk/typescript/package.json').version")
+          PY=$(python3 -c "import tomllib; f=open('sdk/python/pyproject.toml','rb'); d=tomllib.load(f); print(d['project']['version'])")
+          echo "ts=$TS" >> "$GITHUB_OUTPUT"
+          echo "py=$PY" >> "$GITHUB_OUTPUT"
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git rev-parse --short HEAD^)
+          LOG=$(git log ${PREV_TAG}..HEAD --oneline --no-merges -- sdk/ | head -30)
+          echo "log<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$LOG" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "sdk-ts-${{ steps.versions.outputs.ts }}" \
+            --title "SDK Release: @lexio/sdk ${{ steps.versions.outputs.ts }} / lexio-sdk ${{ steps.versions.outputs.py }}" \
+            --notes "${{ steps.changelog.outputs.log }}" \
+            --latest

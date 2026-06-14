@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "name": "Lexio Evaluator",
+  "type": "collection",
+  "ignore": [],
+  "clientCertificates": [],
+  "tls": {
+    "verify": false
+  }
+}

@@ -1,0 +1,40 @@
+meta {
+  name: 15 Submit Comparison With Eval Criteria
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{base_url}}/submit-comparison
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompt_version_id": "{{test_prompt_version_id}}",
+    "models": ["openai/gpt-4o-mini"],
+    "eval_criteria": [
+      { "name": "clarity", "description": "Is the response clear and easy to understand?" },
+      { "name": "accuracy", "description": "Is the response factually correct?" }
+    ],
+    "variables": { "question": "What is TypeScript?" }
+  }
+}
+
+tests {
+  test("returns 200 or 201", function() {
+    expect([200, 201]).to.include(res.status);
+  });
+
+  test("comparison_id returned", function() {
+    const body = res.getBody();
+    if (res.status === 200 || res.status === 201) {
+      expect(body).to.have.property("comparison_id");
+    }
+  });
+}

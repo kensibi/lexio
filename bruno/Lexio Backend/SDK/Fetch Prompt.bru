@@ -1,0 +1,21 @@
+meta {
+  name: Fetch Prompt
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/sdk-fetch-prompt?slug=onboarding-welcome&tag=baseline
+  body: none
+  auth: none
+}
+
+params:query {
+  slug: onboarding-welcome
+  tag: baseline
+  ~version: 1
+}
+
+headers {
+  x-api-key: {{apiKey}}
+}

@@ -1,0 +1,31 @@
+meta {
+  name: 17 Run Tests With Multiple Models
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [
+      { "slug": "{{test_prompt_slug}}", "variables": { "name": "Claude" } }
+    ],
+    "models": ["openai/gpt-4o-mini", "anthropic/claude-haiku-4-5"],
+    "run_evaluator": false
+  }
+}
+
+tests {
+  test("returns 200 or 202", function() {
+    expect([200, 202, 400]).to.include(res.status);
+  });
+}

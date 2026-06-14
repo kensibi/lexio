@@ -1,0 +1,83 @@
+meta {
+  name: 03 Criterion Judge (PAE)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{ollama_url}}/v1/chat/completions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ollama_secret}}
+}
+
+body:json {
+  {
+    "model": "{{ollama_model}}",
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are an impartial evaluator scoring a language model output on a single criterion.\nFirst write exactly two sentences explaining your reasoning. Then output a JSON object on the final line.\nReturn the JSON object last, with no text after it.\n\nRequired JSON format:\n{\"score\": <integer 1-5>, \"max\": 5, \"reasoning\": \"<your two sentences combined into one>\"}"
+      },
+      {
+        "role": "user",
+        "content": "Criterion: accuracy\nDefinition: Does the output correctly answer the question?\n\nOriginal prompt:\nWhat is the capital of France?\n\nOutput to evaluate:\nThe capital of France is Paris."
+      }
+    ],
+    "max_tokens": 256,
+    "temperature": 0
+  }
+}
+
+script:post-response {
+  const content = res.body.choices[0].message.content;
+  const match = content.match(/\{[^{}]*\}/);
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[0]);
+      bru.setVar("last_score", parsed.score);
+      bru.setVar("last_reasoning", parsed.reasoning);
+    } catch(e) {}
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("response contains JSON score block", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    expect(match).to.not.be.null;
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.a("number");
+  });
+
+  test("score is between 1 and 5", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.at.least(1);
+    expect(parsed.score).to.be.at.most(5);
+  });
+
+  test("reasoning is a string when present", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    const parsed = JSON.parse(match[0]);
+    if (parsed.reasoning !== undefined) {
+      expect(parsed.reasoning).to.be.a("string");
+    }
+  });
+
+  test("correct answer scores 4 or 5", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.at.least(4);
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: Generate API Key
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/generate-api-key
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{userJwt}}
+}
+
+body:json {
+  {
+    "name": "Production SDK Key",
+    "scopes": ["read", "write"]
+  }
+}

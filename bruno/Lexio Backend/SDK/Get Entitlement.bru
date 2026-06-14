@@ -1,0 +1,15 @@
+meta {
+  name: Get Entitlement
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/get-entitlement
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{apiKey}}
+}

@@ -1,0 +1,21 @@
+meta {
+  name: 04 SDK Fetch Prompt - Not Found (expect 404)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/sdk-fetch-prompt?slug=this-prompt-does-not-exist
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 404 for missing prompt", function() {
+    expect(res.status).to.equal(404);
+  });
+}

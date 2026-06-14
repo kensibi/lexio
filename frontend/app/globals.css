@@ -45,57 +45,62 @@
   --radius-2xl: calc(var(--radius) * 1.8);
 }
 
-/* ── Lexio Token Overrides ────────────────────────────────────────────── */
+/* ── Lexio Obsidian Technical Theme ───────────────────────────────────── */
 :root {
-  /* Lexio palette */
-  --background:           #f8f9fa;
-  --foreground:           #0f172a;
-  --card:                 #ffffff;
-  --card-foreground:      #0f172a;
-  --popover:              #ffffff;
-  --popover-foreground:   #0f172a;
-  --primary:              #3ecf8e;
-  --primary-foreground:   #ffffff;
-  --secondary:            #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted:                #f1f5f9;
-  --muted-foreground:     #6b7280;
-  --accent:               #f1f5f9;
-  --accent-foreground:    #0f172a;
-  --destructive:          #cc4b4b;
-  --border:               #e5e7eb;
-  --input:                #e5e7eb;
-  --ring:                 #3ecf8e;
+  /* Surface System (Obsidian Technical) */
+  --background:           #11131c;
+  --foreground:           #e1e1ef;
+  
+  --layer-lowest:         #0c0e17;
+  --layer-low:            #191b24;
+  --layer-base:           #1d1f29;
+  --layer-high:           #282933;
+  --layer-highest:        #32343e;
 
-  /* Charts */
-  --chart-1: #3ecf8e;
-  --chart-2: #60a5fa;
-  --chart-3: #f59e0b;
-  --chart-4: #f87171;
-  --chart-5: #a78bfa;
+  /* Components */
+  --card:                 #191b24;
+  --card-foreground:      #e1e1ef;
+  --popover:              #1d1f29;
+  --popover-foreground:   #e1e1ef;
+  
+  --primary:              #b8c3ff;
+  --primary-foreground:   #002388;
+  
+  --secondary:            #d0bcff;
+  --secondary-foreground: #3c0091;
+  
+  --muted:                #282933;
+  --muted-foreground:     #c4c5d9;
+  
+  --accent:               #282933;
+  --accent-foreground:    #e1e1ef;
+  
+  --destructive:          #ffb4ab;
+  --destructive-foreground: #690005;
+  
+  --border:               #434656;
+  --input:                #434656;
+  --ring:                 #b8c3ff;
 
-  --radius: 0.25rem;
+  /* Charts & Data Visualization */
+  --chart-1: #b8c3ff;
+  --chart-2: #d0bcff;
+  --chart-3: #ffb59b;
+  --chart-4: #ffb4ab;
+  --chart-5: #dde1ff;
 
-  /* Sidebar */
-  --sidebar:                    #1c1c1c;
-  --sidebar-foreground:         #a1a1aa;
-  --sidebar-primary:            #3ecf8e;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent:             #2a2a2a;
-  --sidebar-accent-foreground:  #e4e4e7;
-  --sidebar-border:             #2a2a2a;
-  --sidebar-ring:               #3ecf8e;
+  --radius: 0.5rem; /* 8px default */
+  --radius-lg: 1rem; /* 16px for cards/modals */
 
-  /* Custom tokens */
-  --lexio-emerald:       #3ecf8e;
-  --lexio-emerald-hover: #2db97d;
-  --lexio-sidebar:       #1c1c1c;
-  --lexio-sidebar-hover: #2a2a2a;
-  --lexio-card-border:   #e5e7eb;
-  --lexio-muted:         #6b7280;
-  --lexio-subtle:        #9ca3af;
-  --lexio-warning:       #f59e0b;
-  --lexio-destructive:   #cc4b4b;
+  /* Sidebar (Obsidian Indigo variants) */
+  --sidebar:                    #0c0e17;
+  --sidebar-foreground:         #c4c5d9;
+  --sidebar-primary:            #b8c3ff;
+  --sidebar-primary-foreground: #002388;
+  --sidebar-accent:             #1d1f29;
+  --sidebar-accent-foreground:  #e1e1ef;
+  --sidebar-border:             #282933;
+  --sidebar-ring:               #b8c3ff;
 }
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
@@ -103,16 +108,17 @@
   *, *::before, *::after { box-sizing: border-box; }
 
   html {
-    font-size: 13px;
+    font-size: 16px; /* Obsidian Standard */
     @apply font-sans;
   }
 
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-inter), -apple-system, sans-serif;
-    font-size: 13px;
-    line-height: 20px;
+    font-size: 16px;
+    line-height: 24px;
     -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.01em;
   }
 
   * {
@@ -121,48 +127,81 @@
 
   code, kbd, pre, .mono {
     font-family: var(--font-jetbrains), 'Courier New', monospace;
+    font-size: 14px;
   }
 
-  /* Scrollbars */
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  /* Scrollbars - Technical/Minimal */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  ::-webkit-scrollbar-thumb { background: #434656; border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: #b8c3ff; }
 }
 
 /* ── Utilities ─────────────────────────────────────────────────────────── */
 @layer utilities {
   .card-base {
-    background: var(--card);
-    border: 1px solid var(--lexio-card-border);
-    border-radius: 4px;
+    background: var(--layer-low);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
+    transition: transform 0.2s ease, border-color 0.2s ease;
   }
 
-  .text-muted-lexio { color: var(--lexio-muted); }
-  .text-subtle-lexio { color: var(--lexio-subtle); }
+  .card-base:hover {
+    border-color: #5d5f71;
+  }
+
+  .glass-panel {
+    background: rgba(25, 27, 36, 0.7);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(142, 144, 162, 0.1);
+  }
+
+  .text-label-md {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    letter-spacing: 0.01em;
+  }
+
+  .text-label-sm {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+  }
 
   /* Auth page */
   .auth-bg {
-    background: #0f0f0f;
+    background: linear-gradient(135deg, #0c0e17 0%, #11131c 100%);
     min-height: 100vh;
   }
 
-  /* Sidebar active state */
+  /* Sidebar nav — Technical obsidian style */
   .nav-active {
-    border-left: 2px solid var(--lexio-emerald);
-    background: var(--lexio-sidebar-hover);
-    color: #ffffff;
+    background: var(--layer-high);
+    color: var(--primary);
+    border-left: 2px solid var(--primary);
   }
 
   .nav-item {
-    border-left: 2px solid transparent;
+    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
 /* ── Animations ─────────────────────────────────────────────────────────── */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in-fast {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 
 @keyframes pulse-dot {
@@ -170,5 +209,19 @@
   50%       { opacity: 0.4; }
 }
 
-.animate-fade-in { animation: fade-in 0.2s ease-out; }
-.pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+@keyframes result-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-fade-in      { animation: fade-in 0.25s ease-out both; }
+.animate-fade-in-fast { animation: fade-in-fast 0.15s ease-out both; }
+.animate-slide-in     { animation: slide-in 0.2s ease-out both; }
+.animate-result-in    { animation: result-in 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+.pulse-dot            { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+/* Staggered children */
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 80ms; }
+.stagger > *:nth-child(3) { animation-delay: 160ms; }
+.stagger > *:nth-child(4) { animation-delay: 240ms; }

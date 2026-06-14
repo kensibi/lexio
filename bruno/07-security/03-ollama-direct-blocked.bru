@@ -1,0 +1,17 @@
+meta {
+  name: 03 Ollama Direct Access Blocked (expect timeout/refused)
+  type: http
+  seq: 3
+}
+
+get {
+  url: http://79.72.81.249:11434/api/tags
+  body: none
+  auth: none
+}
+
+tests {
+  test("direct port 11434 is blocked", function() {
+    expect([0, 503, 502]).to.include(res.status);
+  });
+}

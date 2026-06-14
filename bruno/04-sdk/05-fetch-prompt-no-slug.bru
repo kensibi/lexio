@@ -1,0 +1,21 @@
+meta {
+  name: 05 SDK Fetch Prompt - No Slug (expect 400)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/sdk-fetch-prompt
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 400 without slug", function() {
+    expect(res.status).to.equal(400);
+  });
+}

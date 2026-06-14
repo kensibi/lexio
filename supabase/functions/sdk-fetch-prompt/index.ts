@@ -9,44 +9,57 @@ serve(async (req) => {
     const { orgId, apiKeyId } = await resolveApiKeyContext(req);
     const url = new URL(req.url);
     const slug = url.searchParams.get("slug");
-    const label = url.searchParams.get("label") ?? "stable";
+    const tag = url.searchParams.get("tag");
+    const version = url.searchParams.get("version");
+    const promptVersionId = url.searchParams.get("prompt_version_id");
 
-    if (!slug) return errorResponse("slug query parameter required");
+    if (!slug && !promptVersionId) return errorResponse("slug or prompt_version_id query parameter required");
 
     const db = serviceClient();
 
-    // Resolve prompt version
-    const query = db
+    const base = db
       .schema("private" as never)
       .from("prompt_versions")
-      .select("id, version_number, template, variable_schema, label, is_stable, prompts!inner(id, slug, organisation_id)")
-      .eq("prompts.organisation_id", orgId)
-      .eq("prompts.slug", slug);
+      .select("id, version_number, label, is_stable, system_prompt, user_prompt_template, variables, model_hint, prompts!inner(id, slug, organisation_id)");
 
-    const { data: version } = label === "stable"
-      ? await query.eq("is_stable", true).single()
-      : await query.eq("label", label).single();
+    let query;
+    if (promptVersionId) {
+      query = base.eq("id", promptVersionId).eq("prompts.organisation_id", orgId);
+    } else {
+      query = base.eq("prompts.organisation_id", orgId).eq("prompts.slug", slug!);
+      if (version) {
+        query = query.eq("version_number", Number(version));
+      } else if (tag) {
+        query = query.eq("label", tag);
+      } else {
+        query = query.eq("is_stable", true);
+      }
+    }
 
-    if (!version) return errorResponse("Prompt version not found", 404);
+    const { data: pv } = await query.single();
 
-    const prompt = version.prompts as { id: string; slug: string };
+    if (!pv) return errorResponse("Prompt version not found", 404);
 
-    // Audit log — no token tracking here
+    const prompt = pv.prompts as { id: string; slug: string };
+
     await db.schema("private" as never).from("sdk_fetch_log").insert({
       organisation_id: orgId,
       api_key_id: apiKeyId,
-      prompt_version_id: version.id,
-    }).then(() => {}, () => { /* non-fatal */ });
+      prompt_version_id: pv.id,
+    }).then(() => {}, () => {});
 
     return jsonResponse(
       {
-        prompt_id: prompt.id,
+        id: pv.id,
         slug: prompt.slug,
-        version_id: version.id,
-        version_number: version.version_number,
-        label: version.label,
-        template: version.template,
-        variable_schema: version.variable_schema,
+        version: pv.version_number,
+        tag: pv.label,
+        is_stable: pv.is_stable,
+        system_prompt: pv.system_prompt,
+        user_prompt_template: pv.user_prompt_template,
+        variables: pv.variables,
+        model_hint: pv.model_hint,
+        cached_at: null,
       },
       200,
       { "Cache-Control": "private, max-age=60" },

@@ -1,0 +1,23 @@
+meta {
+  name: 02 CORS Preflight (OPTIONS)
+  type: http
+  seq: 2
+}
+
+options {
+  url: {{base_url}}/sdk-fetch-prompt
+  body: none
+  auth: none
+}
+
+headers {
+  Origin: https://app.lexio.dev
+  Access-Control-Request-Method: GET
+  Access-Control-Request-Headers: x-api-key
+}
+
+tests {
+  test("returns 200 for OPTIONS", function() {
+    expect([200, 204]).to.include(res.status);
+  });
+}

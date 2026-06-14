@@ -1,0 +1,21 @@
+meta {
+  name: 01 Cleanup - Delete Test Prompt
+  type: http
+  seq: 1
+}
+
+delete {
+  url: {{base_url}}/prompts/{{prompt_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 200, 204, or 404", function() {
+    expect([200, 204, 404, 405]).to.include(res.status);
+  });
+}

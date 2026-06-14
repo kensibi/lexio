@@ -1,0 +1,17 @@
+meta {
+  name: 04 Entitlement - No Auth (expect 401)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/get-entitlement
+  body: none
+  auth: none
+}
+
+tests {
+  test("returns 401 without auth", function() {
+    expect(res.status).to.equal(401);
+  });
+}

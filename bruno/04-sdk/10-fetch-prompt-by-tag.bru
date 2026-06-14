@@ -1,0 +1,21 @@
+meta {
+  name: 10 Fetch Prompt By Tag (stable)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/sdk-fetch-prompt?slug=bruno-test-prompt&tag=stable
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("returns 200 or 404", function() {
+    expect([200, 404]).to.include(res.status);
+  });
+}

@@ -31,6 +31,17 @@ export async function del(key: string): Promise<void> {
   await cmd("DEL", key);
 }
 
+export async function evalScript(script: string, keys: string[], args: (string | number)[]): Promise<unknown> {
+  const res = await fetch(`${BASE}/eval`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify([script, keys.length, ...keys, ...args]),
+  });
+  if (!res.ok) throw new Error(`Redis eval error ${res.status}`);
+  const { result } = await res.json();
+  return result;
+}
+
 export function env(): string {
   return Deno.env.get("ENVIRONMENT") ?? "production";
 }

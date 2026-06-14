@@ -6,14 +6,14 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, action }: PageHeaderProps) {
   return (
-    <div className="flex items-start justify-between mb-6">
+    <div className="flex items-end justify-between mb-8 pb-4 border-b border-border/10">
       <div>
-        <h1 className="text-[17px] font-semibold text-[#0f172a] leading-tight">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground leading-none">{title}</h1>
         {description && (
-          <p className="text-[12px] text-[#6b7280] mt-0.5">{description}</p>
+          <p className="text-[14px] mt-2 text-muted-foreground font-medium">{description}</p>
         )}
       </div>
-      {action && <div className="flex-shrink-0 ml-4">{action}</div>}
+      {action && <div className="flex-shrink-0 ml-6">{action}</div>}
     </div>
   );
 }

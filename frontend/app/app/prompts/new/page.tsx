@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -28,26 +28,18 @@ function slugify(s: string) {
 export default function NewPromptPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
+  const [manualSlug, setManualSlug] = useState("");
   const [slugManual, setSlugManual] = useState(false);
+  const slug = slugManual ? manualSlug : slugify(name);
   const [description, setDescription] = useState("");
   const [tagsInput, setTagsInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [userPrompt, setUserPrompt] = useState("");
   const [systemCollapsed, setSystemCollapsed] = useState(false);
-  const [variables, setVariables] = useState<VariableDefinition[]>([]);
+  const [userVariableOverrides, setUserVariableOverrides] = useState<VariableDefinition[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!slugManual) setSlug(slugify(name));
-  }, [name, slugManual]);
-
-  useEffect(() => {
-    const all = extractVariables(systemPrompt + "\n" + userPrompt);
-    setVariables(prev => all.map(v => prev.find(p => p.name === v.name) ?? v));
-  }, [systemPrompt, userPrompt]);
 
   function addTag(e: React.KeyboardEvent) {
     if (e.key === "Enter" || e.key === ",") {
@@ -58,6 +50,10 @@ export default function NewPromptPage() {
     }
   }
 
+  const variables = extractVariables(systemPrompt + "\n" + userPrompt).map(
+    v => userVariableOverrides.find(p => p.name === v.name) ?? v
+  );
+
   const charCount = (systemPrompt + userPrompt).length;
   const estTokens = Math.round(charCount / 4);
 
@@ -65,7 +61,6 @@ export default function NewPromptPage() {
     setSaving(true);
     setError(null);
     try {
-      // 1. Create the prompt record
       const prompt = await callFunction<{ id: string }>("create-prompt", {
         slug,
         name,
@@ -73,7 +68,6 @@ export default function NewPromptPage() {
         tags: tags.length ? tags : [],
       });
 
-      // 2. Create the first version
       const variableSchema = Object.fromEntries(
         variables.map(v => [v.name, { type: v.type, required: v.required, default_value: v.default_value }])
       );
@@ -98,53 +92,57 @@ export default function NewPromptPage() {
       <PageHeader title="New Prompt" description="Create a new prompt in your library" />
 
       {error && (
-        <div className="mb-4 px-4 py-2.5 rounded border border-red-200 bg-red-50 text-[12px] text-[#cc4b4b]">{error}</div>
+        <div className="mb-4 px-4 py-2.5 rounded border text-[12px]" style={{ borderColor: "#4a2020", background: "#2a1a1a", color: "#cc4b4b" }}>{error}</div>
       )}
 
       <div className="flex gap-5 h-[calc(100vh-160px)]">
         <div className="w-[300px] flex-shrink-0 space-y-4 overflow-y-auto">
           <div className="card-base p-4 space-y-4">
             <div>
-              <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Name</Label>
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Customer Support" className="h-8 text-[12px] border-[#d1d5db] focus:border-[#3ecf8e]" />
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Name</Label>
+              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Customer Support"
+                className="h-8 text-[12px]" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
             </div>
             <div>
-              <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Slug</Label>
-              <Input value={slug} onChange={e => { setSlug(e.target.value); setSlugManual(true); }} placeholder="customer-support" className="h-8 text-[11px] font-mono border-[#d1d5db] focus:border-[#3ecf8e]" />
-              <p className="text-[10px] text-[#9ca3af] mt-1">Used in SDK: <code className="font-mono">lexio.get(&quot;{slug || "your-slug"}&quot;)</code></p>
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Slug</Label>
+              <Input value={slug} onChange={e => { setManualSlug(e.target.value); setSlugManual(true); }} placeholder="customer-support"
+                className="h-8 text-[11px] font-mono" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
+              <p className="text-[10px] mt-1" style={{ color: "#606060" }}>Used in SDK: <code className="font-mono">lexio.get(&quot;{slug || "your-slug"}&quot;)</code></p>
             </div>
             <div>
-              <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Description</Label>
-              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="What does this prompt do?" className="text-[12px] border-[#d1d5db] focus:border-[#3ecf8e] resize-none" rows={3} />
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Description</Label>
+              <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="What does this prompt do?"
+                className="text-[12px] resize-none" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} rows={3} />
             </div>
             <div>
-              <Label className="text-[12px] font-medium text-[#374151] mb-1.5 block">Tags</Label>
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Tags</Label>
               <div className="flex flex-wrap gap-1 mb-1.5">
                 {tags.map(t => (
-                  <span key={t} className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-[#f1f5f9] text-[#374151]">
+                  <span key={t} className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px]" style={{ background: "#2a2a2a", color: "#c0c0c0" }}>
                     {t}
-                    <button onClick={() => setTags(tags.filter(x => x !== t))}><X className="w-2.5 h-2.5 text-[#9ca3af]" /></button>
+                    <button onClick={() => setTags(tags.filter(x => x !== t))}><X className="w-2.5 h-2.5" style={{ color: "#606060" }} /></button>
                   </span>
                 ))}
               </div>
-              <Input value={tagsInput} onChange={e => setTagsInput(e.target.value)} onKeyDown={addTag} placeholder="Type tag and press Enter" className="h-8 text-[12px] border-[#d1d5db] focus:border-[#3ecf8e]" />
+              <Input value={tagsInput} onChange={e => setTagsInput(e.target.value)} onKeyDown={addTag} placeholder="Type tag and press Enter"
+                className="h-8 text-[12px]" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
             </div>
           </div>
 
           <div className="card-base overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#e5e7eb] flex items-center justify-between">
-              <h3 className="text-[12px] font-semibold text-[#374151]">Variables</h3>
-              <span className="text-[10px] text-[#9ca3af]">{variables.length} detected</span>
+            <div className="px-4 py-2.5 border-b flex items-center justify-between" style={{ borderColor: "#2d2d2d" }}>
+              <h3 className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>Variables</h3>
+              <span className="text-[10px]" style={{ color: "#606060" }}>{variables.length} detected</span>
             </div>
-            <VariableSidebar variables={variables} onChange={setVariables} />
+            <VariableSidebar variables={variables} onChange={setUserVariableOverrides} />
           </div>
         </div>
 
         <div className="flex-1 flex flex-col min-w-0 space-y-3">
           <div className="card-base flex flex-col">
-            <button onClick={() => setSystemCollapsed(!systemCollapsed)} className="flex items-center justify-between px-4 py-2.5 border-b border-[#e5e7eb] hover:bg-[#f8f9fa]">
-              <span className="text-[12px] font-semibold text-[#374151]">System Prompt</span>
-              <div className="flex items-center gap-1 text-[10px] text-[#9ca3af]">
+            <button onClick={() => setSystemCollapsed(!systemCollapsed)} className="flex items-center justify-between px-4 py-2.5 border-b transition-colors hover:bg-[#242424]" style={{ borderColor: "#2d2d2d" }}>
+              <span className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>System Prompt</span>
+              <div className="flex items-center gap-1 text-[10px]" style={{ color: "#606060" }}>
                 <span>optional</span>
                 {systemCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
               </div>
@@ -157,20 +155,20 @@ export default function NewPromptPage() {
           </div>
 
           <div className="card-base flex flex-col flex-1">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#e5e7eb]">
-              <span className="text-[12px] font-semibold text-[#374151]">User Prompt</span>
-              <span className="text-[10px] text-[#9ca3af]">Use {"{{variable}}"} for dynamic values</span>
+            <div className="flex items-center justify-between px-4 py-2.5 border-b" style={{ borderColor: "#2d2d2d" }}>
+              <span className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>User Prompt</span>
+              <span className="text-[10px]" style={{ color: "#606060" }}>Use {"{{variable}}"} for dynamic values</span>
             </div>
             <div className="p-3 flex-1">
               <PromptEditor value={userPrompt} onChange={setUserPrompt} placeholder={"Help me with {{task}}. Context: {{context}}"} minHeight={240} />
             </div>
-            <div className="px-4 py-2 border-t border-[#e5e7eb] flex items-center justify-between">
-              <span className="text-[10px] text-[#9ca3af]">
+            <div className="px-4 py-2 border-t flex items-center justify-between" style={{ borderColor: "#2d2d2d" }}>
+              <span className="text-[10px]" style={{ color: "#606060" }}>
                 {charCount.toLocaleString()} chars · ~{estTokens.toLocaleString()} tokens
               </span>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => router.back()} className="h-7 text-[12px] border-[#e5e7eb]">Cancel</Button>
-                <Button onClick={handleSave} disabled={saving || !name || !userPrompt} className="h-7 text-[12px] bg-[#3ecf8e] hover:bg-[#2db97d] text-white">
+                <Button variant="outline" onClick={() => router.back()} className="h-7 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>Cancel</Button>
+                <Button onClick={handleSave} disabled={saving || !name || !userPrompt} className="h-7 text-[12px] text-white" style={{ background: "#3b82f6" }}>
                   {saving ? "Saving…" : "Save as Draft"}
                 </Button>
               </div>

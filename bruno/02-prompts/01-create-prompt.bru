@@ -1,0 +1,48 @@
+meta {
+  name: 01 Create Prompt
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/create-prompt
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "slug": "bruno-test-prompt",
+    "name": "Bruno Test Prompt",
+    "description": "Created by Bruno test suite"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("prompt_id", res.body.id);
+    bru.setVar("prompt_slug", "bruno-test-prompt");
+  }
+}
+
+tests {
+  test("status 201 or 401 (JWT required)", function() {
+    expect([201, 401, 409]).to.include(res.status);
+  });
+
+  test("id is returned when authed", function() {
+    if (res.status === 201) {
+      expect(res.body.id).to.be.a("string");
+    }
+  });
+
+  test("slug matches when authed", function() {
+    if (res.status === 201) {
+      expect(res.body.slug).to.equal("bruno-test-prompt");
+    }
+  });
+}

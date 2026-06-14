@@ -1,0 +1,25 @@
+meta {
+  name: Submit Comparison
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/submit-comparison
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{apiKey}}
+}
+
+body:json {
+  {
+    "prompt_version_id": "your-prompt-version-id",
+    "model_ids": ["gpt-4o", "claude-3-5-sonnet-20240620"],
+    "variable_values": {
+      "userName": "Alice"
+    }
+  }
+}

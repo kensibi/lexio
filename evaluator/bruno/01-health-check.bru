@@ -1,0 +1,26 @@
+meta {
+  name: 01 Health Check
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{ollama_url}}/api/tags
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ollama_secret}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("phi3.5 model is loaded", function() {
+    const models = res.body.models.map(m => m.name);
+    expect(models.some(n => n.includes("phi3.5"))).to.be.true;
+  });
+}

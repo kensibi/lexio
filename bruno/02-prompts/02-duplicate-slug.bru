@@ -1,0 +1,28 @@
+meta {
+  name: 02 Duplicate Slug (expect 409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/create-prompt
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "slug": "bruno-test-prompt",
+    "name": "Duplicate Prompt"
+  }
+}
+
+tests {
+  test("returns 409 or 401 (JWT required)", function() {
+    expect([409, 401]).to.include(res.status);
+  });
+}

@@ -36,9 +36,9 @@ serve(async (req) => {
 
     if (error) return errorResponse(error.message, 500);
 
-    // Invalidate any cached version references
+    // Invalidate any cached version references (non-fatal if Redis unavailable)
     const e = redis.env();
-    await redis.del(`lx:${e}:pv:stable:${pv.prompt_id}`);
+    await redis.del(`lx:${e}:pv:stable:${pv.prompt_id}`).catch(() => {});
 
     // Queue webhooks for version.promoted event
     await publish("deliver-webhook", {

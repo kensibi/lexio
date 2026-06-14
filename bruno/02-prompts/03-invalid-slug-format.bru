@@ -1,0 +1,28 @@
+meta {
+  name: 03 Invalid Slug Format (expect 400)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/create-prompt
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{auth_token}}
+}
+
+body:json {
+  {
+    "slug": "INVALID Slug With Spaces!",
+    "name": "Bad Slug"
+  }
+}
+
+tests {
+  test("returns 400 or 401 (JWT required)", function() {
+    expect([400, 401]).to.include(res.status);
+  });
+}

@@ -24,12 +24,12 @@ function fmtK(n: number) {
   return `${n}`;
 }
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ dataKey: string; name: string; color: string; value: number }>; label?: string }) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-white border border-[#e5e7eb] rounded shadow-sm px-3 py-2">
       <p className="text-[11px] font-medium text-[#374151] mb-1">{label}</p>
-      {payload.map((p: any) => (
+      {payload.map((p: { dataKey: string; name: string; color: string; value: number }) => (
         <div key={p.dataKey} className="flex items-center gap-2 text-[11px]">
           <span className="w-2 h-2 rounded-full" style={{ background: p.color }} />
           <span className="text-[#6b7280]">{p.name}:</span>
@@ -59,7 +59,7 @@ export function UsageChart() {
               onClick={() => setView(v)}
               className={`px-3 py-1 text-[11px] transition-colors ${
                 view === v
-                  ? "bg-[#3ecf8e] text-white"
+                  ? "bg-[#3b82f6] text-white"
                   : "bg-white text-[#6b7280] hover:bg-[#f8f9fa]"
               }`}
             >
@@ -95,7 +95,7 @@ export function UsageChart() {
             type="monotone"
             dataKey="input_tokens"
             name="Input"
-            stroke="#3ecf8e"
+            stroke="#3b82f6"
             strokeWidth={1.5}
             dot={false}
             activeDot={{ r: 3 }}

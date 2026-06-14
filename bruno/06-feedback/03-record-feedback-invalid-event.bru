@@ -1,0 +1,28 @@
+meta {
+  name: 03 Record Feedback - Invalid Event Type (expect 400)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/record-feedback
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "suggestion_id": "{{suggestion_id}}",
+    "event_type": "invalid_event_xyz"
+  }
+}
+
+tests {
+  test("returns 400 for invalid event type", function() {
+    expect(res.status).to.equal(400);
+  });
+}

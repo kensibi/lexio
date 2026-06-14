@@ -23,15 +23,12 @@ export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: 
   function syncHighlights() {
     if (!editRef.current) return;
     const sel = window.getSelection();
-    const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
-
     const plain = editRef.current.innerText;
     editRef.current.innerHTML = highlightVariables(
       plain.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     );
 
-    // Restore cursor to end (simple approach)
-    if (range && sel && isFocused) {
+    if (sel && isFocused) {
       try {
         const newRange = document.createRange();
         const walker = document.createTreeWalker(editRef.current, NodeFilter.SHOW_TEXT);
@@ -59,14 +56,14 @@ export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: 
         value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       );
     }
-  }, []);
+  }, [value]);
 
   return (
     <div className="relative">
       <style>{`
         .var-highlight {
-          background: #fef08a;
-          color: #713f12;
+          background: rgba(245,158,11,0.2);
+          color: #f59e0b;
           border-radius: 2px;
           padding: 0 1px;
           font-style: normal;
@@ -80,11 +77,19 @@ export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: 
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         data-placeholder={placeholder}
-        className={`font-mono text-[12px] text-[#374151] leading-relaxed p-3 border rounded-[4px] outline-none transition-colors resize-none whitespace-pre-wrap break-words focus:border-[#3ecf8e] ${
-          isFocused ? "border-[#3ecf8e] ring-1 ring-[#3ecf8e]/20" : "border-[#d1d5db]"
-        } empty:before:content-[attr(data-placeholder)] empty:before:text-[#9ca3af] empty:before:pointer-events-none`}
-        style={{ minHeight, fontFamily: "var(--font-jetbrains), monospace" }}
+        className={`font-mono text-[12px] leading-relaxed p-3 rounded-[4px] outline-none transition-colors whitespace-pre-wrap break-words empty:before:content-[attr(data-placeholder)] empty:before:pointer-events-none`}
+        style={{
+          minHeight,
+          fontFamily: "var(--font-jetbrains), monospace",
+          color: "#d0d0d0",
+          background: "#1a1a1a",
+          border: `1px solid ${isFocused ? "#3b82f6" : "#2d2d2d"}`,
+          boxShadow: isFocused ? "0 0 0 1px rgba(59,130,246,0.2)" : "none",
+        }}
       />
+      <style>{`
+        [data-placeholder]:empty::before { color: #404040; }
+      `}</style>
     </div>
   );
 }

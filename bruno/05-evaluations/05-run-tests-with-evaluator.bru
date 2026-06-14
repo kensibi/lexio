@@ -1,0 +1,42 @@
+meta {
+  name: 05 Run Tests - With Evaluator (self-hosted Ollama)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [
+      { "slug": "{{test_prompt_slug}}", "variables": { "name": "Claude" } }
+    ],
+    "models": ["openai/gpt-4o-mini"],
+    "evaluator": true,
+    "reference_answer": "4"
+  }
+}
+
+script:post-response {
+  if (res.body.run_id) {
+    bru.setVar("run_id_eval", res.body.run_id);
+  }
+}
+
+tests {
+  test("status 200 or 202", function() {
+    expect([200, 202]).to.include(res.status);
+  });
+
+  test("run_id returned", function() {
+    expect(res.body.run_id).to.be.a("string");
+  });
+}

@@ -1,2 +1,53 @@
 [functions.health-check]
 verify_jwt = false
+
+[functions.run-tests]
+verify_jwt = false
+
+[functions.check-quotas]
+verify_jwt = false
+
+[functions.sdk-fetch-prompt]
+verify_jwt = false
+
+[functions.sdk-get-result]
+verify_jwt = false
+
+[functions.submit-comparison]
+verify_jwt = false
+
+[functions.score-outputs]
+verify_jwt = false
+
+[functions.run-comparison]
+verify_jwt = false
+
+[functions.deliver-webhook]
+verify_jwt = false
+
+[functions.create-prompt]
+verify_jwt = false
+
+[functions.create-prompt-version]
+verify_jwt = false
+
+[functions.sdk-list-prompts]
+verify_jwt = false
+
+[functions.sdk-list-comparisons]
+verify_jwt = false
+
+[functions.get-entitlement]
+verify_jwt = false
+
+[functions.generate-suggestions]
+verify_jwt = false
+
+[functions.apply-suggestion]
+verify_jwt = false
+
+[functions.record-feedback]
+verify_jwt = false
+
+[functions.cleanup-retention]
+verify_jwt = false

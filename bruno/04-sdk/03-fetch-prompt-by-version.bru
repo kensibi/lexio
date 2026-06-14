@@ -1,0 +1,25 @@
+meta {
+  name: 03 SDK Fetch Prompt by Version Number
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/sdk-fetch-prompt?slug={{test_prompt_slug}}&version=1
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("version is 1", function() {
+    expect(res.body.version).to.equal(1);
+  });
+}

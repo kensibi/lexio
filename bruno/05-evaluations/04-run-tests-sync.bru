@@ -1,0 +1,52 @@
+meta {
+  name: 04 Run Tests - Sync (≤4 invocations)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/run-tests
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{api_key}}
+}
+
+body:json {
+  {
+    "prompts": [
+      { "slug": "{{test_prompt_slug}}", "variables": { "question": "What is the capital of Germany?" } }
+    ],
+    "models": ["openai/gpt-4o-mini"],
+    "evaluator": false
+  }
+}
+
+script:post-response {
+  if (res.body.run_id) {
+    bru.setVar("run_id", res.body.run_id);
+  }
+  if (res.body.comparison_ids && res.body.comparison_ids.length > 0) {
+    bru.setVar("comparison_id", res.body.comparison_ids[0]);
+  }
+}
+
+tests {
+  test("status 200 or 202", function() {
+    expect([200, 202]).to.include(res.status);
+  });
+
+  test("run_id returned", function() {
+    expect(res.body.run_id).to.be.a("string");
+  });
+
+  test("comparison_ids is array", function() {
+    expect(res.body.comparison_ids).to.be.an("array").with.length.greaterThan(0);
+  });
+
+  test("status is complete or pending", function() {
+    expect(["complete", "pending", "running"]).to.include(res.body.status);
+  });
+}

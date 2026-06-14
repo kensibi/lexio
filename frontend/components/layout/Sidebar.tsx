@@ -5,22 +5,21 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
   Key, Webhook, Users, CreditCard, ExternalLink,
-  ChevronDown, LogOut, Settings
+  LogOut, ChevronDown,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import type { Plan } from "@/types";
 
 interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 }
 
 const mainNav: NavItem[] = [
@@ -31,17 +30,17 @@ const mainNav: NavItem[] = [
 ];
 
 const settingsNav: NavItem[] = [
-  { href: "/app/settings/api-keys", label: "API Keys", icon: Key },
+  { href: "/app/settings/api-keys", label: "API Keys",  icon: Key },
   { href: "/app/settings/webhooks", label: "Webhooks",  icon: Webhook },
   { href: "/app/settings/team",     label: "Team",      icon: Users },
   { href: "/app/settings/billing",  label: "Billing",   icon: CreditCard },
 ];
 
-const planColors: Record<Plan, string> = {
-  free:       "bg-[#374151] text-[#9ca3af]",
-  pro:        "bg-[#1a3a2e] text-[#3ecf8e]",
-  team:       "bg-[#1a2a3a] text-[#60a5fa]",
-  enterprise: "bg-[#2d1a3a] text-[#a78bfa]",
+const planColors: Record<Plan, { bg: string; text: string; border: string }> = {
+  free:       { bg: "rgba(67,70,86,0.1)", text: "#c4c5d9", border: "rgba(67,70,86,0.2)" },
+  pro:        { bg: "rgba(184,195,255,0.1)", text: "#b8c3ff", border: "rgba(184,195,255,0.2)" },
+  team:       { bg: "rgba(208,188,255,0.1)", text: "#d0bcff", border: "rgba(208,188,255,0.2)" },
+  enterprise: { bg: "rgba(221,225,255,0.1)", text: "#dde1ff", border: "rgba(221,225,255,0.2)" },
 };
 
 interface SidebarProps {
@@ -66,124 +65,146 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
     return pathname.startsWith(href);
   }
 
+  const pc = planColors[plan];
+
   return (
     <aside
-      className="fixed inset-y-0 left-0 flex flex-col w-[240px] z-50"
-      style={{ background: "#1c1c1c" }}
+      className="fixed inset-y-0 left-0 flex flex-col w-[240px] z-50 border-r bg-sidebar border-sidebar-border"
     >
       {/* Logo */}
-      <div className="h-14 flex items-center px-4 border-b border-[#2a2a2a]">
+      <div className="h-14 flex items-center px-6 border-b border-sidebar-border/50">
         <LexioLogo size="md" />
       </div>
 
-      {/* Org context */}
-      <div className="px-3 py-3 border-b border-[#2a2a2a]">
-        <button className="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-[#2a2a2a] transition-colors group">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-5 h-5 rounded bg-[#3ecf8e]/20 flex items-center justify-center flex-shrink-0">
-              <span className="text-[9px] font-bold text-[#3ecf8e]">
-                {orgName.charAt(0).toUpperCase()}
-              </span>
-            </div>
-            <span className="text-[12px] font-medium text-[#e4e4e7] truncate">{orgName}</span>
+      {/* Org switcher */}
+      <div className="px-4 py-4 border-b border-sidebar-border/30">
+        <button
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 hover:bg-sidebar-accent group border border-transparent hover:border-sidebar-border"
+        >
+          <div
+            className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 text-[11px] font-bold shadow-sm"
+            style={{ background: pc.bg, color: pc.text, border: `1px solid ${pc.border}` }}
+          >
+            {orgName.charAt(0).toUpperCase()}
           </div>
+          <span className="text-[13px] font-semibold truncate flex-1 text-left text-foreground/90">
+            {orgName}
+          </span>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            <Badge className={`text-[10px] px-1.5 py-0 h-4 rounded font-medium border-0 ${planColors[plan]}`}>
-              {plan.charAt(0).toUpperCase() + plan.slice(1)}
-            </Badge>
-            <ChevronDown className="w-3 h-3 text-[#6b7280]" />
+            <span
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-layer-high/40 text-muted-foreground"
+            >
+              {plan}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary" />
           </div>
         </button>
       </div>
 
-      {/* Main nav */}
-      <nav className="flex-1 overflow-y-auto py-3">
-        <ul className="space-y-0.5 px-2">
-          {mainNav.map(item => {
-            const active = isActive(item.href);
-            const Icon = item.icon;
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className={`flex items-center gap-2.5 px-2 py-1.5 rounded-[4px] text-[13px] transition-colors nav-item ${
-                    active
-                      ? "nav-active text-white"
-                      : "text-[#a1a1aa] hover:bg-[#2a2a2a] hover:text-[#e4e4e7]"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 flex-shrink-0" />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-
-        <div className="mt-5 px-4 mb-2">
-          <span className="text-[10px] font-semibold text-[#4b5563] uppercase tracking-wider">Settings</span>
+      {/* Nav */}
+      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
+        {/* Main */}
+        <div>
+          <p className="text-[10px] font-bold px-3 mb-2 tracking-[0.1em] uppercase text-muted-foreground/60">
+            Platform
+          </p>
+          <ul className="space-y-1">
+            {mainNav.map(item => {
+              const active = isActive(item.href);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium group ${
+                      active 
+                        ? "bg-primary/10 text-primary border border-primary/20" 
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground border border-transparent"
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`} />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <ul className="space-y-0.5 px-2">
-          {settingsNav.map(item => {
-            const active = isActive(item.href);
-            const Icon = item.icon;
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className={`flex items-center gap-2.5 px-2 py-1.5 rounded-[4px] text-[13px] transition-colors nav-item ${
-                    active
-                      ? "nav-active text-white"
-                      : "text-[#a1a1aa] hover:bg-[#2a2a2a] hover:text-[#e4e4e7]"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 flex-shrink-0" />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+
+        {/* Settings */}
+        <div>
+          <p className="text-[10px] font-bold px-3 mb-2 tracking-[0.1em] uppercase text-muted-foreground/60">
+            Settings & Workspace
+          </p>
+          <ul className="space-y-1">
+            {settingsNav.map(item => {
+              const active = isActive(item.href);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium group ${
+                      active 
+                        ? "bg-primary/10 text-primary border border-primary/20" 
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground border border-transparent"
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`} />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
 
       {/* Bottom */}
-      <div className="border-t border-[#2a2a2a] p-3 space-y-1">
-        <a
-          href="https://docs.lexio.dev"
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-2 px-2 py-1.5 rounded text-[12px] text-[#6b7280] hover:text-[#a1a1aa] hover:bg-[#2a2a2a] transition-colors"
+      <div className="px-3 pb-6 pt-3 space-y-2 border-t border-sidebar-border/30">
+        {plan === "free" && (
+          <a
+            href="/app/settings/billing"
+            className="flex items-center justify-center gap-2 w-full h-9 rounded-lg text-[12px] font-bold text-primary-foreground mb-3 shadow-lg shadow-primary/10 transition-all hover:opacity-90 active:scale-[0.98] bg-primary"
+          >
+            Upgrade Plan
+          </a>
+        )}
+
+        <div
+          className="flex items-center justify-between px-3 py-2 rounded-lg bg-layer-lowest/50 border border-sidebar-border/30 group cursor-default"
         >
-          <ExternalLink className="w-3.5 h-3.5" />
-          Documentation
-        </a>
+          <span className="text-[11px] font-medium text-muted-foreground/80 group-hover:text-foreground">Command Menu</span>
+          <div className="flex gap-1">
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono bg-layer-highest border border-sidebar-border/50 text-muted-foreground">⌘</kbd>
+            <kbd className="text-[9px] px-1.5 py-0.5 rounded font-mono bg-layer-highest border border-sidebar-border/50 text-muted-foreground">K</kbd>
+          </div>
+        </div>
 
         <DropdownMenu>
-          <DropdownMenuTrigger>
-            <button className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-[#2a2a2a] transition-colors">
-              <Avatar className="w-6 h-6">
-                <AvatarFallback className="text-[10px] bg-[#3ecf8e]/20 text-[#3ecf8e]">
+          <DropdownMenuTrigger render={
+            <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all hover:bg-sidebar-accent group">
+              <Avatar className="w-8 h-8 border border-sidebar-border/50">
+                <AvatarFallback className="text-[10px] font-bold shadow-inner" style={{ background: pc.bg, color: pc.text }}>
                   {userInitials}
                 </AvatarFallback>
               </Avatar>
-              <span className="text-[12px] text-[#a1a1aa] truncate flex-1 text-left">{userEmail}</span>
-              <Settings className="w-3.5 h-3.5 text-[#4b5563] flex-shrink-0" />
+              <div className="flex-1 text-left min-w-0">
+                <p className="text-[12px] font-semibold text-foreground/90 truncate">Account</p>
+                <p className="text-[10px] text-muted-foreground truncate">{userEmail}</p>
+              </div>
             </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            className="w-[200px] bg-[#1c1c1c] border-[#2a2a2a] text-[#e4e4e7]"
-          >
-            <DropdownMenuItem className="text-[12px] hover:bg-[#2a2a2a] cursor-pointer">
-              Profile
+          } />
+          <DropdownMenuContent side="right" align="end" className="w-[220px] bg-popover border-border/50 backdrop-blur-xl shadow-2xl">
+            <DropdownMenuItem className="text-[13px] font-medium cursor-pointer py-2 px-3 focus:bg-sidebar-accent">
+              Account Settings
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-[#2a2a2a]" />
+            <DropdownMenuSeparator className="bg-border/20" />
             <DropdownMenuItem
               onClick={handleSignOut}
-              className="text-[12px] text-red-400 hover:bg-[#2a2a2a] hover:text-red-300 cursor-pointer"
+              className="text-[13px] font-medium cursor-pointer py-2 px-3 text-destructive focus:bg-destructive/10"
             >
-              <LogOut className="w-3.5 h-3.5 mr-2" />
+              <LogOut className="w-4 h-4 mr-2.5" />
               Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>

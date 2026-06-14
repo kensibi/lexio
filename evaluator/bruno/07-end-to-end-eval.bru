@@ -1,0 +1,64 @@
+meta {
+  name: 07 End-to-End Eval (Lexio prompt → Ollama judge)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{ollama_url}}/v1/chat/completions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ollama_secret}}
+}
+
+script:pre-request {
+  // Uses the judge system prompt fetched in request 06.
+  // If not set, falls back to the hardcoded prompt.
+  const systemPrompt = bru.getVar("judge_system_prompt") ||
+    'You are an impartial evaluator scoring a language model output on a single criterion.\nFirst write exactly two sentences explaining your reasoning. Then output a JSON object on the final line.\nReturn the JSON object last, with no text after it.\n\nRequired JSON format:\n{"score": <integer 1-5>, "max": 5, "reasoning": "<your two sentences combined into one>"}';
+
+  req.setBody({
+    model: bru.getEnvVar("ollama_model"),
+    messages: [
+      { role: "system", content: systemPrompt },
+      {
+        role: "user",
+        content: "Criterion: tone\nDefinition: Is the response friendly and professional?\n\nOriginal prompt:\nCan you help me reset my password?\n\nOutput to evaluate:\nSure! I'd be happy to help you reset your password. Please click the 'Forgot Password' link on the login page and follow the steps sent to your email."
+      }
+    ],
+    max_tokens: 256,
+    temperature: 0
+  });
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("judge returns valid score JSON", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    expect(match).to.not.be.null;
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.a("number").and.be.at.least(1).and.at.most(5);
+  });
+
+  test("friendly professional response scores 3 or above", function() {
+    const content = res.body.choices[0].message.content;
+    const match = content.match(/\{[^{}]*\}/);
+    const parsed = JSON.parse(match[0]);
+    expect(parsed.score).to.be.at.least(3);
+  });
+
+  test("model used matches env", function() {
+    expect(res.body.model).to.include("phi3.5");
+  });
+}

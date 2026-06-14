@@ -1,65 +1,147 @@
-import Image from "next/image";
+import Link from "next/link";
+import { LexioLogo } from "@/components/layout/LexioLogo";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ background: "#FAF9F7" }}
+    >
+      {/* Top nav */}
+      <nav className="flex items-center justify-between px-8 py-5 max-w-5xl mx-auto w-full">
+        <LexioLogo size="md" />
+        <Link
+          href="/login"
+          className="text-sm font-medium transition-colors hover:opacity-70"
+          style={{ color: "#6b6b6b" }}
+        >
+          Sign in
+        </Link>
+      </nav>
+
+      {/* Hero */}
+      <main className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+        <div className="max-w-[560px] mx-auto">
+          {/* Badge */}
+          <div className="inline-flex items-center gap-2 mb-8">
+            <span
+              className="text-[11px] font-medium tracking-widest uppercase px-3 py-1 rounded-full border"
+              style={{
+                color: "#3b82f6",
+                borderColor: "rgba(59,130,246,0.3)",
+                background: "rgba(59,130,246,0.07)",
+              }}
+            >
+              LLM Evaluation Platform
+            </span>
+          </div>
+
+          {/* Headline */}
+          <h1
+            className="text-[3.25rem] leading-[1.1] mb-6 tracking-[-0.04em]"
+            style={{
+              color: "#1a1a1a",
+              fontFamily: "var(--font-display)",
+            }}
+          >
+            Evaluate prompts
+            <br />
+            with{" "}
+            <span
+              style={{
+                fontStyle: "italic",
+                background: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+              }}
+            >
+              precision.
+            </span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          {/* Subtext */}
+          <p
+            className="text-[1.0625rem] leading-[1.7] mb-10 mx-auto max-w-[400px]"
+            style={{ color: "#6b6b6b" }}
+          >
+            Compare model outputs, version your prompts, and catch regressions
+            before they reach production.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+          {/* CTAs */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/signup"
+              className="flex items-center justify-center gap-1.5 w-full sm:w-auto px-5 h-9 rounded-md text-sm font-medium text-white transition-all hover:opacity-90"
+              style={{ background: "#3b82f6" }}
+            >
+              + Get started for free
+            </Link>
+            <Link
+              href="/login"
+              className="flex items-center justify-center w-full sm:w-auto px-5 h-9 rounded-md text-sm font-medium border transition-all hover:bg-white"
+              style={{
+                color: "#374151",
+                borderColor: "#d1d5db",
+                background: "rgba(255,255,255,0.6)",
+              }}
+            >
+              Sign in
+            </Link>
+          </div>
+
+          {/* Divider */}
+          <div className="flex items-center gap-4 my-10 max-w-[320px] mx-auto">
+            <div className="flex-1 h-px" style={{ background: "#e8e8e5" }} />
+            <span className="text-xs" style={{ color: "#b0b0b0" }}>
+              trusted by engineering teams
+            </span>
+            <div className="flex-1 h-px" style={{ background: "#e8e8e5" }} />
+          </div>
+
+          {/* Feature trio */}
+          <div className="grid grid-cols-3 gap-6 text-center">
+            {[
+              { icon: "⇄", label: "Model comparison" },
+              { icon: "◎", label: "LLM-as-judge scoring" },
+              { icon: "⊞", label: "Prompt versioning" },
+            ].map(({ icon, label }) => (
+              <div key={label} className="flex flex-col items-center gap-2">
+                <span
+                  className="text-lg"
+                  style={{ color: "#3b82f6" }}
+                >
+                  {icon}
+                </span>
+                <span
+                  className="text-[12px] leading-tight"
+                  style={{ color: "#8a8a8a" }}
+                >
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </main>
+
+      {/* Footer */}
+      <footer className="px-8 py-6 flex items-center justify-between max-w-5xl mx-auto w-full">
+        <p className="text-[11px]" style={{ color: "#b0b0b0" }}>
+          © 2025 Lexio
+        </p>
+        <div className="flex gap-5">
+          {["Terms", "Privacy"].map((t) => (
+            <span
+              key={t}
+              className="text-[11px] cursor-pointer hover:opacity-70 transition-opacity"
+              style={{ color: "#b0b0b0" }}
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+      </footer>
     </div>
   );
 }
