@@ -62,6 +62,75 @@ export interface RegressionResult {
   results: RegressionCaseResult[];
 }
 
+// ── Tollgate types ────────────────────────────────────────────────────────────
+
+export interface TollgatePromptSpec {
+  slug: string;
+  /** Label assigned to the candidate version (e.g. "staging"). */
+  candidateLabel?: string;
+  /** Explicit candidate version number. Use instead of candidateLabel. */
+  candidateVersion?: number;
+  testCases: RegressionTestCase[];
+  evalCriteria?: Array<{ name: string; description?: string }>;
+}
+
+export interface TollgateOptions {
+  prompts: TollgatePromptSpec[];
+  /** Model to run all prompts against. Defaults to first active model. */
+  modelId?: string;
+  /**
+   * Minimum allowed delta applied to every prompt.
+   * Default 0 — zero regression tolerance for deployment gates.
+   */
+  threshold?: number;
+  /** Optional label included in the summary (e.g. "staging", "production"). */
+  environment?: string;
+}
+
+export interface TollgatePromptResult extends RegressionResult {
+  slug: string;
+}
+
+export interface TollgateResult {
+  /** True only when every prompt passes. */
+  passed: boolean;
+  environment?: string;
+  passedCount: number;
+  failedCount: number;
+  /** Human-readable one-liner, e.g. "2/3 prompts passed regression check". */
+  summary: string;
+  results: TollgatePromptResult[];
+}
+
+// ── PR commit check types ─────────────────────────────────────────────────────
+
+export interface PRCommitOptions {
+  promptSlug: string;
+  /** PR number. The SDK forms candidateLabel = `pr-<prNumber>`. */
+  prNumber: number;
+  testCases: RegressionTestCase[];
+  modelId?: string;
+  evalCriteria?: Array<{ name: string; description?: string }>;
+  /**
+   * Minimum allowed delta.
+   * Defaults to -0.05 (tolerate up to 5 % regression in PRs).
+   */
+  threshold?: number;
+}
+
+export interface PRCommitResult extends RegressionResult {
+  prNumber: number;
+  candidateLabel: string;
+  /**
+   * Single-line status string ready to log or surface as a commit status,
+   * e.g. "✓ PASS my-prompt: +2.3% vs stable (v3)"
+   * or  "✗ FAIL my-prompt: -6.1% vs stable (v3) — threshold: -5.0%"
+   */
+  statusLine: string;
+}
+
+// ── Client ────────────────────────────────────────────────────────────────────
+
 export class LexioRegressionClient {
   private readonly apiKey: string;
   private readonly baseUrl: string;
@@ -122,6 +191,90 @@ export class LexioRegressionClient {
     }
 
     return res;
+  }
+
+  /**
+   * Gate a deployment pipeline by checking multiple prompts in parallel.
+   * All prompts must pass for `result.passed` to be `true`.
+   *
+   * Failed individual checks are collected and never throw — inspect
+   * `result.results` for per-prompt details.
+   */
+  async checkPipelineTollgate(options: TollgateOptions): Promise<TollgateResult> {
+    const threshold = options.threshold ?? 0;
+
+    const settled = await Promise.allSettled(
+      options.prompts.map(spec =>
+        this.checkRegression({
+          promptSlug: spec.slug,
+          candidateLabel: spec.candidateLabel,
+          candidateVersion: spec.candidateVersion,
+          modelId: options.modelId,
+          evalCriteria: spec.evalCriteria,
+          testCases: spec.testCases,
+          threshold,
+        }).then(r => ({ ...r, slug: spec.slug } as TollgatePromptResult)),
+      ),
+    );
+
+    const results: TollgatePromptResult[] = settled.map((s, i) => {
+      if (s.status === 'fulfilled') return s.value;
+      // Surface API/network errors as a failed tollgate entry
+      return {
+        passed: false,
+        slug: options.prompts[i].slug,
+        promptSlug: options.prompts[i].slug,
+        baselineVersion: 0,
+        candidateVersion: 0,
+        baselineScore: 0,
+        candidateScore: 0,
+        delta: -1,
+        threshold,
+        results: [],
+      };
+    });
+
+    const passedCount = results.filter(r => r.passed).length;
+    const failedCount = results.length - passedCount;
+    const passed = failedCount === 0;
+    const env = options.environment;
+
+    const summary = passed
+      ? `All ${passedCount} prompt${passedCount !== 1 ? 's' : ''} passed regression check${env ? ` (${env})` : ''}.`
+      : `${failedCount} of ${results.length} prompt${results.length !== 1 ? 's' : ''} failed regression check${env ? ` (${env})` : ''}.`;
+
+    return { passed, environment: env, passedCount, failedCount, summary, results };
+  }
+
+  /**
+   * Quick regression check designed for PR commit hooks.
+   * The candidate label is formed automatically as `pr-<prNumber>`.
+   * Default threshold is -0.05 (5 % slack), looser than the deployment gate.
+   *
+   * Use `result.statusLine` as a log message or commit-status description.
+   */
+  async checkPRCommit(options: PRCommitOptions): Promise<PRCommitResult> {
+    const threshold = options.threshold ?? -0.05;
+    const candidateLabel = `pr-${options.prNumber}`;
+
+    const base = await this.checkRegression({
+      promptSlug: options.promptSlug,
+      candidateLabel,
+      modelId: options.modelId,
+      evalCriteria: options.evalCriteria,
+      testCases: options.testCases,
+      threshold,
+    });
+
+    const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+    const sign = base.delta >= 0 ? '+' : '';
+    const icon = base.passed ? '✓' : '✗';
+    const verdict = base.passed ? 'PASS' : 'FAIL';
+    let statusLine =
+      `${icon} ${verdict} ${options.promptSlug}: ${sign}${pct(base.delta)} vs stable (v${base.baselineVersion})`;
+    if (!base.passed) statusLine += ` — threshold: ${pct(threshold)}`;
+
+    return { ...base, prNumber: options.prNumber, candidateLabel, statusLine };
   }
 
   /**

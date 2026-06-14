@@ -25,4 +25,10 @@ export type {
   RegressionResult,
   RegressionTestCase,
   RegressionCaseResult,
+  TollgateOptions,
+  TollgatePromptSpec,
+  TollgateResult,
+  TollgatePromptResult,
+  PRCommitOptions,
+  PRCommitResult,
 } from './regression.js';

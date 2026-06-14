@@ -5,6 +5,10 @@ from .regression import (
     RegressionTestCase,
     RegressionResult,
     RegressionCaseResult,
+    TollgatePromptSpec,
+    TollgateResult,
+    TollgatePromptResult,
+    PRCommitResult,
 )
 from .models import (
     EntitlementStatus,
@@ -55,4 +59,8 @@ __all__ = [
     "RegressionTestCase",
     "RegressionResult",
     "RegressionCaseResult",
+    "TollgatePromptSpec",
+    "TollgateResult",
+    "TollgatePromptResult",
+    "PRCommitResult",
 ]

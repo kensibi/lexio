@@ -57,6 +57,44 @@ class RegressionResult:
     results: list[RegressionCaseResult] = field(default_factory=list)
 
 
+@dataclass
+class TollgatePromptSpec:
+    slug: str
+    test_cases: list[RegressionTestCase]
+    candidate_label: str | None = None
+    candidate_version: int | None = None
+    eval_criteria: list[dict[str, str]] | None = None
+
+
+@dataclass
+class TollgatePromptResult(RegressionResult):
+    slug: str = ""
+
+
+@dataclass
+class TollgateResult:
+    passed: bool
+    """True only when every prompt passes."""
+    passed_count: int
+    failed_count: int
+    summary: str
+    """Human-readable one-liner, e.g. '2/3 prompts passed regression check'."""
+    results: list[TollgatePromptResult] = field(default_factory=list)
+    environment: str | None = None
+
+
+@dataclass
+class PRCommitResult(RegressionResult):
+    pr_number: int = 0
+    candidate_label: str = ""
+    status_line: str = ""
+    """
+    Single-line status string ready to log or surface as a commit status,
+    e.g. '✓ PASS my-prompt: +2.3% vs stable (v3)'
+    or   '✗ FAIL my-prompt: -6.1% vs stable (v3) — threshold: -5.0%'
+    """
+
+
 def _raise_for_response(res: httpx.Response) -> None:
     if res.status_code == 401:
         raise LexioAuthenticationError()
@@ -141,6 +179,132 @@ class LexioRegressionClient:
 
     def __exit__(self, *_: Any) -> None:
         self.close()
+
+    def check_pipeline_tollgate(
+        self,
+        prompts: list[TollgatePromptSpec],
+        *,
+        model_id: str | None = None,
+        threshold: float = 0.0,
+        environment: str | None = None,
+    ) -> TollgateResult:
+        """
+        Gate a deployment pipeline by checking multiple prompts sequentially.
+        All prompts must pass for ``result.passed`` to be ``True``.
+
+        Failed individual checks are collected and never raise — inspect
+        ``result.results`` for per-prompt details.
+
+        ``threshold`` defaults to ``0.0`` (zero regression tolerance for
+        deployment gates).
+        """
+        results: list[TollgatePromptResult] = []
+        for spec in prompts:
+            try:
+                base = self.check_regression(
+                    spec.slug,
+                    spec.test_cases,
+                    candidate_label=spec.candidate_label,
+                    candidate_version=spec.candidate_version,
+                    model_id=model_id,
+                    eval_criteria=spec.eval_criteria,
+                    threshold=threshold,
+                )
+                results.append(TollgatePromptResult(
+                    slug=spec.slug,
+                    passed=base.passed,
+                    prompt_slug=base.prompt_slug,
+                    baseline_version=base.baseline_version,
+                    candidate_version=base.candidate_version,
+                    baseline_score=base.baseline_score,
+                    candidate_score=base.candidate_score,
+                    delta=base.delta,
+                    threshold=base.threshold,
+                    results=base.results,
+                ))
+            except Exception:
+                results.append(TollgatePromptResult(
+                    slug=spec.slug,
+                    passed=False,
+                    prompt_slug=spec.slug,
+                    baseline_version=0,
+                    candidate_version=0,
+                    baseline_score=0.0,
+                    candidate_score=0.0,
+                    delta=-1.0,
+                    threshold=threshold,
+                ))
+
+        passed_count = sum(1 for r in results if r.passed)
+        failed_count = len(results) - passed_count
+        passed = failed_count == 0
+        env_suffix = f" ({environment})" if environment else ""
+        summary = (
+            f"All {passed_count} prompt{'s' if passed_count != 1 else ''} passed"
+            f" regression check{env_suffix}."
+            if passed
+            else f"{failed_count} of {len(results)} prompt{'s' if len(results) != 1 else ''}"
+            f" failed regression check{env_suffix}."
+        )
+        return TollgateResult(
+            passed=passed,
+            passed_count=passed_count,
+            failed_count=failed_count,
+            summary=summary,
+            results=results,
+            environment=environment,
+        )
+
+    def check_pr_commit(
+        self,
+        prompt_slug: str,
+        pr_number: int,
+        test_cases: list[RegressionTestCase],
+        *,
+        model_id: str | None = None,
+        eval_criteria: list[dict[str, str]] | None = None,
+        threshold: float = -0.05,
+    ) -> PRCommitResult:
+        """
+        Quick regression check designed for PR commit hooks.
+        ``candidate_label`` is formed automatically as ``pr-<pr_number>``.
+        Default threshold is ``-0.05`` (5 % slack), looser than the deployment gate.
+
+        Use ``result.status_line`` as a log message or commit-status description.
+        """
+        candidate_label = f"pr-{pr_number}"
+        base = self.check_regression(
+            prompt_slug,
+            test_cases,
+            candidate_label=candidate_label,
+            model_id=model_id,
+            eval_criteria=eval_criteria,
+            threshold=threshold,
+        )
+        sign = "+" if base.delta >= 0 else ""
+        icon = "✓" if base.passed else "✗"
+        verdict = "PASS" if base.passed else "FAIL"
+        status_line = (
+            f"{icon} {verdict} {prompt_slug}: {sign}{base.delta * 100:.1f}%"
+            f" vs stable (v{base.baseline_version})"
+        )
+        if not base.passed:
+            status_line += f" — threshold: {threshold * 100:.1f}%"
+
+        return PRCommitResult(
+            passed=base.passed,
+            prompt_slug=base.prompt_slug,
+            baseline_version=base.baseline_version,
+            candidate_version=base.candidate_version,
+            baseline_score=base.baseline_score,
+            candidate_score=base.candidate_score,
+            delta=base.delta,
+            threshold=base.threshold,
+            results=base.results,
+            pr_number=pr_number,
+            candidate_label=candidate_label,
+            status_line=status_line,
+        )
 
     def check_regression(
         self,
@@ -232,6 +396,120 @@ class AsyncLexioRegressionClient:
 
     async def __aexit__(self, *_: Any) -> None:
         await self.aclose()
+
+    async def check_pipeline_tollgate(
+        self,
+        prompts: list[TollgatePromptSpec],
+        *,
+        model_id: str | None = None,
+        threshold: float = 0.0,
+        environment: str | None = None,
+    ) -> TollgateResult:
+        """Async equivalent of :meth:`LexioRegressionClient.check_pipeline_tollgate`.
+        All prompts are checked concurrently."""
+        import asyncio
+
+        async def _check(spec: TollgatePromptSpec) -> TollgatePromptResult:
+            try:
+                base = await self.check_regression(
+                    spec.slug,
+                    spec.test_cases,
+                    candidate_label=spec.candidate_label,
+                    candidate_version=spec.candidate_version,
+                    model_id=model_id,
+                    eval_criteria=spec.eval_criteria,
+                    threshold=threshold,
+                )
+                return TollgatePromptResult(
+                    slug=spec.slug,
+                    passed=base.passed,
+                    prompt_slug=base.prompt_slug,
+                    baseline_version=base.baseline_version,
+                    candidate_version=base.candidate_version,
+                    baseline_score=base.baseline_score,
+                    candidate_score=base.candidate_score,
+                    delta=base.delta,
+                    threshold=base.threshold,
+                    results=base.results,
+                )
+            except Exception:
+                return TollgatePromptResult(
+                    slug=spec.slug,
+                    passed=False,
+                    prompt_slug=spec.slug,
+                    baseline_version=0,
+                    candidate_version=0,
+                    baseline_score=0.0,
+                    candidate_score=0.0,
+                    delta=-1.0,
+                    threshold=threshold,
+                )
+
+        results = list(await asyncio.gather(*[_check(s) for s in prompts]))
+        passed_count = sum(1 for r in results if r.passed)
+        failed_count = len(results) - passed_count
+        passed = failed_count == 0
+        env_suffix = f" ({environment})" if environment else ""
+        summary = (
+            f"All {passed_count} prompt{'s' if passed_count != 1 else ''} passed"
+            f" regression check{env_suffix}."
+            if passed
+            else f"{failed_count} of {len(results)} prompt{'s' if len(results) != 1 else ''}"
+            f" failed regression check{env_suffix}."
+        )
+        return TollgateResult(
+            passed=passed,
+            passed_count=passed_count,
+            failed_count=failed_count,
+            summary=summary,
+            results=results,
+            environment=environment,
+        )
+
+    async def check_pr_commit(
+        self,
+        prompt_slug: str,
+        pr_number: int,
+        test_cases: list[RegressionTestCase],
+        *,
+        model_id: str | None = None,
+        eval_criteria: list[dict[str, str]] | None = None,
+        threshold: float = -0.05,
+    ) -> PRCommitResult:
+        """Async equivalent of :meth:`LexioRegressionClient.check_pr_commit`."""
+        candidate_label = f"pr-{pr_number}"
+        base = await self.check_regression(
+            prompt_slug,
+            test_cases,
+            candidate_label=candidate_label,
+            model_id=model_id,
+            eval_criteria=eval_criteria,
+            threshold=threshold,
+        )
+        sign = "+" if base.delta >= 0 else ""
+        icon = "✓" if base.passed else "✗"
+        verdict = "PASS" if base.passed else "FAIL"
+        status_line = (
+            f"{icon} {verdict} {prompt_slug}: {sign}{base.delta * 100:.1f}%"
+            f" vs stable (v{base.baseline_version})"
+        )
+        if not base.passed:
+            status_line += f" — threshold: {threshold * 100:.1f}%"
+
+        return PRCommitResult(
+            passed=base.passed,
+            prompt_slug=base.prompt_slug,
+            baseline_version=base.baseline_version,
+            candidate_version=base.candidate_version,
+            baseline_score=base.baseline_score,
+            candidate_score=base.candidate_score,
+            delta=base.delta,
+            threshold=base.threshold,
+            results=base.results,
+            pr_number=pr_number,
+            candidate_label=candidate_label,
+            status_line=status_line,
+        )
 
     async def check_regression(
         self,
