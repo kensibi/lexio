@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lexio Analytics - Professional Prompt Management</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Geist:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-tint": "#4d44e3",
+            "secondary": "#565e74",
+            "surface-container-highest": "#d3e4fe",
+            "primary-container": "#4f46e5",
+            "on-secondary-container": "#5c647a",
+            "on-error-container": "#93000a",
+            "on-primary-fixed": "#0f0069",
+            "surface-container": "#e5eeff",
+            "surface-container-low": "#eff4ff",
+            "secondary-container": "#dae2fd",
+            "on-primary": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#ffb695",
+            "surface-bright": "#f8f9ff",
+            "tertiary-fixed": "#ffdbcc",
+            "surface": "#f8f9ff",
+            "on-tertiary-fixed": "#351000",
+            "surface-container-high": "#dce9ff",
+            "inverse-primary": "#c3c0ff",
+            "primary": "#3525cd",
+            "primary-fixed-dim": "#c3c0ff",
+            "on-secondary-fixed": "#131b2e",
+            "secondary-fixed": "#dae2fd",
+            "on-surface": "#0b1c30",
+            "tertiary-container": "#a44100",
+            "surface-dim": "#cbdbf5",
+            "inverse-surface": "#213145",
+            "surface-variant": "#d3e4fe",
+            "on-background": "#0b1c30",
+            "on-surface-variant": "#464555",
+            "inverse-on-surface": "#eaf1ff",
+            "outline-variant": "#c7c4d8",
+            "on-error": "#ffffff",
+            "background": "#f8f9ff",
+            "secondary-fixed-dim": "#bec6e0",
+            "on-tertiary-container": "#ffd2be",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "tertiary": "#7e3000",
+            "on-primary-fixed-variant": "#3323cc",
+            "on-tertiary-fixed-variant": "#7b2f00",
+            "on-secondary-fixed-variant": "#3f465c",
+            "outline": "#777587",
+            "on-primary-container": "#dad7ff",
+            "primary-fixed": "#e2dfff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "panel-width": "320px",
+            "container-max": "1440px",
+            "margin-sm": "16px",
+            "unit": "4px",
+            "gutter": "24px",
+            "margin-md": "32px"
+          },
+          "fontFamily": {
+            "label-md": ["Geist"],
+            "body-lg": ["Inter"],
+            "code-md": ["Geist"],
+            "headline-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "display-lg": ["Inter"]
+          },
+          "fontSize": {
+            "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+            "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+            "code-md": ["13px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+            "display-lg": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .blur-overlay {
+      backdrop-filter: blur(12px);
+      background-color: rgba(248, 249, 255, 0.6);
+    }
+    .locked-card {
+      filter: grayscale(0.2) blur(4px);
+      opacity: 0.5;
+    }
+    body {
+      background-color: #f8f9ff;
+    }
+  </style>
+</head>
+<body class="font-body-md text-on-surface">
+<!-- Side Navigation Bar -->
+<aside class="w-80 h-screen fixed left-0 top-0 bg-surface dark:bg-surface-dim border-r border-outline-variant dark:border-outline flex flex-col h-full p-margin-sm gap-unit z-50">
+<div class="flex items-center gap-3 px-2 mb-8">
+<img alt="Lexio Logo" class="w-10 h-10 rounded-lg" src="https://lh3.googleusercontent.com/aida/AP1WRLsMQDw5360ndtGm3eoo5FgA2bQMJ__bnEf2XCsnnUNgyjbObvTwIH_Iy-7KC-hrY8K3eD0hKPXi9NT05YLBFA-BDD3blWPu02N9afXUZSxPlzAWYSNWNq7lmHo3LFj40UsNpIBOensGNVD5dok58Iav3Ncx3RsMSGtFgBiFyzg2it16mejMitSC9_HgALjwezFkcP-oVOVTisMHNIOGOTMSHG9ZpInJ7nq5FXK2FmshOnWu1uBfMVSxMw"/>
+<div>
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-inverse-primary leading-none">PromptLab Pro</h1>
+<p class="font-label-md text-label-md text-secondary">Free Tier</p>
+</div>
+</div>
+<button class="flex items-center gap-3 px-4 py-3 mb-6 bg-primary text-on-primary rounded-lg font-semibold transition-all hover:bg-surface-tint">
+<span class="material-symbols-outlined">add</span>
+<span class="font-body-md text-body-md">New Prompt</span>
+</button>
+<nav class="flex-1 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-2.5 text-on-surface-variant dark:text-on-surface hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">science</span>
+<span class="font-body-md text-body-md">Playground</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2.5 text-on-surface-variant dark:text-on-surface hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">book</span>
+<span class="font-body-md text-body-md">Library</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2.5 text-on-surface-variant dark:text-on-surface hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-body-md text-body-md">SDK</span>
+</a>
+<!-- Active Tab: Analytics (Locked) -->
+<a class="flex items-center justify-between px-4 py-2.5 bg-secondary-container dark:bg-primary-container text-on-secondary-container dark:text-on-primary-container font-semibold rounded-lg" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined">analytics</span>
+<span class="font-body-md text-body-md">Analytics</span>
+</div>
+<span class="material-symbols-outlined text-sm">lock</span>
+</a>
+</nav>
+<div class="mt-auto border-t border-outline-variant pt-4 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">description</span>
+<span class="font-body-md text-body-md">Documentation</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-2 text-on-surface-variant hover:bg-surface-container-high transition-colors rounded-lg" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Settings</span>
+</a>
+<div class="flex items-center gap-3 px-4 py-4 mt-2">
+<div class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center border border-outline-variant overflow-hidden">
+<img alt="User Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDG8ZnFgyYN3BWVOSODzbnuurNlq3GH3y71M-xd5QT3PNeYWk61o4ZCfegT6FvJETOzRPM4h6Fz_BU_5ffentMOJGnp9zme-TQ88SXQ0Afj9ctR2C17Gr2rEj1k1xkgg47aYM75Sp-PJExyCNVqK3d3N0sscm2-QVsq6Sfa89DOklFRyX6-cVnagJ9M0Uhok8nrU1A6ARuO1bKBSdACQ8TOfnSQBALAiqwkV4ff4IYk9x_999ItgnQdg6wiClPRnz0grrgmZOVFOX0"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-label-md text-label-md font-semibold truncate">Alex Rivera</p>
+<p class="font-label-md text-label-md text-secondary truncate">Free Account</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Top Navigation Bar -->
+<header class="fixed top-0 right-0 w-[calc(100%-320px)] h-16 bg-surface dark:bg-surface-bright border-b border-outline-variant dark:border-outline flex justify-between items-center px-margin-md h-16 ml-80 z-40">
+<div class="flex items-center gap-4 flex-1">
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary text-sm">search</span>
+<input class="w-full bg-surface-container-low border border-outline-variant rounded-full py-1.5 pl-10 pr-4 text-body-md focus:ring-2 focus:ring-primary focus:outline-none transition-all" placeholder="Search prompts or logs..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-4 text-secondary">
+<button class="hover:text-primary transition-colors"><span class="material-symbols-outlined">notifications</span></button>
+<button class="hover:text-primary transition-colors"><span class="material-symbols-outlined">help_outline</span></button>
+</div>
+<button class="px-6 py-1.5 bg-primary text-on-primary rounded-lg font-semibold text-body-md shadow-sm hover:bg-surface-tint transition-all">
+        Deploy
+      </button>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="ml-80 pt-20 p-8 min-h-screen relative overflow-hidden">
+<!-- Breadcrumbs -->
+<nav class="flex items-center gap-2 mb-6 text-label-md text-secondary">
+<span>Dashboard</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="text-on-surface font-semibold">Analytics Overview</span>
+</nav>
+<!-- Content Header -->
+<div class="mb-8">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-2">Platform Performance Insights</h2>
+<p class="text-secondary body-md">Lexio is your Professional Prompt Management Platform. View your deployment health and cost metrics across all LLM providers.</p>
+</div>
+<!-- Bento Grid (Blurred/Locked) -->
+<div class="grid grid-cols-12 gap-6 relative">
+<!-- Key Metric 1 -->
+<div class="col-span-12 lg:col-span-3 bg-white border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Total Prompt Executions</p>
+<h3 class="text-display-lg font-bold">124.8k</h3>
+<div class="mt-4 flex items-center gap-2 text-emerald-600 text-label-md">
+<span class="material-symbols-outlined text-sm">trending_up</span>
+<span>12% vs last month</span>
+</div>
+</div>
+<!-- Key Metric 2 -->
+<div class="col-span-12 lg:col-span-3 bg-white border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Avg. Latency (P95)</p>
+<h3 class="text-display-lg font-bold">840ms</h3>
+<div class="mt-4 flex items-center gap-2 text-rose-600 text-label-md">
+<span class="material-symbols-outlined text-sm">trending_up</span>
+<span>4% increase</span>
+</div>
+</div>
+<!-- Key Metric 3 -->
+<div class="col-span-12 lg:col-span-3 bg-white border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Active Prompt Templates</p>
+<h3 class="text-display-lg font-bold">42</h3>
+<div class="mt-4 flex items-center gap-2 text-secondary text-label-md">
+<span>Current active set</span>
+</div>
+</div>
+<!-- Key Metric 4 -->
+<div class="col-span-12 lg:col-span-3 bg-white border border-outline-variant rounded-xl p-6 locked-card">
+<p class="text-label-md text-secondary font-medium mb-1">Estimated Monthly Cost</p>
+<h3 class="text-display-lg font-bold">$1,290.40</h3>
+<div class="mt-4 flex items-center gap-2 text-secondary text-label-md">
+<span>Based on token usage</span>
+</div>
+</div>
+<!-- Main Chart Area -->
+<div class="col-span-12 lg:col-span-8 bg-white border border-outline-variant rounded-xl p-6 h-80 flex flex-col locked-card">
+<div class="flex justify-between items-center mb-6">
+<h4 class="font-headline-sm text-body-lg font-semibold">Execution Volume over Time</h4>
+<div class="flex gap-2">
+<div class="h-6 w-16 bg-slate-100 rounded"></div>
+<div class="h-6 w-16 bg-slate-100 rounded"></div>
+</div>
+</div>
+<div class="flex-1 w-full bg-slate-50 rounded-lg relative overflow-hidden">
+<!-- Mock Chart SVG lines -->
+<svg class="absolute bottom-0 w-full h-full opacity-20" preserveaspectratio="none" viewbox="0 0 100 100">
+<path d="M0,80 Q25,20 50,70 T100,30" fill="none" stroke="#4f46e5" stroke-width="2"></path>
+<path d="M0,90 Q30,50 60,80 T100,50" fill="none" stroke="#565e74" stroke-width="1"></path>
+</svg>
+</div>
+</div>
+<!-- Side List Area -->
+<div class="col-span-12 lg:col-span-4 bg-white border border-outline-variant rounded-xl p-6 h-80 flex flex-col locked-card">
+<h4 class="font-headline-sm text-body-lg font-semibold mb-4">Top Models by Cost</h4>
+<div class="space-y-4">
+<div class="flex items-center justify-between">
+<span class="text-body-md">GPT-4 Turbo</span>
+<div class="h-2 w-32 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary-container w-[70%]"></div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-body-md">Claude 3 Opus</span>
+<div class="h-2 w-32 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary-container w-[50%]"></div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-body-md">Gemini Pro</span>
+<div class="h-2 w-32 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary-container w-[30%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Upgrade Overlay Modal -->
+<div class="absolute inset-0 z-10 flex items-center justify-center px-4">
+<div class="blur-overlay absolute inset-0 rounded-2xl"></div>
+<div class="relative bg-white border border-primary-container shadow-2xl rounded-2xl p-margin-md max-w-lg w-full text-center transform transition-all">
+<div class="w-16 h-16 bg-primary-container rounded-full flex items-center justify-center mx-auto mb-6 text-on-primary">
+<span class="material-symbols-outlined text-4xl">workspace_premium</span>
+</div>
+<h2 class="font-display-lg text-headline-md font-bold text-on-surface mb-3">Unlock Advanced Insights</h2>
+<p class="text-secondary font-body-md mb-8 px-4">
+            Advanced analytics, cost tracking, and real-time latency monitoring are reserved for Lexio Pro users. Empower your development team with deeper visibility into prompt performance.
+          </p>
+<div class="flex flex-col sm:flex-row gap-3 justify-center">
+<button class="px-8 py-3 bg-primary text-on-primary rounded-xl font-bold text-body-lg shadow-lg hover:shadow-primary-container/20 hover:scale-[1.02] active:scale-[0.98] transition-all">
+              Upgrade to Pro
+            </button>
+<button class="px-8 py-3 bg-white border border-outline-variant text-on-surface-variant rounded-xl font-bold text-body-lg hover:bg-slate-50 transition-all">
+              Compare Plans
+            </button>
+</div>
+<p class="mt-6 text-label-md text-secondary italic">Trusted by 2,000+ engineering teams worldwide.</p>
+</div>
+</div>
+</div>
+<!-- Background Decorative Elements -->
+<div class="absolute top-0 right-0 -z-10 opacity-40">
+<div class="w-[500px] h-[500px] bg-gradient-to-br from-primary-container/20 to-transparent blur-[120px] rounded-full"></div>
+</div>
+</main>
+<script>
+    // Micro-interaction: Hover effects for the upgrade card
+    const upgradeCard = document.querySelector('.relative.bg-white.border-primary-container');
+    if (upgradeCard) {
+      upgradeCard.addEventListener('mousemove', (e) => {
+        const rect = upgradeCard.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        upgradeCard.style.setProperty('--mouse-x', `${x}px`);
+        upgradeCard.style.setProperty('--mouse-y', `${y}px`);
+      });
+    }
+  </script>
+</body></html>

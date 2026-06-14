@@ -3,7 +3,7 @@
 **Project:** Lexio — LLM Prompt Comparison Platform  
 **Branch:** feature/initial  
 **Last verified:** 2026-06-14  
-**Local stack status:** 26 migrations applied; production Supabase project active at `onrhakwmnrvaushraxfv`.
+**Local stack status:** 28 migrations applied; production Supabase project active at `onrhakwmnrvaushraxfv`.
 
 ---
 
@@ -17,7 +17,7 @@ All tables live in the `private` schema, invisible to PostgREST. The `api` schem
 |---|---|---|
 | `private.organisations` | Tenant root. Holds plan, monthly token limit, hard caps, Stripe customer ID. | PK uuid |
 | `private.users` | Platform users linked to Supabase Auth. Stores role, last login, soft-delete. | FK → organisations |
-| `private.api_keys` | SDK and BYOK keys. Stores key hash (not plaintext), prefix for display, scopes, BYOK provider + encrypted key + key version. | FK → organisations, users |
+| `private.api_keys` | SDK and BYOK keys. Stores key hash (not plaintext), prefix for display, scopes, BYOK provider + encrypted key + key version. Provider-credential-only rows use name prefix `__byok__` and empty scopes. | FK → organisations, users |
 | `private.rate_limit_overrides` | Per-org overrides for API rate limits (requests/min, requests/day). | UNIQUE on organisation_id |
 | `private.prompts` | Prompt definitions with slug, name, tags, public flag, soft-delete. | FK → organisations, users |
 | `private.prompt_versions` | Immutable versioned content rows. Stores template text, variable schema (jsonb), stable flag, tag array. | UNIQUE(prompt_id, version_number) |
@@ -44,7 +44,7 @@ All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> orga
 |---|---|
 | `api.my_organisation` | Plan, token limits, hard caps for the calling org |
 | `api.my_team_members` | Users in the calling org (active only) |
-| `api.my_api_keys` | Active (non-revoked) keys — prefix, scopes, is_byok flag, last_used_at |
+| `api.my_api_keys` | Active (non-revoked) SDK keys — prefix, scopes, is_byok flag, last_used_at. Provider-credential rows (`__byok__` prefix) are excluded. |
 | `api.my_prompts` | Prompts with computed status (stable/draft) and version_count |
 | `api.my_prompt_versions` | Prompt version content and metadata |
 | `api.my_comparisons` | Comparison jobs with duration_ms computed field |
@@ -70,6 +70,7 @@ All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> orga
 | `token_usage_comparison_model_unique` | `token_usage(comparison_id, model_id)` | ON CONFLICT DO NOTHING prevents double-accounting on QStash retries |
 | `billing_hourly_ledger_unique_period` | `billing_hourly_ledger(organisation_id, period_start)` | Idempotent Stripe reporting upserts |
 | `prompt_versions_unique_number` | `prompt_versions(prompt_id, version_number)` | Prevents duplicate version numbers per prompt |
+| `api_keys_org_byok_provider_unique` (partial index) | `api_keys(organisation_id, byok_provider) WHERE byok_provider IS NOT NULL AND revoked_at IS NULL` | Active-only partial index. Revoked rows are excluded so the same provider can be removed and re-added without a uniqueness violation. |
 
 ---
 
@@ -91,7 +92,7 @@ All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> orga
 
 ---
 
-## 3. Edge Functions (30 total)
+## 3. Edge Functions (31 total)
 
 ### 3.1 Auth-Exempt Functions (5)
 These do not call `resolveAuthContext` — they use their own auth mechanism.
@@ -104,7 +105,7 @@ These do not call `resolveAuthContext` — they use their own auth mechanism.
 | `deliver-webhook` | QStash HMAC signature | Sends org webhook POST with HMAC-SHA256 signature header. Writes delivery log. |
 | `check-quotas` | Service role (cron) | Hourly scan for orgs near or at hard cap — emits warnings, enforces blocks. |
 
-### 3.2 User-Facing Functions (18)
+### 3.2 User-Facing Functions (25)
 All call `resolveAuthContext` as their first operation.
 
 | Function | Method | Purpose |
@@ -126,6 +127,7 @@ All call `resolveAuthContext` as their first operation.
 | `create-prompt-version` | POST | Creates a new version row for an existing prompt. Auto-increments version_number. |
 | `promote-version` | POST | Sets `is_stable = true` on a version, clears stable flag on previous stable version for that prompt. |
 | `generate-api-key` | POST | Creates API key row, returns plaintext key exactly once (stored only as bcrypt hash). Supports BYOK — encrypts provided key before storing. |
+| `manage-provider-key` | GET/POST/DELETE | Manages provider credentials (Anthropic, OpenAI, Google) independently of Lexio API keys. **Guards:** owner/admin role required for all methods; POST/DELETE additionally require Pro+ plan and `organisations.byok_enabled = true`. GET lists registered providers; POST inserts or updates an encrypted provider key via `encryptByok` (unique random `key_hash` per row to satisfy the global unique index); DELETE soft-revokes. Rows use `name = '__byok__{provider}'`, empty scopes, and are excluded from `api.my_api_keys`. |
 | `manage-team` | POST | Invite, update role, or remove team members within the org. |
 | `create-billing-portal` | POST | Creates a Stripe customer portal session URL for self-serve plan management. |
 | `bust-rate-limit-cache` | POST | Invalidates Redis rate limit keys for an org (admin use). |
@@ -154,6 +156,10 @@ All call `resolveAuthContext` as their first operation.
 ### 3.4 BYOK Key Security
 
 The decrypted plaintext key is passed directly into the provider HTTP `Authorization` header and nothing else. It is never assigned to a module-level variable, never included in a log statement, never written back to any table, and never returned in any response. Its scope ends at the completion of the provider HTTP call. `importKey` is called with `extractable: false` so the master key cannot be exported from the Deno isolate.
+
+### 3.5 Per-Call BYOK (SDK Inline Keys)
+
+`run-tests` accepts an optional `byok_keys: Record<string, string>` field in the request body. When present, the inline key for a provider takes precedence over both the DB-stored BYOK credential and the platform env key — resolved via `inlineKey ?? resolveProviderKey(...)`. Inline keys are used in-memory only, are never persisted, and are never forwarded to QStash. **This means inline BYOK only works on the sync path (≤4 total invocations).** For async runs, register credentials via `manage-provider-key` instead.
 
 ---
 
@@ -222,22 +228,30 @@ Frontend deployment to Vercel (separate pipeline).
 - **Modules:** `errors.ts` (8 error classes), `types.ts` (all interfaces), `cache.ts` (prompt cache, key = slug:tag:version), `retry.ts` (exponential backoff [250, 500, 1000]ms, Retry-After header aware), `client.ts` (LexioClient — 9 public methods), `cli.ts` (6 commands), `index.ts` (public exports)
 - **Methods:** `checkEntitlement`, `getPrompt`, `listPrompts`, `runTests`, `getResult`, `waitForResult` (polls with configurable interval/timeout), `createPrompt`, `createPromptVersion`, `promoteVersion`
 - **CLI binary:** `lexio` — commands: `login`, `status`, `get-prompt`, `list-prompts`, `run-tests`, `get-result`. Credentials stored at `~/.lexio/credentials` (mode 0o600).
+- **BYOK:** `LexioClientOptions.byokKeys` (`Record<string, string>`) sets default provider keys for all `runTests` calls. `RunTestsConfig.byokKeys` overrides per-call. Both are merged and sent as `byok_keys` in the request body (sync path only).
 
 ### Python SDK (`sdk/python/`, package `lexio-sdk` v1.0.0)
 - **Runtime:** Python 3.11+, `httpx` for HTTP (sync + async), `click` for CLI
 - **Modules:** `errors.py` (8 exception classes), `models.py` (dataclasses for all response types), `cache.py` (prompt cache with `time.monotonic()`), `retry.py` (`with_retry` sync + `async_with_retry`), `client.py` (`LexioClient` sync + `AsyncLexioClient` async, both context manager compatible), `cli.py` (Click CLI), `__init__.py` (public exports)
 - **Parity:** Identical public API surface to TypeScript SDK. Both clients send `X-Lexio-SDK-Version` header.
+- **BYOK:** `LexioClient(byok_keys={"openai": "sk-..."})` sets default provider keys. `RunTestsConfig.byok_keys` overrides per-call. Applies to both `LexioClient` and `AsyncLexioClient`.
+- **README:** `sdk/python/README.md` added (required by hatchling build backend).
+- **Dist:** `lexio_sdk-1.0.0.tar.gz` and `lexio_sdk-1.0.0-py3-none-any.whl` built locally. **Not yet published to PyPI** — requires PyPI Trusted Publisher config for `lexio-sdk` project before `sdk-publish.yml` can succeed.
+
+### SDK Publish Prerequisites (not yet done)
+- **npm (`@lexio/sdk`):** add `NPM_TOKEN` repository secret to GitHub; `sdk-publish.yml` uses OIDC provenance publish.
+- **PyPI (`lexio-sdk`):** configure Trusted Publisher in PyPI project settings (GitHub Actions, repo `lexio`, workflow `sdk-publish.yml`). No secret needed after that.
 
 ---
 
 ## 8. Current State
 
 ### What is complete (production-verified as of 2026-06-14)
-- 26 migrations applied to production Supabase project
+- 28 migrations applied to production Supabase project
 - All 14 `private` schema tables created
 - All 10 `api` schema views created
 - All 5 triggers registered
-- 30 edge functions deployed from local codebase
+- 31 edge functions deployed from local codebase
 - 12 shared utility modules
 - TypeScript SDK and Python SDK implemented
 - Eval pipeline end-to-end working: `submit-comparison → run-comparison → QStash → score-outputs → Ollama (Oracle VM) → DB`

@@ -1,21 +1,7 @@
 import type { Metadata } from "next";
-import { Inter, DM_Serif_Display } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const dmSerif = DM_Serif_Display({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
 
 const jetbrains = localFont({
   src: [
@@ -48,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrains.variable} ${dmSerif.variable} h-full`}
+      className={`${jetbrains.variable} h-full`}
     >
       <body className="min-h-full">
         <TooltipProvider>{children}</TooltipProvider>

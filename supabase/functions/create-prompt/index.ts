@@ -7,10 +7,13 @@ serve(async (req) => {
 
   try {
     const ctx = await resolveAuthContext(req);
-    const { slug, name, description } = await req.json();
+    const { slug, name, description, tags } = await req.json();
 
     if (!slug || !name) return errorResponse("slug and name are required");
     if (!/^[a-z0-9-]+$/.test(slug)) return errorResponse("slug must be lowercase alphanumeric with hyphens");
+    if (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== "string"))) {
+      return errorResponse("tags must be an array of strings");
+    }
 
     const db = serviceClient();
 
@@ -35,8 +38,15 @@ serve(async (req) => {
     const { data, error } = await db
       .schema("private" as never)
       .from("prompts")
-      .insert({ organisation_id: ctx.orgId, created_by: internalUser?.id, slug, name, description })
-      .select("id, slug, name, description, created_at")
+      .insert({
+        organisation_id: ctx.orgId,
+        created_by: internalUser?.id,
+        slug,
+        name,
+        description,
+        tags: tags ?? [],
+      })
+      .select("id, slug, name, description, tags, created_at")
       .single();
 
     if (error) return errorResponse(error.message, 500);

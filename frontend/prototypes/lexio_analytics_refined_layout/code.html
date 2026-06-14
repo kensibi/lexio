@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Lexio | Platform Performance Insights</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,100..900;1,100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary-container": "#2370d1",
+                        "secondary-fixed": "#e2e2e2",
+                        "surface-tint": "#005db8",
+                        "on-background": "#191c1c",
+                        "surface-container-low": "#f3f4f4",
+                        "on-surface-variant": "#424752",
+                        "secondary-container": "#e2e2e2",
+                        "on-primary-container": "#f6f6ff",
+                        "error-container": "#ffdad6",
+                        "on-tertiary": "#ffffff",
+                        "on-secondary-container": "#646464",
+                        "surface-container-highest": "#e1e3e3",
+                        "background": "#f8f9f9",
+                        "inverse-surface": "#2e3131",
+                        "surface-dim": "#d9dada",
+                        "tertiary-fixed": "#dce3ee",
+                        "tertiary-container": "#6b727b",
+                        "on-secondary": "#ffffff",
+                        "surface-container": "#edeeee",
+                        "inverse-primary": "#aac7ff",
+                        "on-tertiary-fixed": "#151c24",
+                        "secondary": "#5e5e5e",
+                        "primary": "#0057ae",
+                        "on-primary-fixed-variant": "#00458d",
+                        "primary-fixed": "#d6e3ff",
+                        "on-tertiary-container": "#f4f7ff",
+                        "on-secondary-fixed-variant": "#474747",
+                        "primary-fixed-dim": "#aac7ff",
+                        "surface": "#f8f9f9",
+                        "tertiary": "#535a63",
+                        "surface-bright": "#f8f9f9",
+                        "on-secondary-fixed": "#1b1b1b",
+                        "on-primary-fixed": "#001b3e",
+                        "on-error-container": "#93000a",
+                        "inverse-on-surface": "#f0f1f1",
+                        "surface-variant": "#e1e3e3",
+                        "surface-container-lowest": "#ffffff",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-fixed-variant": "#404750",
+                        "outline": "#727784",
+                        "surface-container-high": "#e7e8e8",
+                        "tertiary-fixed-dim": "#c0c7d1",
+                        "secondary-fixed-dim": "#c6c6c6",
+                        "on-surface": "#191c1c",
+                        "error": "#ba1a1a",
+                        "outline-variant": "#c2c6d4",
+                        "on-error": "#ffffff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "md": "16px",
+                        "gutter": "20px",
+                        "xl": "40px",
+                        "xs": "4px",
+                        "max-width": "1280px",
+                        "lg": "24px",
+                        "xxl": "64px",
+                        "sm": "8px",
+                        "unit": "4px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Hanken Grotesk"],
+                        "body-lg": ["Hanken Grotesk"],
+                        "label-sm": ["Hanken Grotesk"],
+                        "label-bold": ["Hanken Grotesk"],
+                        "display-lg-mobile": ["Hanken Grotesk"],
+                        "body-md": ["Hanken Grotesk"],
+                        "display-lg": ["Hanken Grotesk"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "700"}],
+                        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "fontWeight": "600"}],
+                        "label-bold": ["14px", {"lineHeight": "18px", "fontWeight": "700"}],
+                        "display-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "700"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "display-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body { font-family: 'Hanken Grotesk', sans-serif; }
+        .glass-blur { backdrop-filter: blur(8px); }
+        .locked-gradient-line {
+            height: 4px;
+            background: linear-gradient(90deg, #2370d1 0%, #6366f1 50%, #ba1a1a 100%);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface">
+<!-- Sidebar Navigation -->
+<aside class="fixed left-0 top-0 h-full flex flex-col p-md z-40 bg-surface-container-low border-r border-outline-variant w-64">
+<div class="flex items-center gap-md mb-xxl">
+<img alt="Lexio Logo" class="w-10 h-10" src="https://lh3.googleusercontent.com/aida/AP1WRLsMQDw5360ndtGm3eoo5FgA2bQMJ__bnEf2XCsnnUNgyjbObvTwIH_Iy-7KC-hrY8K3eD0hKPXi9NT05YLBFA-BDD3blWPu02N9afXUZSxPlzAWYSNWNq7lmHo3LFj40UsNpIBOensGNVD5dok58Iav3Ncx3RsMSGtFgBiFyzg2it16mejMitSC9_HgALjwezFkcP-oVOVTisMHNIOGOTMSHG9ZpInJ7nq5FXK2FmshOnWu1uBfMVSxMw"/>
+<div>
+<h1 class="font-display-lg text-display-lg text-primary leading-none">Lexio</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Enterprise v2.4</p>
+</div>
+</div>
+<nav class="flex-1 space-y-unit">
+<a class="flex items-center gap-md p-md text-on-secondary-container hover:bg-secondary-container transition-all cursor-pointer active:scale-95 duration-150" href="#">
+<span class="material-symbols-outlined">terminal</span>
+<span class="font-label-bold text-label-bold">Playground</span>
+</a>
+<a class="flex items-center gap-md p-md text-on-secondary-container hover:bg-secondary-container transition-all cursor-pointer active:scale-95 duration-150" href="#">
+<span class="material-symbols-outlined">book_2</span>
+<span class="font-label-bold text-label-bold">Library</span>
+</a>
+<a class="flex items-center gap-md p-md text-on-secondary-container hover:bg-secondary-container transition-all cursor-pointer active:scale-95 duration-150" href="#">
+<span class="material-symbols-outlined">code_blocks</span>
+<span class="font-label-bold text-label-bold">SDK</span>
+</a>
+<!-- Active State: Analytics -->
+<a class="flex items-center gap-md p-md bg-primary-container text-on-primary-container rounded-lg font-bold transition-all cursor-pointer active:scale-95 duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">bar_chart</span>
+<span class="font-label-bold text-label-bold">Analytics</span>
+</a>
+</nav>
+<div class="mt-auto pt-md border-t border-outline-variant space-y-unit">
+<button class="w-full bg-primary text-on-primary font-label-bold text-label-bold h-10 rounded-lg mb-md hover:opacity-90 transition-opacity">Upgrade Plan</button>
+<a class="flex items-center gap-md p-md text-on-surface-variant hover:bg-secondary-container rounded-lg transition-all" href="#">
+<span class="material-symbols-outlined">help</span>
+<span class="font-label-bold text-label-bold">Help</span>
+</a>
+<a class="flex items-center gap-md p-md text-on-surface-variant hover:bg-secondary-container rounded-lg transition-all" href="#">
+<span class="material-symbols-outlined">logout</span>
+<span class="font-label-bold text-label-bold">Logout</span>
+</a>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="ml-64 min-h-screen">
+<!-- Top Bar -->
+<header class="flex justify-between items-center h-16 px-xl w-full sticky top-0 z-50 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center">
+<h2 class="font-headline-md text-headline-md font-black text-primary">Platform Performance Insights</h2>
+</div>
+<div class="flex items-center gap-md">
+<div class="flex items-center gap-lg mr-md border-r border-outline-variant pr-md">
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors">notifications</span>
+<span class="material-symbols-outlined text-on-surface-variant cursor-pointer hover:text-primary transition-colors">settings</span>
+</div>
+<button class="bg-primary text-on-primary px-lg h-10 rounded-lg font-label-bold text-label-bold hover:opacity-90 active:opacity-80 transition-all">
+                    Create Prompt
+                </button>
+<div class="w-8 h-8 rounded-full overflow-hidden bg-surface-container-high border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Professional headshot of a software engineer in a high-tech modern office setting. The individual has a friendly expression, wearing minimalist tech-appropriate clothing. The background features soft bokeh of computer monitors displaying code and vibrant accent lights in a corporate yet creative environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDsZNgd-w7mY6TMIyAuSmC2_ayAP6zVq-8PyXrIgdUv8GpM310EGF7V25bJ4WQBL4EmLNR5uJdxxiM1kDjoRnABCfKa5MV8DvU-hSRKBytF8pK8QVgf1lDO0Ju4jflPLa_1WNYDbGj_vz0sboaacHC1aX0dbKWIClZOKcmRGrMJDDJUZ9D3nwLEYsdRVGFHMZFfCip1jQYJqHkQaEBrW9SMZrFc1FSU7Jl1BG_Y4QtVhn76g0S3Cf6KDUkAu4YVPLP3iFAguf0QCdM"/>
+</div>
+</div>
+</header>
+<!-- Analytics Content (Blurred) -->
+<div class="p-xl relative overflow-hidden">
+<div class="mb-lg">
+<h3 class="font-headline-md text-headline-md mb-xs">Lexio Performance Overview</h3>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-2xl">Lexio is your Professional Prompt Management Platform. Track detailed metrics across models, providers, and teams to optimize your LLM orchestration.</p>
+</div>
+<!-- Fake Data Grid (Blurred) -->
+<div class="grid grid-cols-12 gap-gutter blur-md select-none opacity-40">
+<div class="col-span-4 bg-surface-container-lowest p-lg border border-outline-variant rounded-xl h-32">
+<div class="h-4 bg-surface-variant w-1/3 mb-md"></div>
+<div class="h-8 bg-surface-variant w-1/2"></div>
+</div>
+<div class="col-span-4 bg-surface-container-lowest p-lg border border-outline-variant rounded-xl h-32">
+<div class="h-4 bg-surface-variant w-1/3 mb-md"></div>
+<div class="h-8 bg-surface-variant w-1/2"></div>
+</div>
+<div class="col-span-4 bg-surface-container-lowest p-lg border border-outline-variant rounded-xl h-32">
+<div class="h-4 bg-surface-variant w-1/3 mb-md"></div>
+<div class="h-8 bg-surface-variant w-1/2"></div>
+</div>
+<div class="col-span-12 bg-surface-container-lowest p-xl border border-outline-variant rounded-xl h-64">
+<div class="h-4 bg-surface-variant w-1/4 mb-xl"></div>
+<div class="w-full h-32 bg-surface-container-low rounded"></div>
+</div>
+</div>
+<!-- Upgrade Modal Overlay -->
+<div class="absolute inset-0 flex items-center justify-center p-xl">
+<div class="w-full max-w-[1000px] bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg flex overflow-hidden min-h-[600px]">
+<!-- Left Context Panel -->
+<div class="w-[40%] p-xl bg-surface-container-low border-r border-outline-variant flex flex-col">
+<div class="mb-xxl">
+<h2 class="font-display-lg text-display-lg mb-md">Unlock Advanced Insights</h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+                                Join over 2,500 data-driven teams who optimize their AI spend and performance with Lexio Pro.
+                            </p>
+</div>
+<ul class="space-y-lg mt-md">
+<li class="flex items-center gap-md">
+<div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-[#1D8102]">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<span class="font-body-lg text-body-lg">Real-time latency monitoring</span>
+</li>
+<li class="flex items-center gap-md">
+<div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-[#1D8102]">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<span class="font-body-lg text-body-lg">Per-model cost breakdown</span>
+</li>
+<li class="flex items-center gap-md">
+<div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-[#1D8102]">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<span class="font-body-lg text-body-lg">Historical trend analysis</span>
+</li>
+</ul>
+<div class="mt-auto">
+<div class="p-md bg-white border border-outline-variant rounded-lg">
+<p class="font-label-sm text-label-sm text-on-surface-variant mb-xs">CURRENT TIER</p>
+<p class="font-label-bold text-label-bold text-primary">Free Developer Plan</p>
+</div>
+</div>
+</div>
+<!-- Right Form Panel -->
+<div class="w-[60%] flex flex-col">
+<!-- Rainbow Top Bar inspired by Ref -->
+<div class="locked-gradient-line"></div>
+<div class="p-xl flex-1">
+<div class="flex justify-between items-start mb-xxl">
+<h3 class="font-headline-md text-headline-md">Complete your enterprise profile</h3>
+<button class="p-xs hover:bg-surface-container transition-colors rounded-full">
+<span class="material-symbols-outlined text-on-surface-variant">close</span>
+</button>
+</div>
+<form class="space-y-lg">
+<div>
+<label class="block font-label-bold text-label-bold mb-xs text-on-surface-variant">Organization Name</label>
+<input class="w-full h-10 px-md border border-outline rounded-lg focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all outline-none" placeholder="Enter company name" type="text"/>
+</div>
+<div>
+<label class="block font-label-bold text-label-bold mb-xs text-on-surface-variant">Team Size</label>
+<div class="relative">
+<select class="w-full h-10 px-md border border-outline rounded-lg focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all outline-none appearance-none bg-white">
+<option>1-10 Developers</option>
+<option>11-50 Developers</option>
+<option>50+ Enterprise</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-2 pointer-events-none text-on-surface-variant">expand_more</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-gutter">
+<div>
+<label class="block font-label-bold text-label-bold mb-xs text-on-surface-variant">Region</label>
+<div class="relative">
+<select class="w-full h-10 px-md border border-primary-container ring-1 ring-primary-container rounded-lg outline-none appearance-none bg-white">
+<option>United States</option>
+<option>European Union</option>
+<option>Asia Pacific</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-2 pointer-events-none text-primary">expand_more</span>
+</div>
+</div>
+<div>
+<label class="block font-label-bold text-label-bold mb-xs text-on-surface-variant">Industry <span class="font-normal opacity-60">(Optional)</span></label>
+<input class="w-full h-10 px-md border border-outline rounded-lg focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all outline-none" type="text"/>
+</div>
+</div>
+<div>
+<label class="block font-label-bold text-label-bold mb-xs text-on-surface-variant">Primary AI Model</label>
+<input class="w-full h-10 px-md border border-outline rounded-lg focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-all outline-none" placeholder="e.g. GPT-4o, Claude 3.5" type="text"/>
+</div>
+</form>
+</div>
+<!-- Footer Actions -->
+<div class="p-xl border-t border-outline-variant flex justify-end items-center gap-md bg-surface-container-low/30">
+<button class="font-label-bold text-label-bold text-primary px-lg h-10 rounded-lg hover:bg-white transition-colors">Compare Plans</button>
+<button class="font-label-bold text-label-bold bg-primary-container text-on-primary-container px-xxl h-10 rounded-lg hover:opacity-90 active:scale-95 transition-all shadow-sm">Upgrade to Pro</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<script>
+        // Simple micro-interaction for select focus states
+        document.querySelectorAll('select, input').forEach(el => {
+            el.addEventListener('focus', () => {
+                el.parentElement.classList.add('scale-[1.01]');
+            });
+            el.addEventListener('blur', () => {
+                el.parentElement.classList.remove('scale-[1.01]');
+            });
+        });
+    </script>
+</body></html>

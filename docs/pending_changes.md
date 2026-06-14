@@ -52,11 +52,26 @@
 ### 11. Safety / PII / retention controls missing
 - PRD requires PII redaction, content safety checks, and data retention enforcement; `cleanup-retention` exists but safety pipeline is absent.
 
+### 13. Subscription / paid plans — Day 2
+- Upgrade buttons, Stripe Customer Portal link, and invoice history intentionally removed from `/app/settings/billing`.
+- Pro and Team plans display as "Paused / Not selectable" in the plan comparison table.
+- Sidebar "Upgrade Plan" CTA removed.
+- `create-billing-portal` edge function is deployed but no longer called from the UI.
+- **Action when ready:** restore `handleUpgrade` / `handleManageBilling` calls, re-wire the Stripe portal button, restore plan prices and feature lists, add back the sidebar CTA.
+
+### 14. BYOK inline keys not supported on async `run-tests` path
+- When `run-tests` falls back to async (>4 invocations), it enqueues to QStash without the `byok_keys` payload. `run-comparison` (QStash consumer) has no mechanism to receive inline keys, so per-call BYOK only works on the sync path.
+- **Workaround:** Register provider keys via the dashboard (Settings → Provider Keys) for async runs.
 ---
 
 ## Test & Tooling
 
-### 12. Bruno test scripts — all failing
+### 15. SDK not yet published to npm / PyPI
+- TypeScript SDK dist is built (`sdk/typescript/dist/`). Requires `NPM_TOKEN` GitHub Actions secret before `sdk-publish.yml` can publish `@lexio/sdk` to npm.
+- Python SDK dist is built (`sdk/python/dist/`). Requires PyPI Trusted Publisher configured for `lexio-sdk` (GitHub repo `lexio`, workflow `sdk-publish.yml`).
+- Both SDKs will publish automatically on next push to `main` that touches `sdk/**` once prerequisites are in place.
+
+### 16. Bruno test scripts — all failing
 - All Bruno API test collections need to be reviewed and updated.
 - Endpoint paths, auth headers, and request bodies may be stale vs current edge function contracts.
 - **Action:** Re-run each collection, identify failing scripts, update to match current function signatures and Supabase project URL.
@@ -72,3 +87,10 @@
 | `validate-request` / `promote-version` stale deploys | 2026-06-13 — redeployed from local codebase |
 | Eval pipeline end-to-end (submit → score → DB) | 2026-06-13 — confirmed `composite_score: 1.0000` via `ollama:phi3.5` |
 | Judge prompt SDK fetch (`evaluator-criterion-judge`) | 2026-06-13 — confirmed `sdk-fetch-prompt` fires before each eval |
+| PR #23 merge conflicts (`check-quotas`, `sdk-list-comparisons`, `sdk-list-prompts`) | 2026-06-14 — resolved and merged to main |
+| BYOK provider key management — no UI or SDK surface | 2026-06-14 — dashboard UI (`/settings/provider-keys`), `manage-provider-key` edge function, SDK `byokKeys` option added |
+| `manage-provider-key` — no role/plan guard, broken `created_by`, non-unique `key_hash`, invalid SQL constraint syntax | 2026-06-14 — fixed: owner/admin role required; Pro+ plan + `byok_enabled` checked; `created_by` looked up; random `key_hash` per insert; partial unique index replaces invalid partial unique constraint |
+| Provider-credential rows leaked into API Keys page count and key limit | 2026-06-14 — fixed: `my_api_keys` view excludes `__byok__%` rows |
+| Provider keys page swallowed load errors silently | 2026-06-14 — fixed: `loadError` state surfaced with plan-aware message |
+| BYOK unique index blocked remove → re-add of same provider | 2026-06-14 — fixed: index predicate extended to `WHERE byok_provider IS NOT NULL AND revoked_at IS NULL`; repair migration added as `20260614000300_fix_byok_index_active_only.sql` |
+| Duplicate migration version `20260614000200` (conflict with `expose_result_safety_fields`) | 2026-06-14 — fixed: BYOK repair migration renamed to `20260614000300` |

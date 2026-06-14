@@ -18,6 +18,7 @@ export default function PromptDetailPage() {
   const [selected, setSelected] = useState<PromptVersion | null>(null);
   const [loading, setLoading] = useState(true);
   const [promoting, setPromoting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,6 +52,22 @@ export default function PromptDetailPage() {
       setError((e as Error).message);
     } finally {
       setPromoting(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!prompt) return;
+    const confirmed = window.confirm(`Delete "${prompt.name}"? This removes it from the prompt library.`);
+    if (!confirmed) return;
+
+    setDeleting(true);
+    setError(null);
+    try {
+      await callFunction("delete-prompt", { prompt_id: prompt.id });
+      router.push("/app/prompts");
+    } catch (e) {
+      setError((e as Error).message);
+      setDeleting(false);
     }
   }
 
@@ -162,8 +179,13 @@ export default function PromptDetailPage() {
             <GitCompare className="w-3.5 h-3.5" /> Compare
           </Button>
           <div className="pt-2 border-t border-[#2d2d2d]">
-            <Button variant="outline" className="w-full h-8 text-[12px] border-[#4a2020] text-[#cc4b4b] hover:bg-[#2a1a1a] gap-1.5 justify-start">
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+            <Button
+              onClick={handleDelete}
+              disabled={deleting || !prompt}
+              variant="outline"
+              className="w-full h-8 text-[12px] border-[#4a2020] text-[#cc4b4b] hover:bg-[#2a1a1a] gap-1.5 justify-start"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> {deleting ? "Deleting..." : "Delete"}
             </Button>
           </div>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Play, CheckCircle2, XCircle, Clock, Zap, DollarSign, Timer, ArrowUpDown, AlertTriangle, BarChart2 } from "lucide-react";
+import { Play, CheckCircle2, XCircle, Clock, Zap, ArrowUpDown, AlertTriangle, BarChart2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase";
@@ -9,15 +9,19 @@ import { callFunction } from "@/lib/api";
 import type { ModelConfig, ComparisonResult } from "@/types";
 
 const PROVIDER_LABELS: Record<string, string> = {
-  anthropic: "Anthropic",
-  openai:    "OpenAI",
-  google:    "Google",
+  anthropic:   "Anthropic",
+  openai:      "OpenAI",
+  google:      "Google",
+  openrouter:  "OpenRouter",
+  "self-hosted": "Self-hosted",
 };
 
 const MODEL_COLORS: Record<string, string> = {
-  anthropic: "var(--secondary)",
-  openai:    "var(--primary)",
-  google:    "var(--chart-3)",
+  anthropic:   "var(--secondary)",
+  openai:      "var(--primary)",
+  google:      "var(--chart-3)",
+  openrouter:  "var(--chart-1)",
+  "self-hosted": "var(--chart-5)",
 };
 
 type ResultStatus = "pending" | "running" | "complete" | "failed";
@@ -32,9 +36,14 @@ interface ModelResult {
   input_tokens: number | null;
   output_tokens: number | null;
   composite_score: number | null;
+  error_message: string | null;
 }
 
 type SortKey = "composite_score" | "cost_usd" | "total_tokens" | "latency_ms";
+
+function isSelectableModel(model: ModelConfig) {
+  return model.provider !== "self-hosted" && !model.model_id.startsWith("phi35-eval");
+}
 
 export default function ComparePage() {
   const [models, setModels] = useState<ModelConfig[]>([]);
@@ -48,16 +57,33 @@ export default function ComparePage() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const channelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const runningRef = useRef(false);
+
+  function clearRunTimers() {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  }
 
   useEffect(() => {
     const supabase = createClient();
     supabase.schema("api" as never).from("available_models").select("*")
-      .then(({ data }) => setModels((data ?? []) as ModelConfig[]));
+      .then(({ data }) => setModels(((data ?? []) as ModelConfig[]).filter(isSelectableModel)));
     return () => {
       if (channelRef.current) channelRef.current.unsubscribe();
-      if (pollRef.current) clearInterval(pollRef.current);
+      clearRunTimers();
     };
   }, []);
+
+  useEffect(() => {
+    runningRef.current = running;
+  }, [running]);
 
   function toggleModel(id: string) {
     setSelectedModels(prev => {
@@ -69,14 +95,21 @@ export default function ComparePage() {
 
   async function handleRun() {
     if (!promptText || selectedModels.size === 0) return;
+    clearRunTimers();
+    if (channelRef.current) {
+      channelRef.current.unsubscribe();
+      channelRef.current = null;
+    }
     setRunning(true);
+    runningRef.current = true;
     setShowResults(true);
     setError(null);
     const modelIds = [...selectedModels];
     setResults(modelIds.map(id => {
       const m = models.find(x => x.model_id === id);
       return { modelId: id, provider: m?.provider ?? "", status: "pending", output: "",
-        latency_ms: null, cost_usd: null, input_tokens: null, output_tokens: null, composite_score: null };
+        latency_ms: null, cost_usd: null, input_tokens: null, output_tokens: null, composite_score: null,
+        error_message: null };
     }));
 
     try {
@@ -110,10 +143,12 @@ export default function ComparePage() {
           if (row) {
             setResults(prev => prev.map(r =>
               r.modelId === payload.model_id
-                ? { ...r, status: "complete" as ResultStatus, output: row!.output_text ?? "",
+                ? { ...r, status: row!.error_message ? "failed" as ResultStatus : "complete" as ResultStatus,
+                    output: row!.output_text ?? "",
                     latency_ms: row!.latency_ms ?? null, cost_usd: row!.cost_usd ?? null,
                     input_tokens: row!.input_tokens ?? null, output_tokens: row!.output_tokens ?? null,
-                    composite_score: row!.composite_score ?? null }
+                    composite_score: row!.composite_score ?? null,
+                    error_message: row!.error_message ?? null }
                 : r
             ));
           }
@@ -127,41 +162,62 @@ export default function ComparePage() {
             .from("my_comparisons").select("status, completed_at").eq("id", comparison_id).single();
           if (!compData) return;
           if (compData.status === "complete" || compData.status === "failed") {
-            clearInterval(pollRef.current!);
+            clearRunTimers();
             channel.unsubscribe();
             const { data: resultRows } = await supabase.schema("api" as never)
               .from("my_comparison_results").select("*").eq("comparison_id", comparison_id);
             setResults(prev => prev.map(r => {
               const row = (resultRows ?? []).find((x: ComparisonResult) => x.model_id === r.modelId);
-              if (!row) return { ...r, status: compData.status === "failed" ? "failed" as ResultStatus : r.status };
-              return { ...r, status: "complete" as ResultStatus, output: row.output_text ?? "",
+              if (!row) {
+                return {
+                  ...r,
+                  status: "failed" as ResultStatus,
+                  error_message: compData.status === "failed" ? "Comparison failed before this model returned a result." : "No result row returned.",
+                };
+              }
+              return { ...r, status: row.error_message ? "failed" as ResultStatus : "complete" as ResultStatus,
+                output: row.output_text ?? "",
                 latency_ms: row.latency_ms, cost_usd: row.cost_usd,
-                input_tokens: row.input_tokens, output_tokens: row.output_tokens, composite_score: row.composite_score };
+                input_tokens: row.input_tokens, output_tokens: row.output_tokens,
+                composite_score: row.composite_score, error_message: row.error_message ?? null };
             }));
             setRunning(false);
+            runningRef.current = false;
           }
         }, 3000);
       }, 5000);
 
-      setTimeout(() => {
-        if (running) {
-          clearInterval(pollRef.current!);
+      timeoutRef.current = setTimeout(() => {
+        if (runningRef.current) {
+          clearRunTimers();
           if (channelRef.current) channelRef.current.unsubscribe();
-          setResults(prev => prev.map(r => r.status !== "complete" ? { ...r, status: "failed" } : r));
+          setResults(prev => prev.map(r => r.status !== "complete"
+            ? { ...r, status: "failed", error_message: "Comparison timed out after 120 seconds." }
+            : r
+          ));
           setRunning(false);
+          runningRef.current = false;
           setError("Comparison timed out after 120 seconds.");
         }
       }, 120_000);
 
     } catch (e) {
       setError((e as Error).message);
-      setResults(prev => prev.map(r => ({ ...r, status: "failed" })));
+      setResults(prev => prev.map(r => ({ ...r, status: "failed", error_message: (e as Error).message })));
       setRunning(false);
+      runningRef.current = false;
     }
   }
 
-  const byProvider = Object.entries(PROVIDER_LABELS).map(([key, label]) => ({
-    key, label, models: models.filter(m => m.provider === key),
+  const providerKeys = Array.from(new Set([
+    ...Object.keys(PROVIDER_LABELS),
+    ...models.map(m => m.provider),
+  ]));
+
+  const byProvider = providerKeys.map((key) => ({
+    key,
+    label: PROVIDER_LABELS[key] ?? key.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
+    models: models.filter(m => m.provider === key),
   })).filter(g => g.models.length > 0);
 
   const bestResult = results.length > 0
@@ -400,6 +456,11 @@ export default function ComparePage() {
                       <div className="flex flex-col items-center justify-center h-full text-destructive/50 py-12">
                          <AlertTriangle className="w-10 h-10 mb-3" />
                          <p className="text-[13px] font-bold uppercase tracking-[0.2em]">Compute Error</p>
+                         {r.error_message && (
+                           <p className="mt-3 max-w-[260px] text-center text-[11px] font-medium normal-case tracking-normal text-destructive/70">
+                             {r.error_message}
+                           </p>
+                         )}
                       </div>
                     )}
                   </div>

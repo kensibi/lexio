@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, CheckCircle2, XCircle, Link2, Check, Sparkles, ThumbsUp, ThumbsDown, X } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import { callFunction } from "@/lib/api";
 import type { Comparison, ComparisonResult } from "@/types";
 
 interface Suggestion {
@@ -17,11 +18,10 @@ interface Suggestion {
   created_at: string;
 }
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-
 export default function CompareDetailPage() {
   const params = useParams();
   const id = params.id as string;
+  const router = useRouter();
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [results, setResults] = useState<ComparisonResult[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +32,7 @@ export default function CompareDetailPage() {
   const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [applied, setApplied] = useState<Set<string>>(new Set());
+  const [rerunning, setRerunning] = useState(false);
 
   function handleShare() {
     navigator.clipboard.writeText(window.location.href);
@@ -77,18 +78,7 @@ export default function CompareDetailPage() {
     setSuggestionsLoading(true);
     setSuggestionsError(null);
     try {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/generate-suggestions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({ comparison_id: id }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Failed to generate suggestions");
+      const json = await callFunction<{ suggestions: Suggestion[] }>("generate-suggestions", { comparison_id: id });
       setSuggestions(json.suggestions ?? []);
     } catch (e) {
       setSuggestionsError((e as Error).message);
@@ -99,34 +89,40 @@ export default function CompareDetailPage() {
 
   async function handleApply(suggestion: Suggestion) {
     try {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/apply-suggestion`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({ suggestion_id: suggestion.id }),
-      });
-      if (res.ok) setApplied((prev) => new Set([...prev, suggestion.id]));
-    } catch { /* best-effort */ }
+      await callFunction("apply-suggestion", { suggestion_id: suggestion.id });
+      setApplied((prev) => new Set([...prev, suggestion.id]));
+    } catch (e) {
+      setSuggestionsError((e as Error).message);
+    }
   }
 
   async function handleFeedback(suggestion: Suggestion, event_type: string) {
     try {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      await fetch(`${SUPABASE_URL}/functions/v1/record-feedback`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({ suggestion_id: suggestion.id, event_type }),
-      });
+      await callFunction("record-feedback", { suggestion_id: suggestion.id, event_type });
       if (event_type === "dismissed") setDismissed((prev) => new Set([...prev, suggestion.id]));
-    } catch { /* best-effort */ }
+    } catch (e) {
+      setSuggestionsError((e as Error).message);
+    }
+  }
+
+  async function handleRerun() {
+    if (!comparison) return;
+    setRerunning(true);
+    setError(null);
+    try {
+      const body = {
+        model_ids: comparison.model_ids,
+        eval_criteria: comparison.eval_criteria ?? [],
+        ...(comparison.prompt_version_id
+          ? { prompt_version_id: comparison.prompt_version_id, variable_values: comparison.variable_values ?? {} }
+          : { raw_prompt_text: comparison.raw_prompt_text }),
+      };
+      const { comparison_id } = await callFunction<{ comparison_id: string }>("submit-comparison", body);
+      router.push(`/app/compare/${comparison_id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setRerunning(false);
+    }
   }
 
   if (loading) {
@@ -172,8 +168,13 @@ export default function CompareDetailPage() {
               {copied ? <Check className="w-3.5 h-3.5 text-[#3b82f6]" /> : <Link2 className="w-3.5 h-3.5" />}
               {copied ? "Copied!" : "Share"}
             </Button>
-            <Button variant="outline" className="h-8 text-[12px] border-[#2f2f2f] gap-1.5">
-              <RotateCcw className="w-3.5 h-3.5" /> Re-run
+            <Button
+              onClick={handleRerun}
+              disabled={rerunning}
+              variant="outline"
+              className="h-8 text-[12px] border-[#2f2f2f] gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> {rerunning ? "Re-running..." : "Re-run"}
             </Button>
           </div>
         }
@@ -208,21 +209,15 @@ export default function CompareDetailPage() {
               </div>
               <div className="p-4">
                 {/* Safety / PII badges */}
-                {(() => {
-                  const rx = r as unknown as { pii_redacted?: boolean; safety_status?: string; raw_output_stored?: boolean };
-                  const piiRedacted = !!rx.pii_redacted;
-                  const safetyFlagged = rx.safety_status === "flagged";
-                  const outputSuppressed = rx.raw_output_stored === false;
-                  return (piiRedacted || safetyFlagged || outputSuppressed) ? (
-                    <div className="flex gap-2 mb-2 flex-wrap">
-                      {piiRedacted && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(245,158,11,0.15)", color: "#f59e0b" }}>PII Redacted</span>}
-                      {safetyFlagged && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(204,75,75,0.15)", color: "#cc4b4b" }}>Safety Warning</span>}
-                      {outputSuppressed && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(80,80,80,0.3)", color: "#888" }}>Output Redacted by Policy</span>}
-                    </div>
-                  ) : null;
-                })()}
+                {(r.pii_redacted || r.safety_status === "flagged" || r.raw_output_stored === false) && (
+                  <div className="flex gap-2 mb-2 flex-wrap">
+                    {r.pii_redacted && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(245,158,11,0.15)", color: "#f59e0b" }}>PII Redacted</span>}
+                    {r.safety_status === "flagged" && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(204,75,75,0.15)", color: "#cc4b4b" }}>Safety Warning</span>}
+                    {r.raw_output_stored === false && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(80,80,80,0.3)", color: "#888" }}>Output Redacted by Policy</span>}
+                  </div>
+                )}
                 <p className="text-[12px] text-[#d4d4d8] font-mono whitespace-pre-wrap mb-3 min-h-[80px]">
-                  {(r as unknown as { raw_output_stored?: boolean }).raw_output_stored === false
+                  {r.raw_output_stored === false
                     ? <span className="text-[#505050] italic">[Output not stored per org policy]</span>
                     : r.output_text ?? <span className="text-[#cc4b4b]">No output</span>}
                 </p>

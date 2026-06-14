@@ -5,6 +5,7 @@ export interface LexioClientOptions {
   cacheMaxAge?: number;
   entitlementTtlMs?: number;
   timeoutMs?: number;
+  byokKeys?: Record<string, string>;
 }
 
 export interface EntitlementStatus {
@@ -76,6 +77,7 @@ export interface RunTestsConfig {
   async?: boolean;
   idempotencyKey?: string;
   maxEstimatedCostUsd?: number;
+  byokKeys?: Record<string, string>;
 }
 
 export interface WaitForResultOptions {

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Login | Lexio</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Geist:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "secondary-container": "#dae2fd",
+                    "outline": "#777587",
+                    "surface-container-high": "#dce9ff",
+                    "inverse-primary": "#c3c0ff",
+                    "background": "#f8f9ff",
+                    "primary-container": "#4f46e5",
+                    "on-tertiary-fixed": "#351000",
+                    "on-primary-fixed": "#0f0069",
+                    "outline-variant": "#c7c4d8",
+                    "on-primary-container": "#dad7ff",
+                    "surface-bright": "#f8f9ff",
+                    "inverse-surface": "#213145",
+                    "tertiary-fixed": "#ffdbcc",
+                    "on-tertiary": "#ffffff",
+                    "tertiary-fixed-dim": "#ffb695",
+                    "on-secondary-fixed": "#131b2e",
+                    "on-secondary-container": "#5c647a",
+                    "on-primary": "#ffffff",
+                    "on-error-container": "#93000a",
+                    "on-error": "#ffffff",
+                    "secondary": "#565e74",
+                    "secondary-fixed-dim": "#bec6e0",
+                    "error-container": "#ffdad6",
+                    "on-surface": "#0b1c30",
+                    "on-primary-fixed-variant": "#3323cc",
+                    "on-background": "#0b1c30",
+                    "on-tertiary-container": "#ffd2be",
+                    "error": "#ba1a1a",
+                    "tertiary": "#7e3000",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-variant": "#d3e4fe",
+                    "primary-fixed-dim": "#c3c0ff",
+                    "surface-tint": "#4d44e3",
+                    "on-tertiary-fixed-variant": "#7b2f00",
+                    "tertiary-container": "#a44100",
+                    "surface-container-highest": "#d3e4fe",
+                    "on-surface-variant": "#464555",
+                    "inverse-on-surface": "#eaf1ff",
+                    "primary": "#3525cd",
+                    "on-secondary": "#ffffff",
+                    "primary-fixed": "#e2dfff",
+                    "surface-dim": "#cbdbf5",
+                    "secondary-fixed": "#dae2fd",
+                    "on-secondary-fixed-variant": "#3f465c",
+                    "surface": "#f8f9ff",
+                    "surface-container": "#e5eeff",
+                    "surface-container-low": "#eff4ff"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "spacing": {
+                    "unit": "4px",
+                    "margin-sm": "16px",
+                    "gutter": "24px",
+                    "panel-width": "320px",
+                    "margin-md": "32px",
+                    "container-max": "1440px"
+            },
+            "fontFamily": {
+                    "body-lg": ["Inter"],
+                    "label-md": ["Geist"],
+                    "headline-sm": ["Inter"],
+                    "headline-md": ["Inter"],
+                    "display-lg": ["Inter"],
+                    "body-md": ["Inter"],
+                    "code-md": ["Geist"]
+            },
+            "fontSize": {
+                    "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                    "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500"}],
+                    "headline-sm": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                    "headline-md": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "display-lg": ["36px", {"lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                    "code-md": ["13px", {"lineHeight": "20px", "fontWeight": "400"}]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .login-card {
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        }
+    </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md min-h-screen flex flex-col items-center justify-center p-margin-sm">
+<!-- Navigation suppression active for transactional screen as per Mandate -->
+<main class="w-full max-w-[440px] flex flex-col items-center">
+<!-- Brand Header -->
+<div class="mb-gutter text-center">
+<div class="inline-flex items-center justify-center w-12 h-12 bg-primary rounded-xl mb-unit">
+<span class="material-symbols-outlined text-on-primary" style="font-variation-settings: 'FILL' 1;">science</span>
+</div>
+<h1 class="font-headline-md text-headline-md text-primary mt-unit">Lexio</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-unit">The Professional LLM Orchestration Platform</p>
+</div>
+<!-- Login Card -->
+<div class="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-margin-md login-card">
+<form action="#" class="space-y-gutter" onsubmit="event.preventDefault();">
+<!-- Email Field -->
+<div class="space-y-unit">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="email">Email Address</label>
+<input class="w-full h-11 px-margin-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-body-md focus:ring-2 focus:ring-primary-container focus:border-primary outline-none transition-all duration-200" id="email" name="email" placeholder="name@company.com" required="" type="email"/>
+</div>
+<!-- Password Field -->
+<div class="space-y-unit">
+<div class="flex justify-between items-center">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="password">Password</label>
+<a class="font-label-md text-label-md text-primary hover:underline transition-all" href="#">Forgot password?</a>
+</div>
+<div class="relative">
+<input class="w-full h-11 px-margin-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-body-md focus:ring-2 focus:ring-primary-container focus:border-primary outline-none transition-all duration-200" id="password" name="password" placeholder="••••••••" required="" type="password"/>
+</div>
+</div>
+<!-- Sign In Button -->
+<button class="w-full h-11 bg-primary text-on-primary font-headline-sm text-label-md rounded-lg hover:bg-primary-container transition-all duration-200 flex items-center justify-center gap-unit" type="submit">
+                    Sign In
+                    <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+<!-- Divider -->
+<div class="relative flex items-center py-unit">
+<div class="flex-grow border-t border-outline-variant"></div>
+<span class="flex-shrink mx-4 font-label-md text-label-md text-on-surface-variant">OR CONTINUE WITH</span>
+<div class="flex-grow border-t border-outline-variant"></div>
+</div>
+<!-- Social Logins -->
+<div class="grid grid-cols-2 gap-margin-sm">
+<button class="flex items-center justify-center h-11 border border-outline-variant rounded-lg hover:bg-surface-container-low transition-all duration-200 gap-unit font-body-md text-on-surface-variant" type="button">
+<img alt="Google" class="w-4 h-4" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBK15sTbra_4oSgnxj-Suay38fY3IinGMz1dm8pfzGwKQLM95L9I74fZc6UyTb_Rs_j4zpwZz7VeiW0KDoUNXrbR-3O-8MJoFisaVWqASAB78px7fJdXsjp27UI66CujnvaXPxaU8EWSWx4fkqS60qNEbAO5u2_ZepawNNrs1M1SvpfPag43D-Z_C5oDK8vhHLjnK-RzO8F1HNipuGCpiximE37H2iIQO12XWqQDFKxm3KtZUcjM1zDfHuDrV-yk4kRaB_Zmts-rb8"/>
+                        Google
+                    </button>
+<button class="flex items-center justify-center h-11 border border-outline-variant rounded-lg hover:bg-surface-container-low transition-all duration-200 gap-unit font-body-md text-on-surface-variant" type="button">
+<svg class="w-4 h-4 fill-current" viewbox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg>
+                        GitHub
+                    </button>
+</div>
+</form>
+</div>
+<!-- Footer Links -->
+<footer class="mt-margin-md w-full flex justify-between items-center">
+<span class="font-label-md text-label-md text-on-surface-variant">© 2024 Lexio Inc.</span>
+<div class="flex gap-margin-sm">
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" href="#">Privacy Policy</a>
+<a class="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors" href="#">Terms of Service</a>
+</div>
+</footer>
+</main>
+<!-- Ambient Micro-Interaction Script -->
+<script>
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('focus', () => {
+                input.parentElement.querySelector('label').classList.replace('text-on-surface-variant', 'text-primary');
+            });
+            input.addEventListener('blur', () => {
+                input.parentElement.querySelector('label').classList.replace('text-primary', 'text-on-surface-variant');
+            });
+        });
+
+        // Subtle parallax effect on the background based on mouse movement
+        document.body.addEventListener('mousemove', (e) => {
+            const x = (e.clientX / window.innerWidth - 0.5) * 10;
+            const y = (e.clientY / window.innerHeight - 0.5) * 10;
+            document.querySelector('.login-card').style.transform = `translate(${x/2}px, ${y/2}px)`;
+        });
+    </script>
+</body></html>

@@ -110,6 +110,7 @@ class LexioClient:
         cache_max_age: int = DEFAULT_CACHE_MAX_AGE,
         entitlement_ttl: float = DEFAULT_ENTITLEMENT_TTL,
         timeout: float = DEFAULT_TIMEOUT,
+        byok_keys: dict[str, str] | None = None,
     ):
         key = api_key or os.environ.get("LEXIO_API_KEY")
         if not key:
@@ -121,6 +122,7 @@ class LexioClient:
         self._entitlement_ttl = entitlement_ttl
         self._cached_entitlement: EntitlementStatus | None = None
         self._entitlement_cached_at: float = 0.0
+        self._byok_keys: dict[str, str] = byok_keys or {}
         self._http = httpx.Client(
             timeout=timeout,
             headers={
@@ -253,6 +255,7 @@ class LexioClient:
         )
 
     def run_tests(self, config: RunTestsConfig) -> TestRunResult:
+        merged_byok = {**self._byok_keys, **(config.byok_keys or {})}
         body: dict[str, Any] = {
             "prompts": [
                 {
@@ -271,6 +274,8 @@ class LexioClient:
             "idempotency_key": config.idempotency_key,
             "max_estimated_cost_usd": config.max_estimated_cost_usd,
         }
+        if merged_byok:
+            body["byok_keys"] = merged_byok
         raw = self._request("POST", "/run-tests", body=body)
         return _parse_run_result(raw)
 
@@ -358,6 +363,7 @@ class AsyncLexioClient:
         cache_max_age: int = DEFAULT_CACHE_MAX_AGE,
         entitlement_ttl: float = DEFAULT_ENTITLEMENT_TTL,
         timeout: float = DEFAULT_TIMEOUT,
+        byok_keys: dict[str, str] | None = None,
     ):
         key = api_key or os.environ.get("LEXIO_API_KEY")
         if not key:
@@ -369,6 +375,7 @@ class AsyncLexioClient:
         self._entitlement_ttl = entitlement_ttl
         self._cached_entitlement: EntitlementStatus | None = None
         self._entitlement_cached_at: float = 0.0
+        self._byok_keys: dict[str, str] = byok_keys or {}
         self._pending_requests: dict[str, asyncio.Future] = {}
         self._http = httpx.AsyncClient(
             timeout=timeout,
@@ -513,6 +520,7 @@ class AsyncLexioClient:
         )
 
     async def run_tests(self, config: RunTestsConfig) -> TestRunResult:
+        merged_byok = {**self._byok_keys, **(config.byok_keys or {})}
         body: dict[str, Any] = {
             "prompts": [
                 {
@@ -531,6 +539,8 @@ class AsyncLexioClient:
             "idempotency_key": config.idempotency_key,
             "max_estimated_cost_usd": config.max_estimated_cost_usd,
         }
+        if merged_byok:
+            body["byok_keys"] = merged_byok
         raw = await self._request("POST", "/run-tests", body=body)
         return _parse_run_result(raw)
 

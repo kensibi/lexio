@@ -33,6 +33,7 @@ export class LexioClient {
   private readonly timeoutMs: number;
   private readonly cache: PromptCache | null;
   private readonly entitlementTtlMs: number;
+  private readonly byokKeys: Record<string, string>;
 
   private cachedEntitlement: EntitlementStatus | null = null;
   private entitlementCachedAt = 0;
@@ -46,6 +47,7 @@ export class LexioClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.cache = options.cache ? new PromptCache(options.cacheMaxAge ?? DEFAULT_CACHE_MAX_AGE) : null;
     this.entitlementTtlMs = options.entitlementTtlMs ?? DEFAULT_ENTITLEMENT_TTL_MS;
+    this.byokKeys = options.byokKeys ?? {};
   }
 
   // ── HTTP core ────────────────────────────────────────────────────────────
@@ -233,6 +235,7 @@ export class LexioClient {
   }
 
   async runTests(config: RunTestsConfig): Promise<TestRunResult> {
+    const mergedByokKeys = { ...this.byokKeys, ...(config.byokKeys ?? {}) };
     const body = {
       prompts: config.prompts.map((p) => ({
         slug: p.slug,
@@ -247,6 +250,7 @@ export class LexioClient {
       async: config.async ?? false,
       idempotency_key: config.idempotencyKey,
       max_estimated_cost_usd: config.maxEstimatedCostUsd,
+      ...(Object.keys(mergedByokKeys).length > 0 ? { byok_keys: mergedByokKeys } : {}),
     };
 
     const raw = await this.request<{
