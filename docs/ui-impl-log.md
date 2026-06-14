@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-06-14  
 **Frontend framework:** Next.js 16.2.7 (App Router, Turbopack)  
-**Deployed at:** https://frontend-theta-jade-85.vercel.app  
+**Deployed at:** https://lexio.studio  
 **Supabase project:** onrhakwmnrvaushraxfv  
 **Supabase custom domain:** https://app.lexio.studio
 

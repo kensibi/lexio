@@ -274,7 +274,7 @@ See `docs/pending_changes.md` for the full issue list. Key items:
 - `record-feedback` returning 400
 - SDK contract drift (listPrompts key, latest_version type, Python entitlement endpoint)
 - No Dockerfile, docker-compose, or local QStash/Redis substitute
-- No PR from `feature/initial` to `main`
+- PR #26 open: `feature/initial` → `main`
 
 ### Open constraints to keep in mind
 - `private.comparisons.created_by_api_key_id` is now nullable (platform users invoking via session JWT have no API key)
