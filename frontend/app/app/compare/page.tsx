@@ -246,11 +246,11 @@ export default function ComparePage() {
   }
 
   return (
-    <div className="flex h-full animate-fade-in bg-background" style={{ height: "calc(100vh - 56px)" }}>
+    <div className="flex flex-col md:flex-row animate-fade-in bg-background md:h-full" style={{ minHeight: "calc(100vh - 48px)" }}>
 
       {/* ── Left workbench panel ── */}
       <div
-        className="w-[320px] flex-shrink-0 flex flex-col border-r border-border/30 bg-layer-lowest shadow-2xl"
+        className="w-full md:w-[320px] md:flex-shrink-0 flex flex-col border-b md:border-b-0 md:border-r border-border/30 bg-layer-lowest shadow-2xl max-h-[60vh] md:max-h-none"
       >
         <div className="p-6 border-b border-border/20">
           <p className="text-[11px] font-bold uppercase tracking-[0.15em] mb-4 text-muted-foreground/60 flex items-center justify-between">
@@ -331,7 +331,7 @@ export default function ComparePage() {
       </div>
 
       {/* ── Right results area ── */}
-      <div className="flex-1 overflow-x-auto overflow-y-auto p-8 bg-background relative custom-scrollbar">
+      <div className="flex-1 overflow-x-auto overflow-y-auto p-4 md:p-8 bg-background relative custom-scrollbar">
         {!showResults ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <div className="w-20 h-20 rounded-3xl flex items-center justify-center mb-6 bg-layer-low border border-border/20 shadow-inner">

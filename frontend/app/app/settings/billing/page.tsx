@@ -85,7 +85,7 @@ export default function BillingPage() {
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
             { label: "Tokens this month", used: fmtK(totalTokens), limit: fmtK(tokenLimit), pct: tokenPct },
             { label: "Prompts", used: String(promptCount), limit: "", pct: 0 },
@@ -106,7 +106,7 @@ export default function BillingPage() {
         <div className="px-4 py-2.5 border-b" style={{ borderColor: "#2d2d2d" }}>
           <h3 className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>Plan Availability</h3>
         </div>
-        <div className="grid grid-cols-3 divide-x" style={{ borderColor: "#2d2d2d" }}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x" style={{ borderColor: "#2d2d2d" }}>
           {PLANS.map(p => (
             <div key={p.id} className="p-5" style={p.id === plan ? { background: "rgba(59,130,246,0.06)" } : {}}>
               <div className="flex items-center justify-between mb-1">
