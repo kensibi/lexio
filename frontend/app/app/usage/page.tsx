@@ -151,21 +151,21 @@ export default function UsagePage() {
       )}
 
       <div className="card-base">
-        <div className="px-4 py-2.5 border-b border-[#2f2f2f]">
-          <h3 className="text-[12px] font-semibold text-[#d4d4d8]">Rate Limit Status</h3>
-          <p className="text-[10px] text-[#9ca3af] mt-0.5">Per-minute and per-day counters are enforced server-side and not exposed via the API.</p>
+        <div className="px-4 py-2.5 border-b" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+          <h3 className="text-[12px] font-semibold text-[#d0d0f0]">Rate Limit Status</h3>
+          <p className="text-[10px] text-[#7878a0] mt-0.5">Per-minute and per-day counters are enforced server-side and not exposed via the API.</p>
         </div>
         <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           {rateLimits.map(r => (
             <div key={r.label}>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[12px] text-[#374151]">{r.label}</span>
-                <span className="text-[11px] text-[#6b7280]">{fmtK(r.used)} / {fmtK(r.limit)}</span>
+                <span className="text-[12px] text-[#7878a0]">{r.label}</span>
+                <span className="text-[11px] text-[#7878a0]">{fmtK(r.used)} / {fmtK(r.limit)}</span>
               </div>
-              <div className="w-full bg-[#2a2a2a] rounded-full h-2">
-                <div className="bg-[#3b82f6] h-2 rounded-full" style={{ width: `${r.pct}%` }} />
+              <div className="w-full rounded-full h-2" style={{ background: "rgba(255,255,255,0.06)" }}>
+                <div className="bg-[#8b5cf6] h-2 rounded-full" style={{ width: `${r.pct}%` }} />
               </div>
-              <p className="text-[10px] text-[#9ca3af] mt-1">Resets: {r.reset}</p>
+              <p className="text-[10px] text-[#7878a0] mt-1">Resets: {r.reset}</p>
             </div>
           ))}
         </div>
