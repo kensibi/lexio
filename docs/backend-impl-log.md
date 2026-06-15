@@ -3,7 +3,8 @@
 **Project:** Lexio — LLM Prompt Comparison Platform  
 **Branch:** feature/initial  
 **Last verified:** 2026-06-14  
-**Local stack status:** 28 migrations applied; production Supabase project active at `onrhakwmnrvaushraxfv`.
+**Local stack status:** 28 migrations applied; production Supabase project active at `onrhakwmnrvaushraxfv`.  
+**Custom domain:** https://app.lexio.studio
 
 ---
 
@@ -271,7 +272,7 @@ See `docs/pending_changes.md` for the full issue list. Key items:
 - `record-feedback` returning 400
 - SDK contract drift (listPrompts key, latest_version type, Python entitlement endpoint)
 - No Dockerfile, docker-compose, or local QStash/Redis substitute
-- No PR from `feature/initial` to `main`
+- PR #26 open: `feature/initial` → `main`
 
 ### Open constraints to keep in mind
 - `private.comparisons.created_by_api_key_id` is now nullable (platform users invoking via session JWT have no API key)

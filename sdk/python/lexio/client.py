@@ -32,7 +32,7 @@ from .models import (
 )
 from .retry import with_retry, async_with_retry
 
-DEFAULT_BASE_URL = "https://api.lexio.dev/functions/v1"
+DEFAULT_BASE_URL = "https://app.lexio.studio/functions/v1"
 DEFAULT_CACHE_MAX_AGE = 300
 DEFAULT_ENTITLEMENT_TTL = 60.0
 DEFAULT_TIMEOUT = 30.0

@@ -62,6 +62,21 @@
 ### 14. BYOK inline keys not supported on async `run-tests` path
 - When `run-tests` falls back to async (>4 invocations), it enqueues to QStash without the `byok_keys` payload. `run-comparison` (QStash consumer) has no mechanism to receive inline keys, so per-call BYOK only works on the sync path.
 - **Workaround:** Register provider keys via the dashboard (Settings → Provider Keys) for async runs.
+### 17. Use Supabase Vault for BYOK provider keys
+- Replace the current encrypted column approach with `supabase_vault` (`vault.secrets`) for storing provider credentials.
+- Gives Postgres-native encryption (pgsodium/libsodium), key rotation, and audit logging without custom encrypt/decrypt logic.
+- **Action:** Enable Vault extension, migrate existing BYOK rows to `vault.secrets`, update `manage-provider-key` to read/write via vault, remove manual encryption columns.
+
+### 18. End-to-end testing
+- No automated E2E coverage of the full user flow (sign up → create prompt → run tests → view results).
+- Playwright smoke test exists (`frontend/e2e/lexio-smoke.spec.ts`) but is not wired to CI and currently fails.
+- **Action:** Fix smoke test, add it to GitHub Actions on PR, extend to cover BYOK key management and eval pipeline.
+
+### 19. SDK polish to production readiness
+- Both Python and TypeScript SDKs need: versioned releases, changelog, full docstrings/JSDoc, input validation with clear error messages, and retry/timeout configuration exposed to callers.
+- README examples need to reflect `app.lexio.studio` base URL and current API contracts.
+- **Action:** Audit public API surface, write docs, publish `0.1.0` to npm and PyPI once prerequisites in §15 are met.
+
 ---
 
 ## SOC 1 / SOC 2 Compliance Requirements

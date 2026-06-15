@@ -2,8 +2,9 @@
 
 **Last updated:** 2026-06-14  
 **Frontend framework:** Next.js 16.2.7 (App Router, Turbopack)  
-**Deployed at:** https://frontend-theta-jade-85.vercel.app  
-**Supabase project:** onrhakwmnrvaushraxfv
+**Deployed at:** https://lexio.studio  
+**Supabase project:** onrhakwmnrvaushraxfv  
+**Supabase custom domain:** https://app.lexio.studio
 
 ---
 
@@ -131,7 +132,7 @@ All views enforce org-scoping via `auth.jwt() -> 'app_metadata' ->> 'organisatio
 - ~~**BYOK key management**~~ — ✅ Implemented: `/app/settings/provider-keys` page added (2026-06-14)
 - **Webhook config** — no UI for managing outbound webhooks
 - **SDK page** — not yet built
-- **Vanity URL** — edge functions still served from `supabase.co` URLs
+- ~~**Vanity URL**~~ — ✅ Custom domain live: `https://app.lexio.studio` (2026-06-14)
 
 ## Changes Applied (2026-06-14)
 

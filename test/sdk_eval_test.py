@@ -11,7 +11,7 @@ import os
 
 API_KEY  = os.environ.get("LEXIO_API_KEY", "")
 JWT      = os.environ.get("LEXIO_JWT", "")
-BASE_URL = os.environ.get("LEXIO_BASE_URL", "https://onrhakwmnrvaushraxfv.supabase.co/functions/v1")
+BASE_URL = os.environ.get("LEXIO_BASE_URL", "https://app.lexio.studio/functions/v1")
 
 if not API_KEY or not JWT:
     print("Error: set LEXIO_API_KEY and LEXIO_JWT env vars before running.")
