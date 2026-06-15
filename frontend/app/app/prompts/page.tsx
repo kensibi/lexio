@@ -39,14 +39,14 @@ export default function PromptsPage() {
   return (
     <div className="p-6 animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
           <h1 className="text-[20px] font-light tracking-tight" style={{ color: "#f0f0f0" }}>Prompts</h1>
           <p className="text-[12px] mt-0.5" style={{ color: "#606060" }}>Manage and version your prompt library</p>
         </div>
         <Link
           href="/app/prompts/new"
-          className="flex items-center gap-1.5 h-8 px-4 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
+          className="flex items-center gap-1.5 h-8 px-4 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90 self-start sm:self-auto"
           style={{ background: "#3b82f6" }}
         >
           <Plus className="w-3.5 h-3.5" /> New Prompt
@@ -55,10 +55,10 @@ export default function PromptsPage() {
 
       {/* Filters */}
       <div
-        className="flex items-center gap-3 p-3 rounded-xl border mb-5"
+        className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border mb-5"
         style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}
       >
-        <div className="relative flex-1 max-w-xs">
+        <div className="relative flex-1 sm:max-w-xs">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: "#404040" }} />
           <Input
             value={search}
@@ -86,7 +86,7 @@ export default function PromptsPage() {
             ))}
           </div>
         )}
-        <span className="ml-auto text-[11px] tabular-nums" style={{ color: "#404040" }}>
+        <span className="sm:ml-auto text-[11px] tabular-nums" style={{ color: "#404040" }}>
           {filtered.length} prompt{filtered.length !== 1 ? "s" : ""}
         </span>
       </div>
@@ -191,7 +191,7 @@ export default function PromptsPage() {
       )}
 
       {!loading && filtered.length > 0 && (
-        <div className="mt-6 rounded-xl border overflow-hidden" style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}>
+        <div className="mt-6 rounded-xl border overflow-x-auto" style={{ background: "#1e1e1e", borderColor: "#2d2d2d" }}>
           <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: "#2d2d2d" }}>
             <div className="flex items-center gap-2">
               <h2 className="text-[13px] font-medium" style={{ color: "#e0e0e0" }}>Recent Executions</h2>

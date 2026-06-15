@@ -72,7 +72,7 @@ export default function UsagePage() {
         }
       />
 
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
           { label: "Total tokens",   value: totalTokens > 0 ? fmtK(totalTokens) : "—",     sub: "this month" },
           { label: "Total cost",     value: `$${totalCost.toFixed(2)}`,                      sub: "this month" },
@@ -155,7 +155,7 @@ export default function UsagePage() {
           <h3 className="text-[12px] font-semibold text-[#d4d4d8]">Rate Limit Status</h3>
           <p className="text-[10px] text-[#9ca3af] mt-0.5">Per-minute and per-day counters are enforced server-side and not exposed via the API.</p>
         </div>
-        <div className="p-4 grid grid-cols-2 gap-4">
+        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           {rateLimits.map(r => (
             <div key={r.label}>
               <div className="flex items-center justify-between mb-1.5">

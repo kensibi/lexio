@@ -100,9 +100,9 @@ export default function PromptDetailPage() {
 
       {error && <div className="mb-4 px-4 py-2.5 rounded border border-[#4a2020] bg-[#2a1a1a] text-[12px] text-[#cc4b4b]">{error}</div>}
 
-      <div className="flex gap-5">
+      <div className="flex flex-col lg:flex-row gap-5">
         {/* Version list */}
-        <div className="w-[200px] flex-shrink-0">
+        <div className="w-full lg:w-[200px] lg:flex-shrink-0">
           <div className="card-base">
             <div className="px-3 py-2.5 border-b border-[#2d2d2d]">
               <h3 className="text-[11px] font-semibold text-[#606060] uppercase tracking-wide">Versions</h3>
@@ -110,18 +110,18 @@ export default function PromptDetailPage() {
             {versions.length === 0 ? (
               <div className="px-3 py-4 text-center text-[11px] text-[#606060]">No versions yet</div>
             ) : (
-              <div className="divide-y divide-[#2a2a2a]">
+              <div className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible divide-x lg:divide-x-0 lg:divide-y divide-[#2a2a2a]">
                 {versions.map(v => (
                   <button
                     key={v.id}
                     onClick={() => setSelected(v)}
-                    className={`w-full text-left px-3 py-2.5 hover:bg-[#222222] transition-colors ${selected?.id === v.id ? "bg-[#1a2433]" : ""}`}
+                    className={`flex-shrink-0 lg:flex-shrink text-left px-3 py-2.5 hover:bg-[#222222] transition-colors ${selected?.id === v.id ? "bg-[#1a2433]" : ""}`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-medium text-[#e0e0e0]">v{v.version_number}</span>
                       {v.is_stable && <span className="text-[9px] text-[#3b82f6] bg-[#0d1b3e] px-1.5 py-0.5 rounded">stable</span>}
                     </div>
-                    <p className="text-[10px] text-[#606060] mt-0.5">{v.label}</p>
+                    <p className="text-[10px] text-[#606060] mt-0.5 whitespace-nowrap">{v.label}</p>
                   </button>
                 ))}
               </div>
@@ -166,7 +166,7 @@ export default function PromptDetailPage() {
         </div>
 
         {/* Actions */}
-        <div className="w-[160px] flex-shrink-0 space-y-2">
+        <div className="w-full lg:w-[160px] lg:flex-shrink-0 flex flex-row flex-wrap gap-2 lg:flex-col lg:space-y-2 lg:gap-0">
           {selected && !selected.is_stable && (
             <Button onClick={() => handlePromote(selected.id)} disabled={promoting} className="w-full h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white gap-1.5 justify-start">
               <Star className="w-3.5 h-3.5" /> {promoting ? "Promoting…" : "Promote Stable"}
@@ -178,16 +178,14 @@ export default function PromptDetailPage() {
           <Button onClick={() => router.push("/app/compare")} variant="outline" className="w-full h-8 text-[12px] border-[#2d2d2d] gap-1.5 justify-start">
             <GitCompare className="w-3.5 h-3.5" /> Compare
           </Button>
-          <div className="pt-2 border-t border-[#2d2d2d]">
-            <Button
-              onClick={handleDelete}
-              disabled={deleting || !prompt}
-              variant="outline"
-              className="w-full h-8 text-[12px] border-[#4a2020] text-[#cc4b4b] hover:bg-[#2a1a1a] gap-1.5 justify-start"
-            >
-              <Trash2 className="w-3.5 h-3.5" /> {deleting ? "Deleting..." : "Delete"}
-            </Button>
-          </div>
+          <Button
+            onClick={handleDelete}
+            disabled={deleting || !prompt}
+            variant="outline"
+            className="h-8 text-[12px] border-[#4a2020] text-[#cc4b4b] hover:bg-[#2a1a1a] gap-1.5 justify-start lg:mt-2 lg:border-t-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> {deleting ? "Deleting..." : "Delete"}
+          </Button>
         </div>
       </div>
     </div>

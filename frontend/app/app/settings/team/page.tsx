@@ -95,7 +95,7 @@ export default function TeamPage() {
 
       {error && <p className="mb-4 text-[12px] px-3 py-2 rounded" style={{ color: "#cc4b4b", background: "rgba(204,75,75,0.08)" }}>{error}</p>}
 
-      <div className="card-base overflow-hidden">
+      <div className="card-base overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />

@@ -95,7 +95,7 @@ export default function ProviderKeysPage() {
         </p>
       )}
 
-      <div className="card-base overflow-hidden">
+      <div className="card-base overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />

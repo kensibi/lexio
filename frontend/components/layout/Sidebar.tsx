@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
-  Key, Webhook, Users, CreditCard, ExternalLink,
-  LogOut, ChevronDown, ShieldCheck, BookOpen,
+  Key, Webhook, Users, CreditCard,
+  LogOut, ChevronDown, ShieldCheck, BookOpen, X,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
@@ -50,9 +50,11 @@ interface SidebarProps {
   plan: Plan;
   userEmail: string;
   userInitials: string;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
-export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps) {
+export function Sidebar({ orgName, plan, userEmail, userInitials, isOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
@@ -71,11 +73,18 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
 
   return (
     <aside
-      className="fixed inset-y-0 left-0 flex flex-col w-[240px] z-50 border-r bg-sidebar border-sidebar-border"
+      className={`fixed inset-y-0 left-0 flex flex-col w-[240px] z-50 border-r bg-sidebar border-sidebar-border transition-transform duration-300 ease-in-out md:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}
     >
       {/* Logo */}
-      <div className="h-14 flex items-center px-6 border-b border-sidebar-border/50">
+      <div className="h-14 flex items-center justify-between px-6 border-b border-sidebar-border/50">
         <LexioLogo size="md" />
+        <button
+          onClick={onClose}
+          className="md:hidden p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
+          aria-label="Close menu"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Org switcher */}
@@ -118,9 +127,10 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={onClose}
                     className={`nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium group ${
-                      active 
-                        ? "bg-primary/10 text-primary border border-primary/20" 
+                      active
+                        ? "bg-primary/10 text-primary border border-primary/20"
                         : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground border border-transparent"
                     }`}
                   >
@@ -146,9 +156,10 @@ export function Sidebar({ orgName, plan, userEmail, userInitials }: SidebarProps
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={onClose}
                     className={`nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium group ${
-                      active 
-                        ? "bg-primary/10 text-primary border border-primary/20" 
+                      active
+                        ? "bg-primary/10 text-primary border border-primary/20"
                         : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground border border-transparent"
                     }`}
                   >

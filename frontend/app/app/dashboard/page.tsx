@@ -44,23 +44,23 @@ export default async function DashboardPage() {
   const hasRecentFailure = recent[0]?.status === "failed";
 
   return (
-    <div className="p-8 animate-fade-in max-w-7xl mx-auto">
+    <div className="p-4 sm:p-8 animate-fade-in max-w-7xl mx-auto">
       {/* Page title */}
-      <div className="flex items-end justify-between mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
           <p className="text-[14px] mt-1 text-muted-foreground">System performance and recent activity</p>
         </div>
         <Link
           href="/app/compare"
-          className="flex items-center gap-2 h-10 px-5 rounded-lg text-[13px] font-bold text-primary-foreground bg-primary shadow-lg shadow-primary/10 transition-all hover:opacity-90 active:scale-[0.98]"
+          className="flex items-center gap-2 h-10 px-5 rounded-lg text-[13px] font-bold text-primary-foreground bg-primary shadow-lg shadow-primary/10 transition-all hover:opacity-90 active:scale-[0.98] self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" /> New comparison
         </Link>
       </div>
 
       {/* Hero metrics */}
-      <div className="grid grid-cols-4 gap-4 mb-8 stagger">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 stagger">
         {metrics.map(m => {
           const Icon = m.icon;
           return (
