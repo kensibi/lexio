@@ -58,7 +58,7 @@ serve(async (req) => {
     const { return_url } = await req.json().catch(() => ({}));
     const portal = await stripePost("/billing_portal/sessions", {
       customer: customerId,
-      return_url: return_url ?? `${Deno.env.get("APP_URL") ?? "https://app.lexio.dev"}/settings/billing`,
+      return_url: return_url ?? `${Deno.env.get("APP_URL") ?? "https://app.lexio.studio"}/settings/billing`,
     }) as { url: string };
 
     return jsonResponse({ url: portal.url });
