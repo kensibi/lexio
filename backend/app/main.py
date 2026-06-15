@@ -1,0 +1,43 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+import redis.asyncio as aioredis
+
+from app.config import get_settings
+from app.db.worker import init_worker_pool, close_worker_pool
+from app.middleware.logging import RequestLoggingMiddleware
+from app.middleware.rate_limit import RateLimitMiddleware
+from app.routes.health import router as health_router
+from app.routes.sdk import router as sdk_router
+from app.routes.dashboard import router as dashboard_router
+from app.routes.webhooks.stripe import router as stripe_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    app.state.redis = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
+    app.state.settings = settings
+    if settings.DATABASE_URL:
+        await init_worker_pool(settings.DATABASE_URL)
+    yield
+    await app.state.redis.aclose()
+    await close_worker_pool()
+
+
+app = FastAPI(title="Lexio Backend", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(RateLimitMiddleware)
+
+app.include_router(health_router)
+app.include_router(sdk_router)
+app.include_router(dashboard_router)
+app.include_router(stripe_router)
+
+
+@app.exception_handler(Exception)
+async def generic_handler(request, exc):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=500, content={"error": "Internal server error"})

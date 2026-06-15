@@ -1,0 +1,193 @@
+"""ARQ job: run_comparison — port of supabase/functions/run-comparison."""
+from __future__ import annotations
+
+import time
+from typing import Any
+
+import httpx
+from supabase import create_client
+
+from app.config import get_settings
+
+
+def _supabase():
+    s = get_settings()
+    return create_client(s.SUPABASE_URL, s.SUPABASE_SERVICE_ROLE_KEY)
+
+
+async def _resolve_byok_key(org_id: str, provider: str) -> str | None:
+    """Return decrypted BYOK API key for this org+provider, or None."""
+    db = _supabase()
+    res = (
+        db.schema("private")
+        .from_("api_keys")
+        .select("byok_vault_secret_id, provider")
+        .eq("organisation_id", org_id)
+        .eq("byok_provider", provider)
+        .is_("revoked_at", "null")
+        .limit(1)
+        .execute()
+    )
+    rows = res.data or []
+    if not rows or not rows[0].get("byok_vault_secret_id"):
+        return None
+    secret_id = rows[0]["byok_vault_secret_id"]
+    rpc_res = db.rpc("byok_get_secret", {"secret_id": secret_id}).execute()
+    return (rpc_res.data or {}).get("secret")
+
+
+def _interpolate(template: str, variables: dict[str, Any]) -> str:
+    for k, v in variables.items():
+        template = template.replace("{{" + k + "}}", str(v))
+    return template
+
+
+async def _invoke_model(
+    invocation_url: str,
+    model_id: str,
+    api_key: str,
+    system_prompt: str | None,
+    user_prompt: str,
+    max_tokens: int = 2048,
+    temperature: float = 0.7,
+) -> dict[str, Any]:
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": user_prompt})
+
+    start = time.monotonic()
+    async with httpx.AsyncClient(timeout=120) as client:
+        resp = await client.post(
+            invocation_url,
+            json={
+                "model": model_id,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            },
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        )
+        resp.raise_for_status()
+    latency_ms = int((time.monotonic() - start) * 1000)
+    data = resp.json()
+    output_text = data["choices"][0]["message"]["content"]
+    input_tokens = data.get("usage", {}).get("prompt_tokens", 0)
+    output_tokens = data.get("usage", {}).get("completion_tokens", 0)
+    return {
+        "output_text": output_text,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "latency_ms": latency_ms,
+    }
+
+
+async def run_comparison(ctx: dict, comparison_id: str, result_ids: list[str]) -> dict:
+    """Fetch a comparison, invoke each model, write results, enqueue scoring."""
+    settings = get_settings()
+    db = _supabase()
+    private = db.schema("private")
+
+    # Load comparison
+    cmp_res = (
+        private.from_("comparisons")
+        .select(
+            "id, organisation_id, model_ids, raw_prompt_text, variable_values, "
+            "prompt_version_id, status, eval_criteria"
+        )
+        .eq("id", comparison_id)
+        .single()
+        .execute()
+    )
+    comparison = cmp_res.data
+    if not comparison:
+        return {"error": "comparison not found"}
+
+    if comparison["status"] in ("complete", "failed"):
+        return {"comparison_id": comparison_id, "status": comparison["status"]}
+
+    private.from_("comparisons").update({"status": "running"}).eq("id", comparison_id).execute()
+
+    # Resolve prompt text
+    system_prompt: str | None = None
+    user_prompt: str = comparison.get("raw_prompt_text") or ""
+    prompt_version_id: str | None = comparison.get("prompt_version_id")
+
+    if prompt_version_id:
+        pv_res = (
+            private.from_("prompt_versions")
+            .select("system_prompt, user_prompt_template")
+            .eq("id", prompt_version_id)
+            .single()
+            .execute()
+        )
+        pv = pv_res.data
+        if pv:
+            system_prompt = pv.get("system_prompt")
+            user_prompt = _interpolate(
+                pv.get("user_prompt_template") or "",
+                comparison.get("variable_values") or {},
+            )
+
+    # Load model configs
+    mc_res = (
+        private.from_("model_configurations")
+        .select("model_id, provider, invocation_url, input_cost_per_1k, output_cost_per_1k")
+        .eq("is_active", True)
+        .in_("model_id", comparison["model_ids"])
+        .execute()
+    )
+    models = {m["model_id"]: m for m in (mc_res.data or [])}
+
+    results = []
+    for model_id in comparison["model_ids"]:
+        model = models.get(model_id)
+        if not model:
+            continue
+        api_key = await _resolve_byok_key(comparison["organisation_id"], model["provider"]) or ""
+        try:
+            invoke_res = await _invoke_model(
+                model["invocation_url"],
+                model_id,
+                api_key,
+                system_prompt,
+                user_prompt,
+            )
+            cost_usd = (
+                invoke_res["input_tokens"] * model.get("input_cost_per_1k", 0) / 1000
+                + invoke_res["output_tokens"] * model.get("output_cost_per_1k", 0) / 1000
+            )
+            insert_res = (
+                private.from_("comparison_results")
+                .insert(
+                    {
+                        "comparison_id": comparison_id,
+                        "model_id": model_id,
+                        "output_text": invoke_res["output_text"],
+                        "input_tokens": invoke_res["input_tokens"],
+                        "output_tokens": invoke_res["output_tokens"],
+                        "latency_ms": invoke_res["latency_ms"],
+                        "cost_usd": cost_usd,
+                    }
+                )
+                .select("id")
+                .execute()
+            )
+            result_id = (insert_res.data or [{}])[0].get("id")
+            results.append({"model_id": model_id, "result_id": result_id, "status": "success"})
+
+            # Enqueue scoring
+            if result_id and ctx.get("redis"):
+                await ctx["redis"].enqueue_job(
+                    "score_outputs",
+                    result_id=result_id,
+                    comparison_id=comparison_id,
+                )
+        except Exception as exc:
+            results.append({"model_id": model_id, "status": "failed", "error": str(exc)})
+
+    any_ok = any(r["status"] == "success" for r in results)
+    final_status = "complete" if any_ok else "failed"
+    private.from_("comparisons").update({"status": final_status}).eq("id", comparison_id).execute()
+
+    return {"comparison_id": comparison_id, "status": final_status, "results": results}

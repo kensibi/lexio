@@ -1,0 +1,157 @@
+"""Dashboard routes: prompt CRUD."""
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from app.auth.dependencies import _service_client, _user_client, get_user_context
+from app.models.auth import UserContext
+
+router = APIRouter()
+
+
+class CreatePromptBody(BaseModel):
+    slug: str
+    name: str
+    description: str | None = None
+    tags: list[str] = []
+
+
+class UpdatePromptBody(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    tags: list[str] | None = None
+
+
+class CreateVersionBody(BaseModel):
+    user_prompt_template: str
+    system_prompt: str | None = None
+    label: str | None = None
+    variable_definitions: list[dict[str, Any]] = []
+
+
+@router.get("/prompts")
+async def list_prompts(
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _service_client()
+    result = (
+        db.schema("private")
+        .from_("prompts")
+        .select("id, slug, name, description, tags, created_at, deleted_at")
+        .eq("organisation_id", ctx.org_id)
+        .is_("deleted_at", "null")
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return {"data": result.data or [], "total": len(result.data or [])}
+
+
+@router.post("/prompts", status_code=201)
+async def create_prompt(
+    body: CreatePromptBody,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _user_client(ctx.jwt_token)
+    result = db.rpc("create_prompt", {
+        "p_slug": body.slug,
+        "p_name": body.name,
+        "p_description": body.description,
+    }).execute()
+    return {"id": result.data}
+
+
+@router.put("/prompts/{prompt_id}")
+async def update_prompt(
+    prompt_id: str,
+    body: UpdatePromptBody,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _user_client(ctx.jwt_token)
+    updates: dict[str, Any] = {}
+    if body.name is not None:
+        updates["p_name"] = body.name
+    if body.description is not None:
+        updates["p_description"] = body.description
+    if body.tags is not None:
+        updates["p_tags"] = body.tags
+    result = db.rpc("update_prompt", {"p_id": prompt_id, **updates}).execute()
+    return {"updated": True}
+
+
+@router.delete("/prompts/{prompt_id}")
+async def delete_prompt(
+    prompt_id: str,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _user_client(ctx.jwt_token)
+    result = db.rpc("delete_prompt", {"p_id": prompt_id}).execute()
+    return {"deleted": True}
+
+
+@router.post("/prompts/{prompt_id}/restore")
+async def restore_prompt(
+    prompt_id: str,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _user_client(ctx.jwt_token)
+    db.rpc("restore_prompt", {"p_id": prompt_id}).execute()
+    return {"restored": True}
+
+
+@router.get("/prompts/{prompt_id}/versions")
+async def list_versions(
+    prompt_id: str,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _service_client()
+    prompt_check = (
+        db.schema("private")
+        .from_("prompts")
+        .select("id")
+        .eq("id", prompt_id)
+        .eq("organisation_id", ctx.org_id)
+        .maybe_single()
+        .execute()
+    )
+    if not prompt_check.data:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    result = (
+        db.schema("private")
+        .from_("prompt_versions")
+        .select("id, version_number, label, is_stable, created_at")
+        .eq("prompt_id", prompt_id)
+        .order("version_number", desc=True)
+        .execute()
+    )
+    return {"data": result.data or []}
+
+
+@router.post("/prompts/{prompt_id}/versions", status_code=201)
+async def create_version(
+    prompt_id: str,
+    body: CreateVersionBody,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _user_client(ctx.jwt_token)
+    result = db.rpc("create_prompt_version", {
+        "p_prompt_id": prompt_id,
+        "p_user_prompt_template": body.user_prompt_template,
+        "p_system_prompt": body.system_prompt,
+        "p_label": body.label,
+        "p_variables": body.variable_definitions,
+    }).execute()
+    return {"id": result.data}
+
+
+@router.post("/prompts/{prompt_id}/versions/{version_id}/promote")
+async def promote_version(
+    prompt_id: str,
+    version_id: str,
+    ctx: Annotated[UserContext, Depends(get_user_context)],
+):
+    db = _user_client(ctx.jwt_token)
+    result = db.rpc("promote_version", {"p_version_id": version_id}).execute()
+    return {"promoted": True, "prompt_version_id": version_id}

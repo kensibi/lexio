@@ -319,3 +319,15 @@
 | Provider keys page swallowed load errors silently | 2026-06-14 — fixed: `loadError` state surfaced with plan-aware message |
 | BYOK unique index blocked remove → re-add of same provider | 2026-06-14 — fixed: index predicate extended to `WHERE byok_provider IS NOT NULL AND revoked_at IS NULL`; repair migration added as `20260614000300_fix_byok_index_active_only.sql` |
 | Duplicate migration version `20260614000200` (conflict with `expose_result_safety_fields`) | 2026-06-14 — fixed: BYOK repair migration renamed to `20260614000300` |
+
+## Completed (continued)
+
+| Item | Resolved |
+|---|---|
+| RLS not enabled on private tables — service role bypasses all access control | 2026-06-16 — migrations 20260616000100–000400 applied: audit_log, lexio_worker role, SECURITY DEFINER functions, RLS on all 16 private tables |
+| Supabase Edge Functions using service role for all writes | 2026-06-16 — replaced with SECURITY DEFINER RPCs in `api.*` schema; org_id extracted from JWT inside DB |
+| Python FastAPI backend missing | 2026-06-16 — `backend/` created: auth, evaluator, PAE, rate limiting, SDK routes, dashboard routes, ARQ jobs, Stripe webhook, 52 tests |
+| 30 Edge Functions ported to Python, obsolete ones removed | 2026-06-16 — 25 edge functions deleted; only `on-user-signup` remains |
+| Nginx + TLS on Oracle VM | 2026-06-16 — `api.lexio.studio` live on HTTPS, cert auto-renews via certbot timer |
+| Supabase service role key stored in `.env` on VM disk | 2026-06-16 — migrated to OCI Vault (Alexia); instance principal auth; `lexio-secrets.service` systemd unit fetches at boot |
+| `rotate-byok-master-key` edge function (obsolete after Vault migration) | 2026-06-16 — deleted; Supabase Vault handles key management natively |
