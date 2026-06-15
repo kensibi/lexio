@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
-  Key, Webhook, Users, CreditCard,
+  Key, Users, CreditCard,
   LogOut, ShieldCheck, BookOpen, X,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
@@ -33,7 +33,6 @@ const mainNav: NavItem[] = [
 const settingsNav: NavItem[] = [
   { href: "/app/settings/api-keys",      label: "API Keys",      icon: Key },
   { href: "/app/settings/provider-keys", label: "Provider Keys", icon: ShieldCheck },
-  { href: "/app/settings/webhooks",      label: "Webhooks",      icon: Webhook },
   { href: "/app/settings/team",          label: "Team",          icon: Users },
   { href: "/app/settings/billing",       label: "Billing",       icon: CreditCard },
 ];
