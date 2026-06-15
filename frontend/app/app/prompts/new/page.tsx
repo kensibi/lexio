@@ -99,40 +99,40 @@ export default function NewPromptPage() {
         <div className="w-[300px] flex-shrink-0 space-y-4 overflow-y-auto">
           <div className="card-base p-4 space-y-4">
             <div>
-              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Name</Label>
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#7878a0" }}>Name</Label>
               <Input value={name} onChange={e => setName(e.target.value)} placeholder="Customer Support"
-                className="h-8 text-[12px]" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
+                className="h-8 text-[12px]" style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.06)", color: "#d0d0f0" }} />
             </div>
             <div>
-              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Slug</Label>
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#7878a0" }}>Slug</Label>
               <Input value={slug} onChange={e => { setManualSlug(e.target.value); setSlugManual(true); }} placeholder="customer-support"
-                className="h-8 text-[11px] font-mono" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
-              <p className="text-[10px] mt-1" style={{ color: "#606060" }}>Used in SDK: <code className="font-mono">lexio.get(&quot;{slug || "your-slug"}&quot;)</code></p>
+                className="h-8 text-[11px] font-mono" style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.06)", color: "#d0d0f0" }} />
+              <p className="text-[10px] mt-1" style={{ color: "#606080" }}>Used in SDK: <code className="font-mono">lexio.get(&quot;{slug || "your-slug"}&quot;)</code></p>
             </div>
             <div>
-              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Description</Label>
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#7878a0" }}>Description</Label>
               <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="What does this prompt do?"
-                className="text-[12px] resize-none" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} rows={3} />
+                className="text-[12px] resize-none" style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.06)", color: "#d0d0f0" }} rows={3} />
             </div>
             <div>
-              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#a0a0a0" }}>Tags</Label>
+              <Label className="text-[12px] font-medium mb-1.5 block" style={{ color: "#7878a0" }}>Tags</Label>
               <div className="flex flex-wrap gap-1 mb-1.5">
                 {tags.map(t => (
-                  <span key={t} className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px]" style={{ background: "#2a2a2a", color: "#c0c0c0" }}>
+                  <span key={t} className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px]" style={{ background: "rgba(255,255,255,0.04)", color: "#c0c0e0" }}>
                     {t}
-                    <button onClick={() => setTags(tags.filter(x => x !== t))}><X className="w-2.5 h-2.5" style={{ color: "#606060" }} /></button>
+                    <button onClick={() => setTags(tags.filter(x => x !== t))}><X className="w-2.5 h-2.5" style={{ color: "#606080" }} /></button>
                   </span>
                 ))}
               </div>
               <Input value={tagsInput} onChange={e => setTagsInput(e.target.value)} onKeyDown={addTag} placeholder="Type tag and press Enter"
-                className="h-8 text-[12px]" style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }} />
+                className="h-8 text-[12px]" style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.06)", color: "#d0d0f0" }} />
             </div>
           </div>
 
           <div className="card-base overflow-hidden">
-            <div className="px-4 py-2.5 border-b flex items-center justify-between" style={{ borderColor: "#2d2d2d" }}>
-              <h3 className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>Variables</h3>
-              <span className="text-[10px]" style={{ color: "#606060" }}>{variables.length} detected</span>
+            <div className="px-4 py-2.5 border-b flex items-center justify-between" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+              <h3 className="text-[12px] font-semibold" style={{ color: "#d0d0f0" }}>Variables</h3>
+              <span className="text-[10px]" style={{ color: "#606080" }}>{variables.length} detected</span>
             </div>
             <VariableSidebar variables={variables} onChange={setUserVariableOverrides} />
           </div>
@@ -140,9 +140,9 @@ export default function NewPromptPage() {
 
         <div className="flex-1 flex flex-col min-w-0 space-y-3">
           <div className="card-base flex flex-col">
-            <button onClick={() => setSystemCollapsed(!systemCollapsed)} className="flex items-center justify-between px-4 py-2.5 border-b transition-colors hover:bg-[#242424]" style={{ borderColor: "#2d2d2d" }}>
-              <span className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>System Prompt</span>
-              <div className="flex items-center gap-1 text-[10px]" style={{ color: "#606060" }}>
+            <button onClick={() => setSystemCollapsed(!systemCollapsed)} className="flex items-center justify-between px-4 py-2.5 border-b transition-colors hover:bg-white/[0.04]" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+              <span className="text-[12px] font-semibold" style={{ color: "#d0d0f0" }}>System Prompt</span>
+              <div className="flex items-center gap-1 text-[10px]" style={{ color: "#606080" }}>
                 <span>optional</span>
                 {systemCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
               </div>
@@ -155,20 +155,20 @@ export default function NewPromptPage() {
           </div>
 
           <div className="card-base flex flex-col flex-1">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b" style={{ borderColor: "#2d2d2d" }}>
-              <span className="text-[12px] font-semibold" style={{ color: "#e0e0e0" }}>User Prompt</span>
-              <span className="text-[10px]" style={{ color: "#606060" }}>Use {"{{variable}}"} for dynamic values</span>
+            <div className="flex items-center justify-between px-4 py-2.5 border-b" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+              <span className="text-[12px] font-semibold" style={{ color: "#d0d0f0" }}>User Prompt</span>
+              <span className="text-[10px]" style={{ color: "#606080" }}>Use {"{{variable}}"} for dynamic values</span>
             </div>
             <div className="p-3 flex-1">
               <PromptEditor value={userPrompt} onChange={setUserPrompt} placeholder={"Help me with {{task}}. Context: {{context}}"} minHeight={240} />
             </div>
-            <div className="px-4 py-2 border-t flex items-center justify-between" style={{ borderColor: "#2d2d2d" }}>
-              <span className="text-[10px]" style={{ color: "#606060" }}>
+            <div className="px-4 py-2 border-t flex items-center justify-between" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+              <span className="text-[10px]" style={{ color: "#606080" }}>
                 {charCount.toLocaleString()} chars · ~{estTokens.toLocaleString()} tokens
               </span>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => router.back()} className="h-7 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>Cancel</Button>
-                <Button onClick={handleSave} disabled={saving || !name || !userPrompt} className="h-7 text-[12px] text-white" style={{ background: "#3b82f6" }}>
+                <Button variant="outline" onClick={() => router.back()} className="h-7 text-[12px]" style={{ borderColor: "rgba(255,255,255,0.06)", color: "#c0c0e0" }}>Cancel</Button>
+                <Button onClick={handleSave} disabled={saving || !name || !userPrompt} className="h-7 text-[12px] text-white" style={{ background: "#8b5cf6" }}>
                   {saving ? "Saving…" : "Save as Draft"}
                 </Button>
               </div>

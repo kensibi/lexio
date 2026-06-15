@@ -5,7 +5,7 @@ interface SparklineProps {
   color?: string;
 }
 
-export function Sparkline({ values, width = 48, height = 18, color = "#3b82f6" }: SparklineProps) {
+export function Sparkline({ values, width = 48, height = 18, color = "#8b5cf6" }: SparklineProps) {
   if (values.length < 2) return null;
   const min = Math.min(...values);
   const max = Math.max(...values);

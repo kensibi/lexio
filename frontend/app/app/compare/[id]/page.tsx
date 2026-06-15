@@ -195,7 +195,7 @@ export default function CompareDetailPage() {
       ) : (
         <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${results.length}, minmax(0, 1fr))` }}>
           {results.map(r => (
-            <div key={r.id} className={`card-base overflow-hidden ${r.id === best?.id ? "ring-2 ring-[#3b82f6]" : ""}`}>
+            <div key={r.id} className={`card-base overflow-hidden ${r.id === best?.id ? "ring-2 ring-[#8b5cf6]" : ""}`}>
               <div className="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between">
                 <div>
                   <p className="text-[12px] font-semibold text-[#d0d0f0]">{r.model_id}</p>
@@ -286,7 +286,7 @@ export default function CompareDetailPage() {
 
                   <p className="text-[12px] text-[#7878a0] italic">{s.rationale}</p>
 
-                  <div className="bg-[#0a0a0a] rounded p-3">
+                  <div className="bg-[#05060c] rounded p-3">
                     <pre className="text-[11px] font-mono text-[#d0d0f0] whitespace-pre-wrap">{s.revised_prompt_text}</pre>
                   </div>
 

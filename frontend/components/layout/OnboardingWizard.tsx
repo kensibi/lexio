@@ -64,28 +64,28 @@ export function OnboardingWizard() {
     >
       <div
         className="w-full max-w-[440px] rounded-2xl overflow-hidden shadow-2xl"
-        style={{ background: "#1f1f1f", border: "1px solid #2f2f2f" }}
+        style={{ background: "#0e0f1a", border: "1px solid rgba(255,255,255,0.06)" }}
       >
         {/* Header */}
         <div className="px-7 pt-7 pb-5">
           <div className="flex items-center justify-between mb-6">
             <LexioLogo size="sm" />
-            <button onClick={dismiss} className="text-[11px] transition-colors hover:opacity-70" style={{ color: "#52525b" }}>
+            <button onClick={dismiss} className="text-[11px] transition-colors hover:opacity-70" style={{ color: "#7878a0" }}>
               Skip setup
             </button>
           </div>
 
           <div
             className="w-11 h-11 rounded-xl flex items-center justify-center mb-4"
-            style={{ background: "rgba(59,130,246,0.12)" }}
+            style={{ background: "rgba(139,92,246,0.12)" }}
           >
-            <Icon className="w-5 h-5" style={{ color: "#3b82f6" }} />
+            <Icon className="w-5 h-5" style={{ color: "#8b5cf6" }} />
           </div>
 
-          <h2 className="text-[18px] font-semibold mb-2" style={{ color: "#ededed" }}>
+          <h2 className="text-[18px] font-semibold mb-2" style={{ color: "#eeeeff" }}>
             {current.title}
           </h2>
-          <p className="text-[13px] leading-relaxed" style={{ color: "#71717a" }}>
+          <p className="text-[13px] leading-relaxed" style={{ color: "#7878a0" }}>
             {current.body}
           </p>
         </div>
@@ -98,7 +98,7 @@ export function OnboardingWizard() {
               className="h-1 rounded-full transition-all"
               style={{
                 width: i === step ? 20 : 6,
-                background: i === step ? "#3b82f6" : "#2f2f2f",
+                background: i === step ? "#8b5cf6" : "rgba(255,255,255,0.06)",
               }}
             />
           ))}
@@ -106,13 +106,13 @@ export function OnboardingWizard() {
 
         {/* Footer */}
         <div className="px-7 pb-7 flex items-center justify-between">
-          <span className="text-[11px]" style={{ color: "#3f3f3f" }}>
+          <span className="text-[11px]" style={{ color: "#606080" }}>
             {step + 1} of {STEPS.length}
           </span>
           <button
             onClick={handleCta}
             className="flex items-center gap-2 px-4 h-9 rounded-md text-[13px] font-medium text-white transition-opacity hover:opacity-90"
-            style={{ background: "#3b82f6" }}
+            style={{ background: "#8b5cf6" }}
           >
             {current.cta}
             <ArrowRight className="w-3.5 h-3.5" />
