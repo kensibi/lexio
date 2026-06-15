@@ -57,7 +57,7 @@ const workflowNodes = [
 function WorkflowCanvas() {
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border p-5 shadow-2xl"
+      className="relative overflow-hidden rounded-2xl border p-4 shadow-2xl"
       style={{
         background:
           "linear-gradient(135deg, color-mix(in srgb, var(--card) 88%, transparent), color-mix(in srgb, var(--layer-low) 84%, transparent))",
@@ -73,10 +73,10 @@ function WorkflowCanvas() {
           backgroundSize: "36px 36px",
         }}
       />
-      <div className="relative z-10 flex items-center justify-between border-b pb-4" style={{ borderColor: "var(--panel-border)" }}>
+      <div className="relative z-10 flex items-center justify-between gap-3 border-b pb-3" style={{ borderColor: "var(--panel-border)" }}>
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Workflow canvas</p>
-          <h3 className="mt-1 text-base font-semibold text-foreground">Ship prompts through CI/CD</h3>
+          <h3 className="mt-1 text-sm font-semibold text-foreground">Ship prompts through CI/CD</h3>
         </div>
         <div className="flex items-center gap-1.5 rounded-full border px-2.5 py-1" style={{ borderColor: "rgba(52,211,153,0.25)", background: "rgba(52,211,153,0.08)" }}>
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -84,20 +84,20 @@ function WorkflowCanvas() {
         </div>
       </div>
 
-      <div className="relative z-10 mt-5 grid gap-3">
+      <div className="relative z-10 mt-4 grid gap-2">
         {workflowNodes.map((node, index) => {
           const Icon = node.icon;
 
           return (
             <div key={node.title} className="relative">
               <div
-                className="flex items-center gap-3 rounded-xl border p-3"
+                className="flex items-center gap-3 rounded-xl border p-2.5"
                 style={{
                   background: "color-mix(in srgb, var(--card) 86%, transparent)",
                   borderColor: "var(--panel-border)",
                 }}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -109,14 +109,14 @@ function WorkflowCanvas() {
                 </span>
               </div>
               {index < workflowNodes.length - 1 && (
-                <div className="ml-[30px] h-3 w-px" style={{ background: "var(--panel-border)" }} />
+                <div className="ml-[26px] h-2 w-px" style={{ background: "var(--panel-border)" }} />
               )}
             </div>
           );
         })}
       </div>
 
-      <div className="relative z-10 mt-5 flex items-center justify-between rounded-xl border p-3" style={{ borderColor: "rgba(52,211,153,0.22)", background: "rgba(52,211,153,0.08)" }}>
+      <div className="relative z-10 mt-4 flex items-center justify-between rounded-xl border p-2.5" style={{ borderColor: "rgba(52,211,153,0.22)", background: "rgba(52,211,153,0.08)" }}>
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           <span className="text-[12px] font-semibold text-foreground">Regression check passed</span>
@@ -160,29 +160,29 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       {/* Left panel - product showcase (hidden on mobile) */}
-      <div className="hidden lg:flex flex-col justify-between w-[500px] flex-shrink-0 p-10 relative z-10 border-r" style={{ background: "var(--auth-panel-bg)", borderColor: "var(--panel-border)" }}>
-        <div>
+      <div className="hidden lg:flex h-dvh min-h-0 flex-col justify-between w-[480px] xl:w-[500px] flex-shrink-0 p-7 xl:p-8 relative z-10 border-r overflow-hidden" style={{ background: "var(--auth-panel-bg)", borderColor: "var(--panel-border)" }}>
+        <div className="min-h-0">
           <LexioLogo size="md" />
-          <div className="mt-16">
-            <h2 className="text-3xl font-bold text-foreground leading-tight mb-4">
+          <div className="mt-7 xl:mt-8">
+            <h2 className="text-[26px] xl:text-3xl font-bold text-foreground leading-tight mb-3">
               The prompt intelligence<br />
               <span className="gradient-text">platform for AI teams</span>
             </h2>
-            <p className="text-sm leading-relaxed mb-8" style={{ color: "var(--text-soft)" }}>
+            <p className="text-sm leading-relaxed mb-5 xl:mb-6" style={{ color: "var(--text-soft)" }}>
               Version, compare, and ship prompts with confidence. Never let a regression reach production again.
             </p>
             <WorkflowCanvas />
-            <div className="space-y-4">
+            <div className="mt-4 grid gap-2">
               {leftFeatures.map(f => {
                 const Icon = f.icon;
                 return (
-                  <div key={f.text} className="flex items-center gap-3 mt-4">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.2)" }}>
-                      <Icon className="w-4 h-4" style={{ color: "#a78bfa" }} />
+                  <div key={f.text} className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.2)" }}>
+                      <Icon className="w-3.5 h-3.5" style={{ color: "#a78bfa" }} />
                     </div>
-                    <span className="text-sm" style={{ color: "var(--text-soft)" }}>{f.text}</span>
+                    <span className="text-[13px]" style={{ color: "var(--text-soft)" }}>{f.text}</span>
                   </div>
                 );
               })}
@@ -190,8 +190,8 @@ export default function LoginPage() {
           </div>
         </div>
         {/* Mini testimonial / badge */}
-        <div className="p-4 rounded-xl" style={{ background: "color-mix(in srgb, var(--card) 70%, transparent)", border: "1px solid var(--panel-border)" }}>
-          <div className="flex items-center gap-2 mb-2">
+        <div className="mt-4 p-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--card) 70%, transparent)", border: "1px solid var(--panel-border)" }}>
+          <div className="flex items-center gap-1.5 mb-1.5">
             {[...Array(5)].map((_, i) => (
               <svg key={i} className="w-3 h-3" viewBox="0 0 12 12" fill="#f59e0b"><path d="M6 1l1.5 3 3.5.5-2.5 2.5.5 3.5L6 9 3 10.5l.5-3.5L1 4.5 4.5 4z"/></svg>
             ))}
@@ -202,14 +202,14 @@ export default function LoginPage() {
       </div>
 
       {/* Right panel - form */}
-      <div className="flex-1 flex flex-col items-center justify-center p-6 relative z-10">
+      <div className="flex-1 flex min-w-0 flex-col items-center justify-center p-4 sm:p-6 relative z-10 overflow-hidden">
         {/* Mobile logo */}
-        <div className="lg:hidden mb-8">
+        <div className="lg:hidden mb-5 sm:mb-8">
           <LexioLogo size="md" />
         </div>
 
         <div className="w-full max-w-[400px]">
-          <div className="mb-8">
+          <div className="mb-5 sm:mb-8">
             <h1 className="text-2xl font-bold text-foreground mb-2">Welcome back</h1>
             <p className="text-sm" style={{ color: "var(--text-soft)" }}>Sign in to your Lexio account.</p>
           </div>
@@ -223,14 +223,14 @@ export default function LoginPage() {
           <Button
             onClick={handleGitHub}
             disabled={githubLoading}
-            className="w-full mb-5 h-11 text-sm font-medium rounded-xl flex items-center justify-center gap-2.5 transition-all hover:opacity-90"
+            className="w-full mb-4 sm:mb-5 h-11 text-sm font-medium rounded-xl flex items-center justify-center gap-2.5 transition-all hover:opacity-90"
             style={{ background: "var(--layer-low)", border: "1px solid var(--panel-border)", color: "var(--foreground)" }}
           >
             <GitBranch className="w-4 h-4" />
             {githubLoading ? "Redirecting…" : "Continue with GitHub"}
           </Button>
 
-          <div className="relative my-5">
+          <div className="relative my-4 sm:my-5">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t" style={{ borderColor: "var(--panel-border)" }} />
             </div>
@@ -239,7 +239,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <form onSubmit={handleEmail} className="space-y-4">
+          <form onSubmit={handleEmail} className="space-y-3.5 sm:space-y-4">
             <div>
               <Label className="text-xs font-medium mb-1.5 block" style={{ color: "var(--text-soft)" }}>Email address</Label>
               <Input
@@ -280,7 +280,7 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm" style={{ color: "var(--text-subtle)" }}>
+          <p className="mt-4 sm:mt-6 text-center text-sm" style={{ color: "var(--text-subtle)" }}>
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="font-medium transition-colors hover:opacity-80" style={{ color: "#a78bfa" }}>
               Create account

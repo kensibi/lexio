@@ -43,14 +43,14 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
   return (
     <header
       className="h-12 flex items-center justify-between px-3 sm:px-6 flex-shrink-0 border-b"
-      style={{ background: "#05060c", borderColor: "rgba(255,255,255,0.05)" }}
+      style={{ background: "var(--sidebar)", borderColor: "var(--sidebar-border)" }}
     >
       {/* Left: hamburger (mobile) + breadcrumb */}
       <div className="flex items-center gap-2 min-w-0">
         <button
           onClick={onMenuToggle}
-          className="md:hidden flex-shrink-0 p-1.5 rounded-md transition-colors hover:bg-white/5"
-          style={{ color: "#5a5a7a" }}
+          className="md:hidden flex-shrink-0 p-1.5 rounded-md transition-colors hover:bg-sidebar-accent"
+          style={{ color: "var(--sidebar-foreground)" }}
           aria-label="Toggle menu"
         >
           <Menu className="w-4 h-4" />
@@ -59,11 +59,11 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
         <nav className="flex items-center gap-1.5 text-[12px] min-w-0 overflow-hidden">
           {crumbs.map((c, i) => (
             <span key={c.href} className="flex items-center gap-1.5 flex-shrink-0">
-              {i > 0 && <span style={{ color: "#404060" }}>/</span>}
+              {i > 0 && <span style={{ color: "var(--text-subtle)" }}>/</span>}
               {c.isLast ? (
-                <span style={{ color: "#c0c0e0" }} className="font-medium truncate max-w-[120px] sm:max-w-none">{c.label}</span>
+                <span style={{ color: "var(--foreground)" }} className="font-medium truncate max-w-[120px] sm:max-w-none">{c.label}</span>
               ) : (
-                <Link href={c.href} className="transition-colors hover:opacity-80 hidden sm:inline" style={{ color: "#404060" }}>
+                <Link href={c.href} className="transition-colors hover:opacity-80 hidden sm:inline" style={{ color: "var(--text-subtle)" }}>
                   {c.label}
                 </Link>
               )}
@@ -76,19 +76,19 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
       <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
         <button
           onClick={openPalette}
-          className="hidden sm:flex items-center gap-2 px-3 h-7 rounded-md text-[11px] border transition-colors hover:bg-white/[0.06]"
-          style={{ background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", color: "#5a5a7a" }}
+          className="hidden sm:flex items-center gap-2 px-3 h-7 rounded-md text-[11px] border transition-colors hover:bg-sidebar-accent"
+          style={{ background: "var(--layer-low)", borderColor: "var(--panel-border)", color: "var(--text-soft)" }}
         >
           <Search className="w-3 h-3" />
           <span>Search</span>
-          <kbd className="ml-1 font-mono" style={{ color: "#404060" }}>⌘K</kbd>
+          <kbd className="ml-1 font-mono" style={{ color: "var(--text-subtle)" }}>⌘K</kbd>
         </button>
 
         {/* Mobile search icon only */}
         <button
           onClick={openPalette}
-          className="sm:hidden p-1.5 rounded-md transition-colors hover:bg-white/5"
-          style={{ color: "#5a5a7a" }}
+          className="sm:hidden p-1.5 rounded-md transition-colors hover:bg-sidebar-accent"
+          style={{ color: "var(--sidebar-foreground)" }}
           aria-label="Search"
         >
           <Search className="w-4 h-4" />
