@@ -1,0 +1,190 @@
+"""Dashboard route tests."""
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.models.auth import UserContext
+from app.routes.dashboard import router as dashboard_router
+
+app = FastAPI()
+app.include_router(dashboard_router)
+
+ADMIN_CTX = UserContext(user_id="user-1", org_id="org-1", role="admin", jwt_token="tok")
+MEMBER_CTX = UserContext(user_id="user-2", org_id="org-1", role="member", jwt_token="tok2")
+OWNER_CTX = UserContext(user_id="user-3", org_id="org-1", role="owner", jwt_token="tok3")
+
+
+def _mock_rpc(return_data=None):
+    """Mock a supabase client whose rpc() call returns return_data."""
+    mock = MagicMock()
+    execute_result = MagicMock()
+    execute_result.data = return_data
+    mock.rpc.return_value = mock
+    mock.execute.return_value = execute_result
+    return mock
+
+
+def _mock_supabase_chain(data):
+    mock = MagicMock()
+    execute_result = MagicMock()
+    execute_result.data = data
+    mock.schema.return_value = mock
+    mock.from_.return_value = mock
+    mock.select.return_value = mock
+    mock.eq.return_value = mock
+    mock.order.return_value = mock
+    mock.range.return_value = mock
+    mock.is_.return_value = mock
+    mock.single.return_value = mock
+    mock.maybe_single.return_value = mock
+    mock.insert.return_value = mock
+    mock.execute.return_value = execute_result
+    return mock
+
+
+# ---------------------------------------------------------------------------
+# test_create_prompt_requires_jwt
+# ---------------------------------------------------------------------------
+def test_create_prompt_requires_jwt():
+    client = TestClient(app)
+    resp = client.post("/dashboard/prompts", json={"slug": "s", "name": "n"})
+    assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# test_create_prompt_calls_rpc
+# ---------------------------------------------------------------------------
+def test_create_prompt_calls_rpc():
+    from app.auth.dependencies import get_user_context
+
+    mock_db = _mock_rpc(return_data="new-prompt-id")
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.prompts._user_client", return_value=mock_db):
+        client = TestClient(app)
+        resp = client.post(
+            "/dashboard/prompts",
+            json={"slug": "my-slug", "name": "My Prompt"},
+        )
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 201
+    mock_db.rpc.assert_called_once_with("create_prompt", {
+        "p_slug": "my-slug",
+        "p_name": "My Prompt",
+        "p_description": None,
+    })
+
+
+# ---------------------------------------------------------------------------
+# test_delete_prompt_calls_rpc
+# ---------------------------------------------------------------------------
+def test_delete_prompt_calls_rpc():
+    from app.auth.dependencies import get_user_context
+
+    mock_db = _mock_rpc()
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.prompts._user_client", return_value=mock_db):
+        client = TestClient(app)
+        resp = client.delete("/dashboard/prompts/prompt-123")
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    mock_db.rpc.assert_called_once_with("delete_prompt", {"p_id": "prompt-123"})
+
+
+# ---------------------------------------------------------------------------
+# test_promote_version_calls_rpc
+# ---------------------------------------------------------------------------
+def test_promote_version_calls_rpc():
+    from app.auth.dependencies import get_user_context
+
+    mock_db = _mock_rpc()
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.prompts._user_client", return_value=mock_db):
+        client = TestClient(app)
+        resp = client.post("/dashboard/prompts/prompt-123/versions/ver-456/promote")
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    mock_db.rpc.assert_called_once_with("promote_version", {"p_version_id": "ver-456"})
+
+
+# ---------------------------------------------------------------------------
+# test_generate_api_key_returns_raw_key_once
+# ---------------------------------------------------------------------------
+def test_generate_api_key_returns_raw_key_once():
+    from app.auth.dependencies import get_user_context, require_role
+
+    key_row = {
+        "id": "key-id-1",
+        "name": "my-key",
+        "key_prefix": "lx_live_abc123_",
+        "scopes": ["read"],
+        "created_at": "2024-01-01",
+    }
+
+    mock_db = MagicMock()
+    execute_result = MagicMock()
+    execute_result.data = key_row
+    mock_db.schema.return_value = mock_db
+    mock_db.from_.return_value = mock_db
+    mock_db.select.return_value = mock_db
+    mock_db.eq.return_value = mock_db
+    mock_db.single.return_value = mock_db
+    mock_db.insert.return_value = mock_db
+    mock_db.execute.return_value = execute_result
+
+    def _admin_dep():
+        return ADMIN_CTX
+
+    app.dependency_overrides[get_user_context] = _admin_dep
+    with patch("app.routes.dashboard.keys._service_client", return_value=mock_db):
+        client = TestClient(app)
+        resp = client.post(
+            "/dashboard/keys",
+            json={"name": "my-key", "scopes": ["read"]},
+        )
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 201
+    body = resp.json()
+    assert "raw_key" in body
+    assert body["raw_key"].startswith("lx_live_")
+
+
+# ---------------------------------------------------------------------------
+# test_revoke_key_calls_rpc
+# ---------------------------------------------------------------------------
+def test_revoke_key_calls_rpc():
+    from app.auth.dependencies import get_user_context
+
+    mock_db = _mock_rpc()
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.keys._user_client", return_value=mock_db):
+        client = TestClient(app)
+        resp = client.delete("/dashboard/keys/key-abc")
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    mock_db.rpc.assert_called_once_with("revoke_api_key", {"p_key_id": "key-abc"})
+
+
+# ---------------------------------------------------------------------------
+# test_update_member_role_requires_admin
+# ---------------------------------------------------------------------------
+def test_update_member_role_requires_admin():
+    from app.auth.dependencies import get_user_context
+
+    app.dependency_overrides[get_user_context] = lambda: MEMBER_CTX
+    client = TestClient(app)
+    resp = client.put("/dashboard/team/some-user/role", json={"role": "admin"})
+    app.dependency_overrides.clear()
+    assert resp.status_code == 403

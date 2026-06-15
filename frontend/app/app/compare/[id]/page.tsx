@@ -78,7 +78,7 @@ export default function CompareDetailPage() {
     setSuggestionsLoading(true);
     setSuggestionsError(null);
     try {
-      const json = await callFunction<{ suggestions: Suggestion[] }>("generate-suggestions", { comparison_id: id });
+      const json = await callFunction<{ suggestions: Suggestion[] }>("dashboard/suggestions/generate", { comparison_id: id });
       setSuggestions(json.suggestions ?? []);
     } catch (e) {
       setSuggestionsError((e as Error).message);
@@ -89,7 +89,7 @@ export default function CompareDetailPage() {
 
   async function handleApply(suggestion: Suggestion) {
     try {
-      await callFunction("apply-suggestion", { suggestion_id: suggestion.id });
+      await callFunction(`dashboard/suggestions/${suggestion.id}/apply`, undefined, "POST");
       setApplied((prev) => new Set([...prev, suggestion.id]));
     } catch (e) {
       setSuggestionsError((e as Error).message);
@@ -98,7 +98,7 @@ export default function CompareDetailPage() {
 
   async function handleFeedback(suggestion: Suggestion, event_type: string) {
     try {
-      await callFunction("record-feedback", { suggestion_id: suggestion.id, event_type });
+      await callFunction(`dashboard/suggestions/${suggestion.id}/feedback`, { event_type });
       if (event_type === "dismissed") setDismissed((prev) => new Set([...prev, suggestion.id]));
     } catch (e) {
       setSuggestionsError((e as Error).message);
@@ -117,7 +117,7 @@ export default function CompareDetailPage() {
           ? { prompt_version_id: comparison.prompt_version_id, variable_values: comparison.variable_values ?? {} }
           : { raw_prompt_text: comparison.raw_prompt_text }),
       };
-      const { comparison_id } = await callFunction<{ comparison_id: string }>("submit-comparison", body);
+      const { comparison_id } = await callFunction<{ comparison_id: string }>("sdk/comparisons", body);
       router.push(`/app/compare/${comparison_id}`);
     } catch (e) {
       setError((e as Error).message);

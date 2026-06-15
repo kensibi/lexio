@@ -61,7 +61,7 @@ export default function ApiKeysPage() {
     setError(null);
     try {
       const result = await callFunction<{ id: string; name: string; key_prefix: string; scopes: string[]; byok_provider: null; is_byok: boolean; last_used_at: null; expires_at: null; created_at: string; raw_key: string }>(
-        "generate-api-key",
+        "dashboard/keys",
         { name: keyName, scopes: [...selectedScopes] },
       );
       setNewKeyValue(result.raw_key);
@@ -89,7 +89,7 @@ export default function ApiKeysPage() {
 
   async function handleRevoke(id: string) {
     try {
-      await callFunction("generate-api-key", { action: "revoke", key_id: id });
+      await callFunction(`dashboard/keys/${id}`, undefined, "DELETE");
     } catch { /* best effort */ }
     setKeys(prev => prev.filter(k => k.id !== id));
     setRevokeTarget(null);
