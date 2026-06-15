@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -12,11 +12,6 @@ interface AppShellProps {
 
 export function AppShell({ userEmail, userInitials, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  // Close sidebar on route change on mobile
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, []);
 
   return (
     <>
@@ -41,7 +36,7 @@ export function AppShell({ userEmail, userInitials, children }: AppShellProps) {
           userEmail={userEmail}
           onMenuToggle={() => setSidebarOpen(prev => !prev)}
         />
-        <main className="flex-1 overflow-y-auto" style={{ background: "#08090f" }}>
+        <main className="flex-1 overflow-y-auto" style={{ background: "var(--app-shell-bg)" }}>
           {children}
         </main>
       </div>

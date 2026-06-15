@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const initials = email.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: "#08090f" }}>
+    <div className="flex h-screen overflow-hidden" style={{ background: "var(--app-shell-bg)" }}>
       <AppShell userEmail={email} userInitials={initials}>
         {children}
       </AppShell>

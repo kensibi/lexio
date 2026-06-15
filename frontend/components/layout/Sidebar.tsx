@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 
 interface NavItem {
   href: string;
@@ -166,6 +167,8 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
             <DropdownMenuItem className="text-[13px] font-medium cursor-pointer py-2 px-3 focus:bg-sidebar-accent">
               Account Settings
             </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-border/20" />
+            <ThemeSwitcher />
             <DropdownMenuSeparator className="bg-border/20" />
             <DropdownMenuItem
               onClick={handleSignOut}

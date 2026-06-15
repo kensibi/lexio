@@ -8,13 +8,124 @@ import { LexioLogo } from "@/components/layout/LexioLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GitBranch, Zap, Shield, GitCompare, ChevronRight } from "lucide-react";
+import {
+  Braces,
+  CheckCircle2,
+  ChevronRight,
+  FlaskConical,
+  Gauge,
+  GitBranch,
+  GitCompare,
+  Rocket,
+  Shield,
+  Zap,
+} from "lucide-react";
 
 const leftFeatures = [
   { icon: GitCompare, text: "Compare any LLM side-by-side" },
   { icon: Zap, text: "LLM-as-judge quality scoring" },
   { icon: Shield, text: "Regression gates for CI/CD" },
 ];
+
+const workflowNodes = [
+  {
+    icon: Braces,
+    title: "Prompt change",
+    detail: "Versioned in Lexio",
+    metric: "v18",
+  },
+  {
+    icon: FlaskConical,
+    title: "Model compare",
+    detail: "Run A/B outputs",
+    metric: "3 runs",
+  },
+  {
+    icon: Gauge,
+    title: "Judge score",
+    detail: "Quality and cost",
+    metric: "92%",
+  },
+  {
+    icon: Shield,
+    title: "CI gate",
+    detail: "Block regressions",
+    metric: "pass",
+  },
+] as const;
+
+function WorkflowCanvas() {
+  return (
+    <div
+      className="relative overflow-hidden rounded-2xl border p-5 shadow-2xl"
+      style={{
+        background:
+          "linear-gradient(135deg, color-mix(in srgb, var(--card) 88%, transparent), color-mix(in srgb, var(--layer-low) 84%, transparent))",
+        borderColor: "var(--panel-border)",
+        boxShadow: "var(--shadow-elevated)",
+      }}
+    >
+      <div
+        className="absolute inset-0 opacity-80"
+        style={{
+          backgroundImage:
+            "linear-gradient(var(--canvas-grid) 1px, transparent 1px), linear-gradient(90deg, var(--canvas-grid) 1px, transparent 1px)",
+          backgroundSize: "36px 36px",
+        }}
+      />
+      <div className="relative z-10 flex items-center justify-between border-b pb-4" style={{ borderColor: "var(--panel-border)" }}>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Workflow canvas</p>
+          <h3 className="mt-1 text-base font-semibold text-foreground">Ship prompts through CI/CD</h3>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-full border px-2.5 py-1" style={{ borderColor: "rgba(52,211,153,0.25)", background: "rgba(52,211,153,0.08)" }}>
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">live gate</span>
+        </div>
+      </div>
+
+      <div className="relative z-10 mt-5 grid gap-3">
+        {workflowNodes.map((node, index) => {
+          const Icon = node.icon;
+
+          return (
+            <div key={node.title} className="relative">
+              <div
+                className="flex items-center gap-3 rounded-xl border p-3"
+                style={{
+                  background: "color-mix(in srgb, var(--card) 86%, transparent)",
+                  borderColor: "var(--panel-border)",
+                }}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-semibold text-foreground">{node.title}</p>
+                  <p className="truncate text-[11px]" style={{ color: "var(--text-soft)" }}>{node.detail}</p>
+                </div>
+                <span className="rounded-md border px-2 py-1 text-[10px] font-bold uppercase text-primary" style={{ borderColor: "rgba(139,92,246,0.22)", background: "rgba(139,92,246,0.08)" }}>
+                  {node.metric}
+                </span>
+              </div>
+              {index < workflowNodes.length - 1 && (
+                <div className="ml-[30px] h-3 w-px" style={{ background: "var(--panel-border)" }} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="relative z-10 mt-5 flex items-center justify-between rounded-xl border p-3" style={{ borderColor: "rgba(52,211,153,0.22)", background: "rgba(52,211,153,0.08)" }}>
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <span className="text-[12px] font-semibold text-foreground">Regression check passed</span>
+        </div>
+        <Rocket className="h-4 w-4 text-emerald-400" />
+      </div>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,34 +160,29 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex" style={{ background: "#08090f" }}>
-      {/* Orbs */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="orb orb-1" />
-        <div className="orb orb-2" />
-      </div>
-
+    <div className="min-h-screen flex bg-background text-foreground">
       {/* Left panel - product showcase (hidden on mobile) */}
-      <div className="hidden lg:flex flex-col justify-between w-[480px] flex-shrink-0 p-10 relative z-10 border-r" style={{ background: "rgba(5,6,12,0.8)", borderColor: "rgba(255,255,255,0.05)" }}>
+      <div className="hidden lg:flex flex-col justify-between w-[500px] flex-shrink-0 p-10 relative z-10 border-r" style={{ background: "var(--auth-panel-bg)", borderColor: "var(--panel-border)" }}>
         <div>
           <LexioLogo size="md" />
           <div className="mt-16">
-            <h2 className="text-3xl font-bold text-white leading-tight mb-4">
+            <h2 className="text-3xl font-bold text-foreground leading-tight mb-4">
               The prompt intelligence<br />
               <span className="gradient-text">platform for AI teams</span>
             </h2>
-            <p className="text-sm leading-relaxed mb-10" style={{ color: "#7878a0" }}>
+            <p className="text-sm leading-relaxed mb-8" style={{ color: "var(--text-soft)" }}>
               Version, compare, and ship prompts with confidence. Never let a regression reach production again.
             </p>
+            <WorkflowCanvas />
             <div className="space-y-4">
               {leftFeatures.map(f => {
                 const Icon = f.icon;
                 return (
-                  <div key={f.text} className="flex items-center gap-3">
+                  <div key={f.text} className="flex items-center gap-3 mt-4">
                     <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.2)" }}>
                       <Icon className="w-4 h-4" style={{ color: "#a78bfa" }} />
                     </div>
-                    <span className="text-sm" style={{ color: "#9090b8" }}>{f.text}</span>
+                    <span className="text-sm" style={{ color: "var(--text-soft)" }}>{f.text}</span>
                   </div>
                 );
               })}
@@ -84,14 +190,14 @@ export default function LoginPage() {
           </div>
         </div>
         {/* Mini testimonial / badge */}
-        <div className="p-4 rounded-xl" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
+        <div className="p-4 rounded-xl" style={{ background: "color-mix(in srgb, var(--card) 70%, transparent)", border: "1px solid var(--panel-border)" }}>
           <div className="flex items-center gap-2 mb-2">
             {[...Array(5)].map((_, i) => (
               <svg key={i} className="w-3 h-3" viewBox="0 0 12 12" fill="#f59e0b"><path d="M6 1l1.5 3 3.5.5-2.5 2.5.5 3.5L6 9 3 10.5l.5-3.5L1 4.5 4.5 4z"/></svg>
             ))}
           </div>
-          <p className="text-xs leading-relaxed" style={{ color: "#606080" }}>&ldquo;Lexio cut our prompt iteration cycle from days to hours.&rdquo;</p>
-          <p className="text-[10px] mt-1.5" style={{ color: "#404060" }}>— Engineering lead at a Y Combinator startup</p>
+          <p className="text-xs leading-relaxed" style={{ color: "var(--text-soft)" }}>&ldquo;Lexio cut our prompt iteration cycle from days to hours.&rdquo;</p>
+          <p className="text-[10px] mt-1.5" style={{ color: "var(--text-subtle)" }}>Engineering lead at a Y Combinator startup</p>
         </div>
       </div>
 
@@ -104,8 +210,8 @@ export default function LoginPage() {
 
         <div className="w-full max-w-[400px]">
           <div className="mb-8">
-            <h1 className="text-2xl font-bold text-white mb-2">Welcome back</h1>
-            <p className="text-sm" style={{ color: "#7878a0" }}>Sign in to your Lexio account.</p>
+            <h1 className="text-2xl font-bold text-foreground mb-2">Welcome back</h1>
+            <p className="text-sm" style={{ color: "var(--text-soft)" }}>Sign in to your Lexio account.</p>
           </div>
 
           {error && (
@@ -117,8 +223,8 @@ export default function LoginPage() {
           <Button
             onClick={handleGitHub}
             disabled={githubLoading}
-            className="w-full mb-5 h-11 text-sm font-medium text-white rounded-xl flex items-center justify-center gap-2.5 transition-all hover:opacity-90"
-            style={{ background: "#161b22", border: "1px solid rgba(255,255,255,0.1)" }}
+            className="w-full mb-5 h-11 text-sm font-medium rounded-xl flex items-center justify-center gap-2.5 transition-all hover:opacity-90"
+            style={{ background: "var(--layer-low)", border: "1px solid var(--panel-border)", color: "var(--foreground)" }}
           >
             <GitBranch className="w-4 h-4" />
             {githubLoading ? "Redirecting…" : "Continue with GitHub"}
@@ -126,30 +232,30 @@ export default function LoginPage() {
 
           <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t" style={{ borderColor: "rgba(255,255,255,0.06)" }} />
+              <div className="w-full border-t" style={{ borderColor: "var(--panel-border)" }} />
             </div>
             <div className="relative flex justify-center">
-              <span className="px-3 text-[11px] uppercase tracking-widest" style={{ background: "#08090f", color: "#3a3a5a" }}>or continue with email</span>
+              <span className="px-3 text-[11px] uppercase tracking-widest" style={{ background: "var(--auth-separator-bg)", color: "var(--text-subtle)" }}>or continue with email</span>
             </div>
           </div>
 
           <form onSubmit={handleEmail} className="space-y-4">
             <div>
-              <Label className="text-xs font-medium mb-1.5 block" style={{ color: "#8080a0" }}>Email address</Label>
+              <Label className="text-xs font-medium mb-1.5 block" style={{ color: "var(--text-soft)" }}>Email address</Label>
               <Input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 placeholder="you@company.com"
                 required
-                className="h-11 text-sm rounded-xl text-white"
-                style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.08)", color: "#e0e0ff" }}
+                className="h-11 text-sm rounded-xl"
+                style={{ background: "var(--card)", borderColor: "var(--input)", color: "var(--foreground)" }}
               />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <Label className="text-xs font-medium" style={{ color: "#8080a0" }}>Password</Label>
-                <Link href="/reset-password" className="text-[11px] transition-colors hover:text-white" style={{ color: "#7878a0" }}>
+                <Label className="text-xs font-medium" style={{ color: "var(--text-soft)" }}>Password</Label>
+                <Link href="/reset-password" className="text-[11px] transition-colors hover:text-primary" style={{ color: "var(--text-soft)" }}>
                   Forgot password?
                 </Link>
               </div>
@@ -160,7 +266,7 @@ export default function LoginPage() {
                 placeholder="••••••••"
                 required
                 className="h-11 text-sm rounded-xl"
-                style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.08)", color: "#e0e0ff" }}
+                style={{ background: "var(--card)", borderColor: "var(--input)", color: "var(--foreground)" }}
               />
             </div>
             <Button
@@ -174,9 +280,9 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm" style={{ color: "#5a5a7a" }}>
+          <p className="mt-6 text-center text-sm" style={{ color: "var(--text-subtle)" }}>
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-medium transition-colors hover:text-white" style={{ color: "#a78bfa" }}>
+            <Link href="/signup" className="font-medium transition-colors hover:opacity-80" style={{ color: "#a78bfa" }}>
               Create account
             </Link>
           </p>

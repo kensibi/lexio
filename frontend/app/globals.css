@@ -45,26 +45,26 @@
   --radius-2xl: calc(var(--radius) * 1.8);
 }
 
-/* ── Lexio Novu-inspired Dark Theme ───────────────────────────────────── */
+/* ── Lexio Theme Tokens ───────────────────────────────────────────────── */
 :root {
   --font-inter: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: Georgia, "Times New Roman", serif;
 
   /* Surface System */
-  --background:           #08090f;
-  --foreground:           #eeeeff;
+  --background:           #f7f8fb;
+  --foreground:           #171723;
 
-  --layer-lowest:         #05060c;
-  --layer-low:            #0e0f1a;
-  --layer-base:           #131420;
-  --layer-high:           #1b1c2e;
-  --layer-highest:        #232438;
+  --layer-lowest:         #ffffff;
+  --layer-low:            #f1f3f8;
+  --layer-base:           #ffffff;
+  --layer-high:           #e7eaf2;
+  --layer-highest:        #d9deea;
 
   /* Components */
-  --card:                 #0e0f1a;
-  --card-foreground:      #eeeeff;
-  --popover:              #131420;
-  --popover-foreground:   #eeeeff;
+  --card:                 #ffffff;
+  --card-foreground:      #171723;
+  --popover:              #ffffff;
+  --popover-foreground:   #171723;
 
   --primary:              #8b5cf6;
   --primary-foreground:   #ffffff;
@@ -72,17 +72,17 @@
   --secondary:            #22d3ee;
   --secondary-foreground: #ffffff;
 
-  --muted:                #1b1c2e;
-  --muted-foreground:     #7878a0;
+  --muted:                #eef1f7;
+  --muted-foreground:     #687084;
 
-  --accent:               #1b1c2e;
-  --accent-foreground:    #eeeeff;
+  --accent:               #eef1f7;
+  --accent-foreground:    #171723;
 
   --destructive:          #f87171;
   --destructive-foreground: #ffffff;
 
-  --border:               rgba(255,255,255,0.06);
-  --input:                rgba(255,255,255,0.08);
+  --border:               rgba(23,23,35,0.10);
+  --input:                rgba(23,23,35,0.10);
   --ring:                 #8b5cf6;
 
   /* Charts & Data Visualization */
@@ -96,14 +96,62 @@
   --radius-lg: 1rem;
 
   /* Sidebar */
-  --sidebar:                    #05060c;
-  --sidebar-foreground:         #7878a0;
+  --sidebar:                    #ffffff;
+  --sidebar-foreground:         #687084;
   --sidebar-primary:            #8b5cf6;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent:             rgba(139,92,246,0.08);
+  --sidebar-accent-foreground:  #171723;
+  --sidebar-border:             rgba(23,23,35,0.10);
+  --sidebar-ring:               #8b5cf6;
+
+  --app-shell-bg:               #f7f8fb;
+  --auth-panel-bg:              rgba(255,255,255,0.86);
+  --auth-separator-bg:          #f7f8fb;
+  --text-soft:                  #687084;
+  --text-subtle:                #8991a5;
+  --panel-border:               rgba(23,23,35,0.10);
+  --canvas-grid:                rgba(139,92,246,0.10);
+  --shadow-elevated:            0 18px 60px rgba(31, 35, 54, 0.12);
+}
+
+.dark {
+  --background:           #08090f;
+  --foreground:           #eeeeff;
+
+  --layer-lowest:         #05060c;
+  --layer-low:            #0e0f1a;
+  --layer-base:           #131420;
+  --layer-high:           #1b1c2e;
+  --layer-highest:        #232438;
+
+  --card:                 #0e0f1a;
+  --card-foreground:      #eeeeff;
+  --popover:              #131420;
+  --popover-foreground:   #eeeeff;
+
+  --muted:                #1b1c2e;
+  --muted-foreground:     #7878a0;
+
+  --accent:               #1b1c2e;
+  --accent-foreground:    #eeeeff;
+
+  --border:               rgba(255,255,255,0.06);
+  --input:                rgba(255,255,255,0.08);
+
+  --sidebar:                    #05060c;
+  --sidebar-foreground:         #7878a0;
   --sidebar-accent-foreground:  #eeeeff;
   --sidebar-border:             rgba(255,255,255,0.06);
-  --sidebar-ring:               #8b5cf6;
+
+  --app-shell-bg:               #08090f;
+  --auth-panel-bg:              rgba(5,6,12,0.8);
+  --auth-separator-bg:          #08090f;
+  --text-soft:                  #7878a0;
+  --text-subtle:                #5a5a7a;
+  --panel-border:               rgba(255,255,255,0.06);
+  --canvas-grid:                rgba(255,255,255,0.025);
+  --shadow-elevated:            0 18px 60px rgba(0,0,0,0.35);
 }
 
 /* ── Base ─────────────────────────────────────────────────────────────── */
@@ -144,22 +192,22 @@
 @layer utilities {
   .card-base {
     background: var(--layer-low);
-    border: 1px solid rgba(255,255,255,0.06);
+    border: 1px solid var(--panel-border);
     border-radius: 12px;
-    box-shadow: 0 4px 24px -4px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.02);
+    box-shadow: var(--shadow-elevated);
     transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .card-base:hover {
     border-color: rgba(139,92,246,0.15);
-    box-shadow: 0 8px 32px -4px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.03);
+    box-shadow: var(--shadow-elevated);
   }
 
   /* Glass morphism card */
   .glass-card {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--card) 82%, transparent);
     backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--panel-border);
   }
 
   /* Gradient text */
@@ -223,15 +271,15 @@
   /* Grid pattern overlay */
   .grid-bg {
     background-image:
-      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+      linear-gradient(var(--canvas-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--canvas-grid) 1px, transparent 1px);
     background-size: 60px 60px;
   }
 
   /* Feature card hover */
   .feature-card {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: color-mix(in srgb, var(--card) 72%, transparent);
+    border: 1px solid var(--panel-border);
     border-radius: 16px;
     transition: all 0.3s ease;
   }
@@ -244,9 +292,9 @@
   }
 
   .glass-panel {
-    background: rgba(14, 15, 26, 0.7);
+    background: color-mix(in srgb, var(--card) 72%, transparent);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--panel-border);
   }
 
   .text-label-md {
@@ -264,7 +312,7 @@
 
   /* Auth page */
   .auth-bg {
-    background: #08090f;
+    background: var(--app-shell-bg);
     min-height: 100vh;
   }
 
