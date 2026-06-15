@@ -1,7 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsResponse, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { resolveAuthContext, serviceClient } from "../_shared/auth.ts";
-import { encryptByok } from "../_shared/crypto.ts";
 
 const SUPPORTED_PROVIDERS = ["anthropic", "openai", "google"] as const;
 type Provider = typeof SUPPORTED_PROVIDERS[number];
@@ -85,21 +84,16 @@ serve(async (req) => {
 
       if (!internalUser?.id) return errorResponse("User record not found", 500);
 
-      const encryptedKey = await encryptByok(plaintext_key.trim());
-      const keyVersion = parseInt(Deno.env.get("BYOK_MASTER_KEY_VERSION") ?? "1");
-
       // Generate a unique key_hash so the global unique index on key_hash is satisfied.
       // Provider-credential rows are never used for SDK auth, so this value is opaque.
       const randomBytes = crypto.getRandomValues(new Uint8Array(32));
       const uniqueHash = Array.from(randomBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
 
       // Check whether a row already exists for this org+provider.
-      // If yes, UPDATE only the encrypted key fields (preserves created_by / key_hash).
-      // If no, INSERT a new row.
       // @ts-ignore
       const { data: existing } = await privateDb
         .from("api_keys")
-        .select("id")
+        .select("id, byok_vault_secret_id")
         .eq("organisation_id", orgId)
         .eq("byok_provider", provider)
         .like("name", "__byok__%")
@@ -107,13 +101,20 @@ serve(async (req) => {
         .maybeSingle();
 
       if (existing?.id) {
-        // @ts-ignore
-        const { error } = await privateDb
-          .from("api_keys")
-          .update({ byok_encrypted_key: encryptedKey, byok_key_version: keyVersion })
-          .eq("id", existing.id);
-        if (error) return errorResponse(error.message, 500);
+        // Update the existing vault secret in-place — the DB row keeps the same vault ID.
+        const { error: vaultErr } = await db.rpc("byok_update_secret", {
+          p_id: existing.byok_vault_secret_id,
+          p_secret: plaintext_key.trim(),
+        });
+        if (vaultErr) return errorResponse(vaultErr.message, 500);
       } else {
+        // Store the plaintext key in Supabase Vault; keep only the opaque secret ID.
+        const { data: vaultId, error: vaultErr } = await db.rpc("byok_store_secret", {
+          p_name: `byok_${orgId}_${provider}`,
+          p_secret: plaintext_key.trim(),
+        });
+        if (vaultErr) return errorResponse(vaultErr.message, 500);
+
         // @ts-ignore
         const { error } = await privateDb
           .from("api_keys")
@@ -125,8 +126,7 @@ serve(async (req) => {
             key_hash: uniqueHash,
             scopes: [],
             byok_provider: provider,
-            byok_encrypted_key: encryptedKey,
-            byok_key_version: keyVersion,
+            byok_vault_secret_id: vaultId,
           });
         if (error) return errorResponse(error.message, 500);
       }
@@ -139,10 +139,25 @@ serve(async (req) => {
 
       if (!provider) return errorResponse("provider is required", 400);
 
+      // Fetch the vault secret ID before revoking so we can clean up vault storage.
+      // @ts-ignore
+      const { data: existing } = await privateDb
+        .from("api_keys")
+        .select("id, byok_vault_secret_id")
+        .eq("organisation_id", orgId)
+        .eq("byok_provider", provider)
+        .like("name", "__byok__%")
+        .is("revoked_at", null)
+        .maybeSingle();
+
+      if (existing?.byok_vault_secret_id) {
+        await db.rpc("byok_delete_secret", { p_id: existing.byok_vault_secret_id });
+      }
+
       // @ts-ignore
       const { error } = await privateDb
         .from("api_keys")
-        .update({ revoked_at: new Date().toISOString() })
+        .update({ revoked_at: new Date().toISOString(), byok_vault_secret_id: null })
         .eq("organisation_id", orgId)
         .eq("byok_provider", provider)
         .like("name", "__byok__%");

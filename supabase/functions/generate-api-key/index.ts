@@ -1,14 +1,13 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsResponse, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { resolveAuthContext, serviceClient } from "../_shared/auth.ts";
-import { encryptByok } from "../_shared/crypto.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
 
   try {
     const ctx = await resolveAuthContext(req);
-    const { name, scopes, byok_provider, byok_plaintext_key } = await req.json();
+    const { name, scopes } = await req.json();
 
     if (!name || !scopes?.length) return errorResponse("name and scopes are required");
 
@@ -38,12 +37,6 @@ serve(async (req) => {
       key_hash: keyHash,
       scopes,
     };
-
-    if (byok_provider && byok_plaintext_key) {
-      record.byok_provider = byok_provider;
-      record.byok_encrypted_key = await encryptByok(byok_plaintext_key);
-      record.byok_key_version = parseInt(Deno.env.get("BYOK_MASTER_KEY_VERSION") ?? "1");
-    }
 
     const { data, error } = await db
       .schema("private" as never)

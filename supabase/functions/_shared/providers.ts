@@ -1,4 +1,4 @@
-import { decryptByok } from "./crypto.ts";
+import { serviceClient } from "./auth.ts";
 import * as redis from "./redis.ts";
 
 // Full model config shape from private.model_configurations
@@ -177,7 +177,7 @@ export async function resolveProviderKey(
 ): Promise<{ key: string; source: "byok" | "platform" }> {
   const { data: byokRow } = await db
     .from("api_keys")
-    .select("byok_encrypted_key")
+    .select("byok_vault_secret_id")
     .eq("organisation_id", orgId)
     .eq("byok_provider", provider)
     .is("revoked_at", null)
@@ -185,9 +185,14 @@ export async function resolveProviderKey(
     .limit(1)
     .maybeSingle();
 
-  if (byokRow?.byok_encrypted_key) {
-    const { plaintext } = await decryptByok(byokRow.byok_encrypted_key);
-    return { key: plaintext, source: "byok" };
+  if (byokRow?.byok_vault_secret_id) {
+    // Use the root (unscoped) service client so the RPC targets the public schema
+    // where the byok_get_secret vault wrapper function lives.
+    const { data: secret, error } = await serviceClient().rpc("byok_get_secret", {
+      p_id: byokRow.byok_vault_secret_id,
+    });
+    if (error || !secret) throw new Error(`Failed to retrieve BYOK key for provider: ${provider}`);
+    return { key: secret as string, source: "byok" };
   }
 
   const envVar = PLATFORM_KEY_MAP[provider];

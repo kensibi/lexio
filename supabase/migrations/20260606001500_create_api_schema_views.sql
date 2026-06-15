@@ -1,6 +1,6 @@
 -- All views are SECURITY DEFINER and scoped to the calling user's organisation_id
 -- extracted from their JWT via auth.jwt() -> app_metadata -> organisation_id.
--- Sensitive columns (key_hash, byok_encrypted_key, invocation_url, signing_secret,
+-- Sensitive columns (key_hash, byok_vault_secret_id, invocation_url, signing_secret,
 -- auth_header_name, auth_header_prefix, extra_headers, extra_body_fields) are
 -- never included in any view.
 
