@@ -36,7 +36,7 @@ export default function ProviderKeysPage() {
   const [revokeTarget, setRevokeTarget] = useState<ProviderId | null>(null);
 
   useEffect(() => {
-    callFunction<{ credentials: Credential[] }>("manage-provider-key", undefined, "GET")
+    callFunction<{ credentials: Credential[] }>("dashboard/provider-keys", undefined, "GET")
       .then(({ credentials: creds }) => setCredentials(creds))
       .catch((e: Error) => setLoadError(e.message))
       .finally(() => setLoading(false));
@@ -47,7 +47,7 @@ export default function ProviderKeysPage() {
     setSaving(true);
     setError(null);
     try {
-      await callFunction("manage-provider-key", { provider: selectedProvider, plaintext_key: plaintextKey });
+      await callFunction("dashboard/provider-keys", { provider: selectedProvider, plaintext_key: plaintextKey });
       setCredentials((prev) => {
         const filtered = prev.filter((c) => c.provider !== selectedProvider);
         return [...filtered, { provider: selectedProvider, created_at: new Date().toISOString() }];
@@ -63,7 +63,7 @@ export default function ProviderKeysPage() {
 
   async function handleRevoke(provider: ProviderId) {
     try {
-      await callFunction("manage-provider-key", { provider }, "DELETE");
+      await callFunction(`dashboard/provider-keys/${provider}`, undefined, "DELETE");
       setCredentials((prev) => prev.filter((c) => c.provider !== provider));
     } catch { /* best effort */ }
     setRevokeTarget(null);

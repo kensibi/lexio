@@ -114,7 +114,7 @@ export default function ComparePage() {
 
     try {
       const { comparison_id } = await callFunction<{ comparison_id: string; status: string }>(
-        "submit-comparison", {
+        "sdk/comparisons", {
           raw_prompt_text: promptText,
           model_ids: modelIds,
           eval_criteria: [{ name: "quality", weight: 1, description: "Overall quality, accuracy, and helpfulness of the response" }],

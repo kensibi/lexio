@@ -49,7 +49,7 @@ export default function TeamPage() {
     setSending(true);
     setError(null);
     try {
-      await callFunction("manage-team", { action: "invite", email: inviteEmail, role: inviteRole });
+      await callFunction("dashboard/team/invite", { email: inviteEmail, role: inviteRole });
       setMembers(prev => [...prev, {
         id: `pending-${Date.now()}`,
         email: inviteEmail,
@@ -69,7 +69,7 @@ export default function TeamPage() {
 
   async function handleRemove(id: string) {
     try {
-      await callFunction("manage-team", { action: "remove", user_id: id });
+      await callFunction(`dashboard/team/${id}`, undefined, "DELETE");
       setMembers(prev => prev.filter(m => m.id !== id));
     } catch (e) {
       setError((e as Error).message);

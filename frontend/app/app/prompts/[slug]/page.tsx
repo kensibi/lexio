@@ -45,7 +45,7 @@ export default function PromptDetailPage() {
     setPromoting(true);
     setError(null);
     try {
-      await callFunction("promote-version", { prompt_version_id: versionId });
+      await callFunction(`dashboard/prompts/${prompt!.id}/versions/${versionId}/promote`, undefined, "POST");
       setVersions(prev => prev.map(v => ({ ...v, is_stable: v.id === versionId, label: v.id === versionId ? "stable" as const : (v.label === "stable" ? "draft" as const : v.label) })));
       if (selected?.id === versionId) setSelected(prev => prev ? { ...prev, is_stable: true, label: "stable" } : prev);
     } catch (e) {
@@ -63,7 +63,7 @@ export default function PromptDetailPage() {
     setDeleting(true);
     setError(null);
     try {
-      await callFunction("delete-prompt", { prompt_id: prompt.id });
+      await callFunction(`dashboard/prompts/${prompt.id}`, undefined, "DELETE");
       router.push("/app/prompts");
     } catch (e) {
       setError((e as Error).message);

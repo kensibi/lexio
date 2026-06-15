@@ -331,3 +331,4 @@
 | Nginx + TLS on Oracle VM | 2026-06-16 — `api.lexio.studio` live on HTTPS, cert auto-renews via certbot timer |
 | Supabase service role key stored in `.env` on VM disk | 2026-06-16 — migrated to OCI Vault (Alexia); instance principal auth; `lexio-secrets.service` systemd unit fetches at boot |
 | `rotate-byok-master-key` edge function (obsolete after Vault migration) | 2026-06-16 — deleted; Supabase Vault handles key management natively |
+| Frontend dashboard call sites using Supabase Edge Function names | 2026-06-16 — all 7 pages updated to call Python backend routes (`dashboard/*`, `sdk/*`) via `callFunction` |

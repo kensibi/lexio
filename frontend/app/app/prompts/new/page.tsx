@@ -61,7 +61,7 @@ export default function NewPromptPage() {
     setSaving(true);
     setError(null);
     try {
-      const prompt = await callFunction<{ id: string }>("create-prompt", {
+      const prompt = await callFunction<{ id: string }>("dashboard/prompts", {
         slug,
         name,
         description: description || null,
@@ -72,8 +72,7 @@ export default function NewPromptPage() {
         variables.map(v => [v.name, { type: v.type, required: v.required, default_value: v.default_value }])
       );
 
-      await callFunction("create-prompt-version", {
-        prompt_id: prompt.id,
+      await callFunction(`dashboard/prompts/${prompt.id}/versions`, {
         system_prompt: systemPrompt || null,
         user_prompt_template: userPrompt,
         variable_schema: variableSchema,
