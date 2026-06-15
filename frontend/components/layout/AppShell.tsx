@@ -3,17 +3,14 @@
 import { useState, useEffect } from "react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
-import type { Plan } from "@/types";
 
 interface AppShellProps {
-  orgName: string;
-  plan: Plan;
   userEmail: string;
   userInitials: string;
   children: React.ReactNode;
 }
 
-export function AppShell({ orgName, plan, userEmail, userInitials, children }: AppShellProps) {
+export function AppShell({ userEmail, userInitials, children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Close sidebar on route change on mobile
@@ -32,8 +29,6 @@ export function AppShell({ orgName, plan, userEmail, userInitials, children }: A
       )}
 
       <Sidebar
-        orgName={orgName}
-        plan={plan}
         userEmail={userEmail}
         userInitials={userInitials}
         isOpen={sidebarOpen}

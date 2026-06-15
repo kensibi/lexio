@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, FileText, Columns2, BarChart2,
   Key, Webhook, Users, CreditCard,
-  LogOut, ChevronDown, ShieldCheck, BookOpen, X,
+  LogOut, ShieldCheck, BookOpen, X,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
@@ -14,7 +14,6 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import type { Plan } from "@/types";
 
 interface NavItem {
   href: string;
@@ -38,23 +37,14 @@ const settingsNav: NavItem[] = [
   { href: "/app/settings/billing",       label: "Billing",       icon: CreditCard },
 ];
 
-const planColors: Record<Plan, { bg: string; text: string; border: string }> = {
-  free:       { bg: "rgba(67,70,86,0.1)", text: "#c4c5d9", border: "rgba(67,70,86,0.2)" },
-  pro:        { bg: "rgba(184,195,255,0.1)", text: "#b8c3ff", border: "rgba(184,195,255,0.2)" },
-  team:       { bg: "rgba(208,188,255,0.1)", text: "#d0bcff", border: "rgba(208,188,255,0.2)" },
-  enterprise: { bg: "rgba(221,225,255,0.1)", text: "#dde1ff", border: "rgba(221,225,255,0.2)" },
-};
-
 interface SidebarProps {
-  orgName: string;
-  plan: Plan;
   userEmail: string;
   userInitials: string;
   isOpen?: boolean;
   onClose?: () => void;
 }
 
-export function Sidebar({ orgName, plan, userEmail, userInitials, isOpen = false, onClose }: SidebarProps) {
+export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
@@ -69,8 +59,6 @@ export function Sidebar({ orgName, plan, userEmail, userInitials, isOpen = false
     return pathname.startsWith(href);
   }
 
-  const pc = planColors[plan];
-
   return (
     <aside
       className={`fixed inset-y-0 left-0 flex flex-col w-[240px] z-50 border-r bg-sidebar border-sidebar-border transition-transform duration-300 ease-in-out md:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}
@@ -84,31 +72,6 @@ export function Sidebar({ orgName, plan, userEmail, userInitials, isOpen = false
           aria-label="Close menu"
         >
           <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Org switcher */}
-      <div className="px-4 py-4 border-b border-sidebar-border/30">
-        <button
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 hover:bg-sidebar-accent group border border-transparent hover:border-sidebar-border"
-        >
-          <div
-            className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 text-[11px] font-bold shadow-sm"
-            style={{ background: pc.bg, color: pc.text, border: `1px solid ${pc.border}` }}
-          >
-            {orgName.charAt(0).toUpperCase()}
-          </div>
-          <span className="text-[13px] font-semibold truncate flex-1 text-left text-foreground/90">
-            {orgName}
-          </span>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <span
-              className="text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-layer-high/40 text-muted-foreground"
-            >
-              {plan}
-            </span>
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary" />
-          </div>
         </button>
       </div>
 
@@ -189,7 +152,7 @@ export function Sidebar({ orgName, plan, userEmail, userInitials, isOpen = false
           <DropdownMenuTrigger render={
             <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all hover:bg-sidebar-accent group">
               <Avatar className="w-8 h-8 border border-sidebar-border/50">
-                <AvatarFallback className="text-[10px] font-bold shadow-inner" style={{ background: pc.bg, color: pc.text }}>
+                <AvatarFallback className="text-[10px] font-bold shadow-inner" style={{ background: "rgba(67,70,86,0.1)", color: "#c4c5d9" }}>
                   {userInitials}
                 </AvatarFallback>
               </Avatar>
