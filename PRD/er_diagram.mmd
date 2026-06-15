@@ -29,8 +29,7 @@ erDiagram
         varchar key_hash
         text[] scopes
         varchar byok_provider
-        text byok_encrypted_key "AES-256-GCM nullable - NEVER in api views"
-        integer byok_key_version
+        uuid byok_vault_secret_id "Supabase Vault secret ID - NEVER in api views"
     }
 
     RATE_LIMIT_OVERRIDES {

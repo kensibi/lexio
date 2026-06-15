@@ -64,7 +64,7 @@ Contents and access rule
 private schema
 All 12 application tables. Never in PostgREST scope. Accessible only from Edge Functions (service role key) and Database Functions.
 api schema
-Named views only. Each view exposes only columns safe for the frontend. Sensitive columns (key_hash, byok_encrypted_key, invocation_url, signing_secret) never appear in any api view.
+Named views only. Each view exposes only columns safe for the frontend. Sensitive columns (key_hash, byok_vault_secret_id, invocation_url, signing_secret) never appear in any api view.
 auth schema
 Managed by Supabase Auth. Application reads it only via joins inside Database Functions.
 ## 2.2 All Writes via Edge Functions
@@ -232,7 +232,7 @@ SQL files: timestamp_description.sql. Applied in order by Supabase CLI.
 /supabase/functions/
 One directory per Edge Function. Shared utilities in _shared/.
 /supabase/functions/_shared/
-auth.ts, rate-limit.ts, providers.ts, crypto.ts, plan-defaults.ts
+auth.ts, rate-limit.ts, providers.ts, plan-defaults.ts
 /supabase/storage/
 model-configurations.json. Committed to git. Source of truth for model data.
 /sdk/typescript/
@@ -319,10 +319,6 @@ run-comparison - hosted key
 GOOGLE_API_KEY
 Supabase Edge Function secrets
 run-comparison - hosted key
-BYOK_MASTER_ENCRYPTION_KEY
-Supabase Edge Function secrets
-generate-api-key (encrypt), run-comparison (decrypt)
-
 UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
 Supabase Edge Function secrets
 validate-request, refresh-rate-limit-cache, run-comparison, refresh-model-configs, bust-rate-limit-cache
