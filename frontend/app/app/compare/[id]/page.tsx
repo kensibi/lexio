@@ -128,7 +128,7 @@ export default function CompareDetailPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center min-h-[400px]">
-        <div className="w-6 h-6 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#8b5cf6] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -138,7 +138,7 @@ export default function CompareDetailPage() {
       <div className="p-6">
         <div className="card-base flex flex-col items-center justify-center py-20 text-center">
           <p className="text-[13px] font-medium text-[#cc4b4b] mb-1">Comparison not found</p>
-          <p className="text-[12px] text-[#9ca3af]">{error ?? "No data returned."}</p>
+          <p className="text-[12px] text-[#7878a0]">{error ?? "No data returned."}</p>
         </div>
       </div>
     );
@@ -150,7 +150,7 @@ export default function CompareDetailPage() {
   const visibleSuggestions = suggestions.filter((s) => !dismissed.has(s.id));
 
   const tokenDirLabel = { lower: "↓ fewer tokens", same: "≈ same tokens", higher: "↑ more tokens" };
-  const tokenDirColor = { lower: "#3b82f6", same: "#9ca3af", higher: "#f59e0b" };
+  const tokenDirColor = { lower: "#8b5cf6", same: "#7878a0", higher: "#f59e0b" };
 
   return (
     <div className="p-6 animate-fade-in">
@@ -160,19 +160,19 @@ export default function CompareDetailPage() {
         action={
           <div className="flex items-center gap-2">
             <span className={`text-[11px] px-2 py-0.5 rounded ${
-              comparison.status === "complete" ? "bg-[#0d1b3e] text-[#3b82f6]" :
+              comparison.status === "complete" ? "bg-[#160d2e] text-[#8b5cf6]" :
               comparison.status === "failed"   ? "bg-[#2d1a1a] text-[#cc4b4b]" :
                                                   "bg-[#2d2510] text-[#f59e0b]"
             }`}>{comparison.status}</span>
-            <Button onClick={handleShare} variant="outline" className="h-8 text-[12px] border-[#2f2f2f] gap-1.5">
-              {copied ? <Check className="w-3.5 h-3.5 text-[#3b82f6]" /> : <Link2 className="w-3.5 h-3.5" />}
+            <Button onClick={handleShare} variant="outline" className="h-8 text-[12px] border-white/[0.06] gap-1.5">
+              {copied ? <Check className="w-3.5 h-3.5 text-[#8b5cf6]" /> : <Link2 className="w-3.5 h-3.5" />}
               {copied ? "Copied!" : "Share"}
             </Button>
             <Button
               onClick={handleRerun}
               disabled={rerunning}
               variant="outline"
-              className="h-8 text-[12px] border-[#2f2f2f] gap-1.5"
+              className="h-8 text-[12px] border-white/[0.06] gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" /> {rerunning ? "Re-running..." : "Re-run"}
             </Button>
@@ -182,29 +182,29 @@ export default function CompareDetailPage() {
 
       {comparison.raw_prompt_text && (
         <div className="card-base p-4 mb-5">
-          <p className="text-[11px] font-semibold text-[#52525b] uppercase tracking-wide mb-2">Prompt</p>
-          <pre className="text-[12px] font-mono text-[#d4d4d8] whitespace-pre-wrap">{comparison.raw_prompt_text}</pre>
+          <p className="text-[11px] font-semibold text-[#7878a0] uppercase tracking-wide mb-2">Prompt</p>
+          <pre className="text-[12px] font-mono text-[#d0d0f0] whitespace-pre-wrap">{comparison.raw_prompt_text}</pre>
         </div>
       )}
 
       {results.length === 0 ? (
         <div className="card-base flex flex-col items-center justify-center py-20 text-center">
-          <p className="text-[13px] font-medium text-[#d4d4d8] mb-1">No results yet</p>
-          <p className="text-[12px] text-[#9ca3af]">Results appear here when the comparison completes.</p>
+          <p className="text-[13px] font-medium text-[#d0d0f0] mb-1">No results yet</p>
+          <p className="text-[12px] text-[#7878a0]">Results appear here when the comparison completes.</p>
         </div>
       ) : (
         <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${results.length}, minmax(0, 1fr))` }}>
           {results.map(r => (
-            <div key={r.id} className={`card-base overflow-hidden ${r.id === best?.id ? "ring-2 ring-[#3b82f6]" : ""}`}>
-              <div className="px-4 py-2.5 border-b border-[#2f2f2f] flex items-center justify-between">
+            <div key={r.id} className={`card-base overflow-hidden ${r.id === best?.id ? "ring-2 ring-[#8b5cf6]" : ""}`}>
+              <div className="px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between">
                 <div>
-                  <p className="text-[12px] font-semibold text-[#ededed]">{r.model_id}</p>
-                  <p className="text-[10px] text-[#52525b]">{r.invocation_source}</p>
+                  <p className="text-[12px] font-semibold text-[#d0d0f0]">{r.model_id}</p>
+                  <p className="text-[10px] text-[#7878a0]">{r.invocation_source}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  {r.id === best?.id && <span className="text-[9px] font-semibold text-[#3b82f6] bg-[#0d1b3e] px-1.5 py-0.5 rounded">BEST</span>}
-                  {r.composite_score != null && <span className="text-[10px] text-[#6b7280]">{(r.composite_score * 100).toFixed(0)}%</span>}
-                  {r.output_text ? <CheckCircle2 className="w-4 h-4 text-[#3b82f6]" /> : <XCircle className="w-4 h-4 text-[#cc4b4b]" />}
+                  {r.id === best?.id && <span className="text-[9px] font-semibold text-[#8b5cf6] bg-[#160d2e] px-1.5 py-0.5 rounded">BEST</span>}
+                  {r.composite_score != null && <span className="text-[10px] text-[#7878a0]">{(r.composite_score * 100).toFixed(0)}%</span>}
+                  {r.output_text ? <CheckCircle2 className="w-4 h-4 text-[#8b5cf6]" /> : <XCircle className="w-4 h-4 text-[#cc4b4b]" />}
                 </div>
               </div>
               <div className="p-4">
@@ -216,12 +216,12 @@ export default function CompareDetailPage() {
                     {r.raw_output_stored === false && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(80,80,80,0.3)", color: "#888" }}>Output Redacted by Policy</span>}
                   </div>
                 )}
-                <p className="text-[12px] text-[#d4d4d8] font-mono whitespace-pre-wrap mb-3 min-h-[80px]">
+                <p className="text-[12px] text-[#d0d0f0] font-mono whitespace-pre-wrap mb-3 min-h-[80px]">
                   {r.raw_output_stored === false
                     ? <span className="text-[#505050] italic">[Output not stored per org policy]</span>
                     : r.output_text ?? <span className="text-[#cc4b4b]">No output</span>}
                 </p>
-                <div className="flex gap-4 text-[10px] text-[#9ca3af] border-t border-[#2a2a2a] pt-2">
+                <div className="flex gap-4 text-[10px] text-[#7878a0] border-t border-white/[0.04] pt-2">
                   {r.latency_ms    != null && <span>{r.latency_ms}ms</span>}
                   {r.input_tokens  != null && <span>{r.input_tokens} in</span>}
                   {r.output_tokens != null && <span>{r.output_tokens} out</span>}
@@ -241,7 +241,7 @@ export default function CompareDetailPage() {
               <Button
                 onClick={handleGetSuggestions}
                 disabled={suggestionsLoading}
-                className="h-9 text-[12px] gap-2 bg-[#0d1b3e] border border-[#1d3a7a] text-[#3b82f6] hover:bg-[#1a2e5a]"
+                className="h-9 text-[12px] gap-2 bg-[#160d2e] border border-[#3d1a7a] text-[#8b5cf6] hover:bg-[#1a0e3a]"
                 variant="outline"
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -252,8 +252,8 @@ export default function CompareDetailPage() {
 
           {suggestionsLoading && (
             <div className="flex items-center justify-center gap-2 py-6">
-              <div className="w-4 h-4 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
-              <span className="text-[12px] text-[#9ca3af]">Generating suggestions…</span>
+              <div className="w-4 h-4 border-2 border-[#8b5cf6] border-t-transparent rounded-full animate-spin" />
+              <span className="text-[12px] text-[#7878a0]">Generating suggestions…</span>
             </div>
           )}
 
@@ -265,54 +265,54 @@ export default function CompareDetailPage() {
 
           {visibleSuggestions.length > 0 && (
             <div className="space-y-4 mt-2">
-              <p className="text-[11px] font-semibold text-[#52525b] uppercase tracking-wide">Suggested improvements</p>
+              <p className="text-[11px] font-semibold text-[#7878a0] uppercase tracking-wide">Suggested improvements</p>
               {visibleSuggestions.map((s, i) => (
                 <div key={s.id} className="card-base p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold text-[#52525b]">#{i + 1}</span>
-                      <span className="text-[10px] text-[#9ca3af]">{Math.round(s.confidence * 100)}% confidence</span>
+                      <span className="text-[10px] font-semibold text-[#7878a0]">#{i + 1}</span>
+                      <span className="text-[10px] text-[#7878a0]">{Math.round(s.confidence * 100)}% confidence</span>
                       <span className="text-[10px]" style={{ color: tokenDirColor[s.estimated_token_direction] }}>
                         {tokenDirLabel[s.estimated_token_direction]}
                       </span>
                     </div>
                     <button
                       onClick={() => { handleFeedback(s, "dismissed"); }}
-                      className="text-[#52525b] hover:text-[#9ca3af]"
+                      className="text-[#7878a0] hover:text-[#7878a0]"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <p className="text-[12px] text-[#9ca3af] italic">{s.rationale}</p>
+                  <p className="text-[12px] text-[#7878a0] italic">{s.rationale}</p>
 
-                  <div className="bg-[#0a0a0a] rounded p-3">
-                    <pre className="text-[11px] font-mono text-[#d4d4d8] whitespace-pre-wrap">{s.revised_prompt_text}</pre>
+                  <div className="bg-[#05060c] rounded p-3">
+                    <pre className="text-[11px] font-mono text-[#d0d0f0] whitespace-pre-wrap">{s.revised_prompt_text}</pre>
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
                     {applied.has(s.id) ? (
-                      <span className="text-[11px] text-[#3b82f6] flex items-center gap-1">
+                      <span className="text-[11px] text-[#8b5cf6] flex items-center gap-1">
                         <Check className="w-3 h-3" /> Applied as new version
                       </span>
                     ) : (
                       <Button
                         onClick={() => handleApply(s)}
-                        className="h-7 text-[11px] px-3 bg-[#3b82f6] hover:bg-[#2563eb] text-white"
+                        className="h-7 text-[11px] px-3 bg-[#8b5cf6] hover:bg-[#7c3aed] text-white"
                       >
                         Apply as new version
                       </Button>
                     )}
                     <button
                       onClick={() => handleFeedback(s, "feedback_positive")}
-                      className="text-[#52525b] hover:text-[#3b82f6] p-1"
+                      className="text-[#7878a0] hover:text-[#8b5cf6] p-1"
                       title="Good suggestion"
                     >
                       <ThumbsUp className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => handleFeedback(s, "feedback_negative")}
-                      className="text-[#52525b] hover:text-[#cc4b4b] p-1"
+                      className="text-[#7878a0] hover:text-[#cc4b4b] p-1"
                       title="Bad suggestion"
                     >
                       <ThumbsDown className="w-3.5 h-3.5" />

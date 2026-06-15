@@ -80,7 +80,7 @@ export default function ProviderKeysPage() {
           <Button
             onClick={() => { setError(null); setPlaintextKey(""); setShowAddModal(true); }}
             className="h-8 text-[12px] text-white gap-1.5"
-            style={{ background: "#3b82f6" }}
+            style={{ background: "#8b5cf6" }}
           >
             <Plus className="w-3.5 h-3.5" /> Add provider key
           </Button>
@@ -98,14 +98,14 @@ export default function ProviderKeysPage() {
       <div className="card-base overflow-x-auto">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="w-5 h-5 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-[#8b5cf6] border-t-transparent rounded-full animate-spin" />
           </div>
         ) : (
           <table className="w-full">
             <thead>
-              <tr className="border-b" style={{ borderColor: "#2d2d2d" }}>
+              <tr className="border-b" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
                 {["Provider", "Status", "Registered", ""].map((h) => (
-                  <th key={h} className="px-4 py-2 text-left text-[10px] font-semibold uppercase tracking-wide" style={{ color: "#606060" }}>{h}</th>
+                  <th key={h} className="px-4 py-2 text-left text-[10px] font-semibold uppercase tracking-wide" style={{ color: "#606080" }}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -113,11 +113,11 @@ export default function ProviderKeysPage() {
               {PROVIDERS.map((p, i) => {
                 const cred = credentials.find((c) => c.provider === p.id);
                 return (
-                  <tr key={p.id} className="border-b" style={{ borderColor: "#252525", background: i % 2 === 0 ? "transparent" : "#1e1e1e" }}>
+                  <tr key={p.id} className="border-b" style={{ borderColor: "rgba(255,255,255,0.04)", background: i % 2 === 0 ? "transparent" : "rgba(14,15,26,0.4)" }}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" style={{ color: cred ? "#22c55e" : "#404040" }} />
-                        <span className="text-[12px] font-medium" style={{ color: "#e0e0e0" }}>{p.label}</span>
+                        <span className="text-[12px] font-medium" style={{ color: "#d0d0f0" }}>{p.label}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -126,10 +126,10 @@ export default function ProviderKeysPage() {
                           Registered
                         </span>
                       ) : (
-                        <span className="text-[11px]" style={{ color: "#505050" }}>Not set</span>
+                        <span className="text-[11px]" style={{ color: "#5a5a7a" }}>Not set</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[11px]" style={{ color: "#707070" }}>
+                    <td className="px-4 py-3 text-[11px]" style={{ color: "#7878a0" }}>
                       {cred ? new Date(cred.created_at).toLocaleDateString() : "—"}
                     </td>
                     <td className="px-4 py-3">
@@ -147,7 +147,7 @@ export default function ProviderKeysPage() {
                           variant="outline"
                           onClick={() => { setSelectedProvider(p.id); setError(null); setPlaintextKey(""); setShowAddModal(true); }}
                           className="h-7 text-[11px]"
-                          style={{ borderColor: "#2d2d2d", color: "#a0a0a0" }}
+                          style={{ borderColor: "rgba(255,255,255,0.06)", color: "#7878a0" }}
                         >
                           Add key
                         </Button>
@@ -180,9 +180,9 @@ export default function ProviderKeysPage() {
                     onClick={() => setSelectedProvider(p.id)}
                     className="flex-1 py-2 text-[12px] rounded border transition-colors"
                     style={{
-                      borderColor: selectedProvider === p.id ? "#3b82f6" : "#2d2d2d",
-                      background: selectedProvider === p.id ? "rgba(59,130,246,0.08)" : "#242424",
-                      color: selectedProvider === p.id ? "#60a5fa" : "#a0a0a0",
+                      borderColor: selectedProvider === p.id ? "#8b5cf6" : "rgba(255,255,255,0.06)",
+                      background: selectedProvider === p.id ? "rgba(139,92,246,0.08)" : "rgba(255,255,255,0.04)",
+                      color: selectedProvider === p.id ? "#a78bfa" : "#7878a0",
                     }}
                   >
                     {p.label}
@@ -200,16 +200,16 @@ export default function ProviderKeysPage() {
                 onChange={(e) => setPlaintextKey(e.target.value)}
                 placeholder={PROVIDERS.find((p) => p.id === selectedProvider)?.hint ?? ""}
                 className="h-8 text-[12px] font-mono"
-                style={{ background: "#242424", borderColor: "#2d2d2d", color: "#e0e0e0" }}
+                style={{ background: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.06)", color: "#d0d0f0" }}
               />
-              <p className="text-[11px] mt-1.5" style={{ color: "#606060" }}>
+              <p className="text-[11px] mt-1.5" style={{ color: "#606080" }}>
                 Stored encrypted — never visible after saving.
               </p>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddModal(false)} className="h-8 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saving || !plaintextKey.trim()} className="h-8 text-[12px] text-white" style={{ background: "#3b82f6" }}>
+            <Button variant="outline" onClick={() => setShowAddModal(false)} className="h-8 text-[12px]" style={{ borderColor: "rgba(255,255,255,0.06)", color: "#c0c0e0" }}>Cancel</Button>
+            <Button onClick={handleSave} disabled={saving || !plaintextKey.trim()} className="h-8 text-[12px] text-white" style={{ background: "#8b5cf6" }}>
               {saving ? "Saving…" : registeredProviders.has(selectedProvider) ? "Update key" : "Save key"}
             </Button>
           </DialogFooter>
@@ -227,7 +227,7 @@ export default function ProviderKeysPage() {
             </span>. This cannot be undone.
           </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRevokeTarget(null)} className="h-8 text-[12px]" style={{ borderColor: "#2d2d2d", color: "#c0c0c0" }}>Cancel</Button>
+            <Button variant="outline" onClick={() => setRevokeTarget(null)} className="h-8 text-[12px]" style={{ borderColor: "rgba(255,255,255,0.06)", color: "#c0c0e0" }}>Cancel</Button>
             <Button onClick={() => revokeTarget && handleRevoke(revokeTarget)} className="h-8 text-[12px] text-white" style={{ background: "#cc4b4b" }}>Remove</Button>
           </DialogFooter>
         </DialogContent>

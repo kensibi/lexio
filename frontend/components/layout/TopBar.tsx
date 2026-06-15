@@ -43,14 +43,14 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
   return (
     <header
       className="h-12 flex items-center justify-between px-3 sm:px-6 flex-shrink-0 border-b"
-      style={{ background: "#1a1a1a", borderColor: "#2d2d2d" }}
+      style={{ background: "#05060c", borderColor: "rgba(255,255,255,0.05)" }}
     >
       {/* Left: hamburger (mobile) + breadcrumb */}
       <div className="flex items-center gap-2 min-w-0">
         <button
           onClick={onMenuToggle}
           className="md:hidden flex-shrink-0 p-1.5 rounded-md transition-colors hover:bg-white/5"
-          style={{ color: "#606060" }}
+          style={{ color: "#5a5a7a" }}
           aria-label="Toggle menu"
         >
           <Menu className="w-4 h-4" />
@@ -59,11 +59,11 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
         <nav className="flex items-center gap-1.5 text-[12px] min-w-0 overflow-hidden">
           {crumbs.map((c, i) => (
             <span key={c.href} className="flex items-center gap-1.5 flex-shrink-0">
-              {i > 0 && <span style={{ color: "#383838" }}>/</span>}
+              {i > 0 && <span style={{ color: "#404060" }}>/</span>}
               {c.isLast ? (
-                <span style={{ color: "#e0e0e0" }} className="font-medium truncate max-w-[120px] sm:max-w-none">{c.label}</span>
+                <span style={{ color: "#c0c0e0" }} className="font-medium truncate max-w-[120px] sm:max-w-none">{c.label}</span>
               ) : (
-                <Link href={c.href} className="transition-colors hover:opacity-80 hidden sm:inline" style={{ color: "#606060" }}>
+                <Link href={c.href} className="transition-colors hover:opacity-80 hidden sm:inline" style={{ color: "#404060" }}>
                   {c.label}
                 </Link>
               )}
@@ -76,19 +76,19 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
       <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
         <button
           onClick={openPalette}
-          className="hidden sm:flex items-center gap-2 px-3 h-7 rounded-md text-[11px] border transition-colors hover:border-[#3d3d3d]"
-          style={{ background: "#222222", borderColor: "#2d2d2d", color: "#606060" }}
+          className="hidden sm:flex items-center gap-2 px-3 h-7 rounded-md text-[11px] border transition-colors hover:bg-white/[0.06]"
+          style={{ background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.06)", color: "#5a5a7a" }}
         >
           <Search className="w-3 h-3" />
           <span>Search</span>
-          <kbd className="ml-1 font-mono" style={{ color: "#404040" }}>⌘K</kbd>
+          <kbd className="ml-1 font-mono" style={{ color: "#404060" }}>⌘K</kbd>
         </button>
 
         {/* Mobile search icon only */}
         <button
           onClick={openPalette}
           className="sm:hidden p-1.5 rounded-md transition-colors hover:bg-white/5"
-          style={{ color: "#606060" }}
+          style={{ color: "#5a5a7a" }}
           aria-label="Search"
         >
           <Search className="w-4 h-4" />
@@ -97,7 +97,7 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
         <Link
           href="/app/compare"
           className="flex items-center gap-1.5 h-7 px-3 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-          style={{ background: "#3b82f6" }}
+          style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}
         >
           Deploy
         </Link>
@@ -105,7 +105,7 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
         <Avatar className="w-7 h-7 cursor-pointer">
           <AvatarFallback
             className="text-[10px] font-semibold"
-            style={{ background: "rgba(59,130,246,0.15)", color: "#3b82f6" }}
+            style={{ background: "rgba(139,92,246,0.15)", color: "#8b5cf6" }}
             title={userEmail}
           >
             {userInitials}

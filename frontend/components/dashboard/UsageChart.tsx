@@ -59,7 +59,7 @@ export function UsageChart() {
               onClick={() => setView(v)}
               className={`px-3 py-1 text-[11px] transition-colors ${
                 view === v
-                  ? "bg-[#3b82f6] text-white"
+                  ? "bg-[#8b5cf6] text-white"
                   : "bg-white text-[#6b7280] hover:bg-[#f8f9fa]"
               }`}
             >
@@ -95,7 +95,7 @@ export function UsageChart() {
             type="monotone"
             dataKey="input_tokens"
             name="Input"
-            stroke="#3b82f6"
+            stroke="#8b5cf6"
             strokeWidth={1.5}
             dot={false}
             activeDot={{ r: 3 }}

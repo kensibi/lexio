@@ -46,7 +46,7 @@ export function AppShell({ orgName, plan, userEmail, userInitials, children }: A
           userEmail={userEmail}
           onMenuToggle={() => setSidebarOpen(prev => !prev)}
         />
-        <main className="flex-1 overflow-y-auto" style={{ background: "#141414" }}>
+        <main className="flex-1 overflow-y-auto" style={{ background: "#08090f" }}>
           {children}
         </main>
       </div>

@@ -74,7 +74,7 @@ export default function PromptDetailPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center min-h-[400px]">
-        <div className="w-6 h-6 border-2 border-[#3b82f6] border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#8b5cf6] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -88,10 +88,10 @@ export default function PromptDetailPage() {
         description={`Prompt · ${slug}`}
         action={
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => router.push(`/app/compare`)} className="h-8 text-[12px] border-[#2d2d2d] gap-1.5">
+            <Button variant="outline" onClick={() => router.push(`/app/compare`)} className="h-8 text-[12px] border-white/[0.06] gap-1.5">
               <GitCompare className="w-3.5 h-3.5" /> Compare
             </Button>
-            <Button variant="outline" onClick={() => router.push(`/app/prompts/new`)} className="h-8 text-[12px] border-[#2d2d2d] gap-1.5">
+            <Button variant="outline" onClick={() => router.push(`/app/prompts/new`)} className="h-8 text-[12px] border-white/[0.06] gap-1.5">
               <Edit className="w-3.5 h-3.5" /> New Version
             </Button>
           </div>
@@ -104,24 +104,24 @@ export default function PromptDetailPage() {
         {/* Version list */}
         <div className="w-full lg:w-[200px] lg:flex-shrink-0">
           <div className="card-base">
-            <div className="px-3 py-2.5 border-b border-[#2d2d2d]">
-              <h3 className="text-[11px] font-semibold text-[#606060] uppercase tracking-wide">Versions</h3>
+            <div className="px-3 py-2.5 border-b border-white/[0.06]">
+              <h3 className="text-[11px] font-semibold text-[#606080] uppercase tracking-wide">Versions</h3>
             </div>
             {versions.length === 0 ? (
-              <div className="px-3 py-4 text-center text-[11px] text-[#606060]">No versions yet</div>
+              <div className="px-3 py-4 text-center text-[11px] text-[#606080]">No versions yet</div>
             ) : (
               <div className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible divide-x lg:divide-x-0 lg:divide-y divide-[#2a2a2a]">
                 {versions.map(v => (
                   <button
                     key={v.id}
                     onClick={() => setSelected(v)}
-                    className={`flex-shrink-0 lg:flex-shrink text-left px-3 py-2.5 hover:bg-[#222222] transition-colors ${selected?.id === v.id ? "bg-[#1a2433]" : ""}`}
+                    className={`flex-shrink-0 lg:flex-shrink text-left px-3 py-2.5 hover:bg-white/[0.04] transition-colors ${selected?.id === v.id ? "bg-[#160d2e]/50" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-medium text-[#e0e0e0]">v{v.version_number}</span>
-                      {v.is_stable && <span className="text-[9px] text-[#3b82f6] bg-[#0d1b3e] px-1.5 py-0.5 rounded">stable</span>}
+                      <span className="text-[12px] font-medium text-[#d0d0f0]">v{v.version_number}</span>
+                      {v.is_stable && <span className="text-[9px] text-[#8b5cf6] bg-[#160d2e] px-1.5 py-0.5 rounded">stable</span>}
                     </div>
-                    <p className="text-[10px] text-[#606060] mt-0.5 whitespace-nowrap">{v.label}</p>
+                    <p className="text-[10px] text-[#606080] mt-0.5 whitespace-nowrap">{v.label}</p>
                   </button>
                 ))}
               </div>
@@ -133,9 +133,9 @@ export default function PromptDetailPage() {
         <div className="flex-1 min-w-0">
           {!selected ? (
             <div className="card-base flex flex-col items-center justify-center py-20 text-center">
-              <p className="text-[13px] font-medium text-[#e0e0e0] mb-1">No version selected</p>
-              <p className="text-[12px] text-[#606060] mb-4">Select a version from the list or create a new one.</p>
-              <Button onClick={() => router.push("/app/prompts/new")} className="h-7 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white gap-1.5">
+              <p className="text-[13px] font-medium text-[#d0d0f0] mb-1">No version selected</p>
+              <p className="text-[12px] text-[#606080] mb-4">Select a version from the list or create a new one.</p>
+              <Button onClick={() => router.push("/app/prompts/new")} className="h-7 text-[12px] bg-[#8b5cf6] hover:bg-[#7c3aed] text-white gap-1.5">
                 <Edit className="w-3.5 h-3.5" /> Create version
               </Button>
             </div>
@@ -143,20 +143,20 @@ export default function PromptDetailPage() {
             <div className="space-y-3">
               {selected.system_prompt && (
                 <div className="card-base p-4">
-                  <p className="text-[11px] font-semibold text-[#606060] uppercase tracking-wide mb-2">System Prompt</p>
-                  <pre className="text-[12px] font-mono text-[#e0e0e0] whitespace-pre-wrap">{selected.system_prompt}</pre>
+                  <p className="text-[11px] font-semibold text-[#606080] uppercase tracking-wide mb-2">System Prompt</p>
+                  <pre className="text-[12px] font-mono text-[#d0d0f0] whitespace-pre-wrap">{selected.system_prompt}</pre>
                 </div>
               )}
               <div className="card-base p-4">
-                <p className="text-[11px] font-semibold text-[#606060] uppercase tracking-wide mb-2">User Prompt Template</p>
-                <pre className="text-[12px] font-mono text-[#e0e0e0] whitespace-pre-wrap">{selected.user_prompt_template}</pre>
+                <p className="text-[11px] font-semibold text-[#606080] uppercase tracking-wide mb-2">User Prompt Template</p>
+                <pre className="text-[12px] font-mono text-[#d0d0f0] whitespace-pre-wrap">{selected.user_prompt_template}</pre>
               </div>
               {Object.keys(selected.variables ?? {}).length > 0 && (
                 <div className="card-base p-4">
-                  <p className="text-[11px] font-semibold text-[#606060] uppercase tracking-wide mb-2">Variables</p>
+                  <p className="text-[11px] font-semibold text-[#606080] uppercase tracking-wide mb-2">Variables</p>
                   <div className="flex gap-2 flex-wrap">
                     {Object.keys(selected.variables).map(k => (
-                      <span key={k} className="px-2 py-0.5 rounded text-[11px] bg-[#252525] font-mono text-[#e0e0e0]">{`{{${k}}}`}</span>
+                      <span key={k} className="px-2 py-0.5 rounded text-[11px] bg-white/[0.04] font-mono text-[#d0d0f0]">{`{{${k}}}`}</span>
                     ))}
                   </div>
                 </div>
@@ -168,14 +168,14 @@ export default function PromptDetailPage() {
         {/* Actions */}
         <div className="w-full lg:w-[160px] lg:flex-shrink-0 flex flex-row flex-wrap gap-2 lg:flex-col lg:space-y-2 lg:gap-0">
           {selected && !selected.is_stable && (
-            <Button onClick={() => handlePromote(selected.id)} disabled={promoting} className="w-full h-8 text-[12px] bg-[#3b82f6] hover:bg-[#2563eb] text-white gap-1.5 justify-start">
+            <Button onClick={() => handlePromote(selected.id)} disabled={promoting} className="w-full h-8 text-[12px] bg-[#8b5cf6] hover:bg-[#7c3aed] text-white gap-1.5 justify-start">
               <Star className="w-3.5 h-3.5" /> {promoting ? "Promoting…" : "Promote Stable"}
             </Button>
           )}
-          <Button onClick={() => router.push("/app/prompts/new")} variant="outline" className="w-full h-8 text-[12px] border-[#2d2d2d] gap-1.5 justify-start">
+          <Button onClick={() => router.push("/app/prompts/new")} variant="outline" className="w-full h-8 text-[12px] border-white/[0.06] gap-1.5 justify-start">
             <Edit className="w-3.5 h-3.5" /> New Version
           </Button>
-          <Button onClick={() => router.push("/app/compare")} variant="outline" className="w-full h-8 text-[12px] border-[#2d2d2d] gap-1.5 justify-start">
+          <Button onClick={() => router.push("/app/compare")} variant="outline" className="w-full h-8 text-[12px] border-white/[0.06] gap-1.5 justify-start">
             <GitCompare className="w-3.5 h-3.5" /> Compare
           </Button>
           <Button

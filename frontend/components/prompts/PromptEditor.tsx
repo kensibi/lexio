@@ -81,14 +81,14 @@ export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: 
         style={{
           minHeight,
           fontFamily: "var(--font-jetbrains), monospace",
-          color: "#d0d0d0",
-          background: "#1a1a1a",
-          border: `1px solid ${isFocused ? "#3b82f6" : "#2d2d2d"}`,
-          boxShadow: isFocused ? "0 0 0 1px rgba(59,130,246,0.2)" : "none",
+          color: "#d0d0f0",
+          background: "rgba(14,15,26,0.8)",
+          border: `1px solid ${isFocused ? "#8b5cf6" : "rgba(255,255,255,0.06)"}`,
+          boxShadow: isFocused ? "0 0 0 1px rgba(139,92,246,0.2)" : "none",
         }}
       />
       <style>{`
-        [data-placeholder]:empty::before { color: #404040; }
+        [data-placeholder]:empty::before { color: #3a3a5a; }
       `}</style>
     </div>
   );

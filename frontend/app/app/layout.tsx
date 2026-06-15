@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const plan: Plan = "free";
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: "#141414" }}>
+    <div className="flex h-screen overflow-hidden" style={{ background: "#08090f" }}>
       <AppShell orgName={orgName} plan={plan} userEmail={email} userInitials={initials}>
         {children}
       </AppShell>

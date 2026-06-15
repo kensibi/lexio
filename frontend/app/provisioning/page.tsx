@@ -38,13 +38,13 @@ export default function ProvisioningPage() {
             <p className="text-white text-[14px] mb-2">Workspace provisioning timed out.</p>
             <p className="text-[#6b7280] text-[12px] mb-4">
               Please contact{" "}
-              <a href="mailto:support@lexio.dev" className="text-[#3b82f6] hover:underline">support@lexio.dev</a>
+              <a href="mailto:support@lexio.dev" className="text-[#8b5cf6] hover:underline">support@lexio.dev</a>
             </p>
           </>
         ) : (
           <>
             <div className="flex items-center gap-2 text-white text-[14px] mb-2">
-              <span className="w-2 h-2 rounded-full bg-[#3b82f6] pulse-dot" />
+              <span className="w-2 h-2 rounded-full bg-[#8b5cf6] pulse-dot" />
               Provisioning your workspace…
             </div>
             <p className="text-[#6b7280] text-[12px]">{elapsed}s elapsed</p>
