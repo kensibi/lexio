@@ -17,7 +17,7 @@ All tables live in the `private` schema, invisible to PostgREST. The `api` schem
 |---|---|---|
 | `private.organisations` | Tenant root. Holds plan, monthly token limit, hard caps, Stripe customer ID. | PK uuid |
 | `private.users` | Platform users linked to Supabase Auth. Stores role, last login, soft-delete. | FK → organisations |
-| `private.api_keys` | SDK and BYOK keys. Stores key hash (not plaintext), prefix for display, scopes, BYOK provider + encrypted key + key version. Provider-credential-only rows use name prefix `__byok__` and empty scopes. | FK → organisations, users |
+| `private.api_keys` | SDK and BYOK keys. Stores key hash (not plaintext), prefix for display, scopes, BYOK provider + Supabase Vault secret ID. Provider-credential-only rows use name prefix `__byok__` and empty scopes. | FK → organisations, users |
 | `private.rate_limit_overrides` | Per-org overrides for API rate limits (requests/min, requests/day). | UNIQUE on organisation_id |
 | `private.prompts` | Prompt definitions with slug, name, tags, public flag, soft-delete. | FK → organisations, users |
 | `private.prompt_versions` | Immutable versioned content rows. Stores template text, variable schema (jsonb), stable flag, tag array. | UNIQUE(prompt_id, version_number) |
@@ -38,7 +38,7 @@ All tables live in the `private` schema, invisible to PostgREST. The `api` schem
 
 ### 1.2 API Schema Views (10 total)
 
-All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> organisation_id`. Sensitive columns (key hashes, encrypted BYOK material, invocation URLs, signing secrets, auth header names) are never selected.
+All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> organisation_id`. Sensitive columns (key hashes, vault secret IDs, invocation URLs, signing secrets, auth header names) are never selected.
 
 | View | Exposes |
 |---|---|
@@ -80,9 +80,8 @@ All views are `SECURITY DEFINER`, scoped to `auth.jwt() -> app_metadata ->> orga
 |---|---|
 | `auth.ts` | `resolveAuthContext(req)` — validates JWT or API key, returns org_id + user_id + key_id + plan. Called as first operation in every edge function except the five exempted ones. |
 | `cors.ts` | CORS preflight handler and response headers. |
-| `crypto.ts` | `encryptByok` / `decryptByok` — AES-256-GCM with versioned master keys stored as Deno env secrets. `importKey` uses `extractable: false` so keys cannot be exported from the isolate. |
 | `plan-defaults.ts` | `PLAN_DEFAULTS` map: free, pro, team, enterprise — each with `modelsPerComparison`, `monthlyTokenLimit`, `invocationsPerMonth`, platform invocation caps. |
-| `providers.ts` | Unified LLM invoker. Reads a `model_configurations` row, builds request body (three adapters: `anthropic_messages`, `openai_chat`, `google_generate`), resolves auth key, calls provider, extracts output text and token counts via JSONPath, returns `InvokeResult` (output, tokens, latency, cost). Also contains `resolveProviderKey` (BYOK lookup with expiry filter → platform env fallback), `loadModelConfigs` (Redis cache → DB fallback), and `idempotentIncr` (Lua script for atomic conditional INCR with done-marker TTL). |
+| `providers.ts` | Unified LLM invoker. Reads a `model_configurations` row, builds request body (three adapters: `anthropic_messages`, `openai_chat`, `google_generate`), resolves auth key, calls provider, extracts output text and token counts via JSONPath, returns `InvokeResult` (output, tokens, latency, cost). Also contains `resolveProviderKey` (looks up `byok_vault_secret_id` for the org+provider, retrieves plaintext from Supabase Vault via `byok_get_secret` RPC → falls back to platform env key), `loadModelConfigs` (Redis cache → DB fallback), and `idempotentIncr` (Lua script for atomic conditional INCR with done-marker TTL). |
 | `qstash.ts` | `publish(url, body, options)` — publishes to Upstash QStash with dedup ID support. `verifyQStashSignature(req)` — checks `Authorization` header == `QSTASH_INTERNAL_SECRET` env var (value: `"lexio"`) for inbound callbacks. |
 | `redis.ts` | Thin Upstash REST wrappers: get, set, incr, expire, del. Used for rate limit counters, model config cache, and idempotency markers. |
 | `rate-limit.ts` | Redis sliding window rate limiter. |
@@ -126,14 +125,13 @@ All call `resolveAuthContext` as their first operation.
 | `create-prompt` | POST | Creates a new prompt with slug validation. Returns prompt id. |
 | `create-prompt-version` | POST | Creates a new version row for an existing prompt. Auto-increments version_number. |
 | `promote-version` | POST | Sets `is_stable = true` on a version, clears stable flag on previous stable version for that prompt. |
-| `generate-api-key` | POST | Creates API key row, returns plaintext key exactly once (stored only as bcrypt hash). Supports BYOK — encrypts provided key before storing. |
-| `manage-provider-key` | GET/POST/DELETE | Manages provider credentials (Anthropic, OpenAI, Google) independently of Lexio API keys. **Guards:** owner/admin role required for all methods; POST/DELETE additionally require Pro+ plan and `organisations.byok_enabled = true`. GET lists registered providers; POST inserts or updates an encrypted provider key via `encryptByok` (unique random `key_hash` per row to satisfy the global unique index); DELETE soft-revokes. Rows use `name = '__byok__{provider}'`, empty scopes, and are excluded from `api.my_api_keys`. |
+| `generate-api-key` | POST | Creates SDK API key row, returns plaintext key exactly once (stored only as SHA-256 hash). |
+| `manage-provider-key` | GET/POST/DELETE | Manages provider credentials (Anthropic, OpenAI, Google) independently of Lexio API keys. **Guards:** owner/admin role required for all methods; POST/DELETE additionally require Pro+ plan and `organisations.byok_enabled = true`. GET lists registered providers; POST stores the plaintext key in Supabase Vault via `byok_store_secret` and saves the returned vault UUID in `byok_vault_secret_id` (unique random `key_hash` per row to satisfy the global unique index); DELETE removes the vault secret then soft-revokes the row. Rows use `name = '__byok__{provider}'`, empty scopes, and are excluded from `api.my_api_keys`. |
 | `manage-team` | POST | Invite, update role, or remove team members within the org. |
 | `create-billing-portal` | POST | Creates a Stripe customer portal session URL for self-serve plan management. |
 | `bust-rate-limit-cache` | POST | Invalidates Redis rate limit keys for an org (admin use). |
 | `refresh-rate-limit-cache` | POST | Warms Redis with current rate limit config from DB. |
 | `refresh-model-configs` | POST | Refreshes Redis `lx:{env}:models:active` cache from `model_configurations` table. 24-hour TTL. |
-| `rotate-byok-master-key` | POST | Re-encrypts all BYOK keys in `api_keys` under a new master key version. Updates `byok_key_version`. Old version remains usable during rotation window. |
 | `reconcile-billing` | POST | Weekly reconciliation: validates Postgres `billing_hourly_ledger` totals against Stripe invoice line items. Flags discrepancies. |
 
 ### 3.3 Invocation Pipeline Detail
@@ -155,7 +153,7 @@ All call `resolveAuthContext` as their first operation.
 
 ### 3.4 BYOK Key Security
 
-The decrypted plaintext key is passed directly into the provider HTTP `Authorization` header and nothing else. It is never assigned to a module-level variable, never included in a log statement, never written back to any table, and never returned in any response. Its scope ends at the completion of the provider HTTP call. `importKey` is called with `extractable: false` so the master key cannot be exported from the Deno isolate.
+Provider keys are stored exclusively in Supabase Vault (pgsodium), which encrypts them at the database level using a root key managed by Supabase. The `api_keys` table stores only an opaque `byok_vault_secret_id` UUID. The plaintext key is retrieved from Vault at invocation time via the `byok_get_secret` SQL function (SECURITY DEFINER, service_role-only) and passed directly into the provider HTTP `Authorization` header. It is never assigned to a module-level variable, never included in a log statement, never written back to any table, and never returned in any response. Its scope ends at the completion of the provider HTTP call.
 
 ### 3.5 Per-Call BYOK (SDK Inline Keys)
 

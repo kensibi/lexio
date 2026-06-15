@@ -131,8 +131,8 @@ def api_key(state, auth_headers):
     if state.get("api_key") and state.get("api_key_raw"):
         return state["api_key_raw"]
 
-    # BYOK key storage requires BYOK_MASTER_KEY_v1 infrastructure secret;
-    # generate a plain key here — BYOK_API_KEY is used at invocation time via env.
+    # Generate a plain SDK key here — BYOK provider keys are managed separately
+    # via manage-provider-key and stored in Supabase Vault.
     payload = {
         "name": f"integration-test-{uuid.uuid4().hex[:6]}",
         "scopes": ["write", "read"],

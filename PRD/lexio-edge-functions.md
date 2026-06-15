@@ -90,17 +90,4 @@ prompt-regression
 POST - write scope (x-api-key)
 Synchronous, stateless regression check for CI/CD pipelines. Accepts a prompt slug, candidate identifier (label or version number), a list of test cases (max 20), optional eval criteria, an inference model, and a score threshold. Resolves both the stable (baseline) and candidate `prompt_versions` rows for the given org. For each test case, invokes the inference model against both versions in parallel, then scores both outputs using the LLM judge (same `_shared/evaluator.ts` logic as `score-outputs`). Returns a normalised 0–1 overall score for baseline and candidate, the per-case delta breakdown, and a `passed` boolean (`delta >= threshold`). **No DB writes. No QStash. No migrations required.** Enforces standard API-key auth and rate limiting. Maximum 20 test cases per call to bound latency. Used by `LexioRegressionClient.checkRegression()`, `.checkPRCommit()`, and `.checkPipelineTollgate()` in the TypeScript and Python SDKs.
 
-rotate-byok-master-key
-POST - admin only (internal tooling, not customer-facing)
-Re-encrypts all BYOK keys when the master encryption key is rotated. Required before any customer keys exist in production.
-
-Steps:
-1. Load new master key from secret `BYOK_MASTER_ENCRYPTION_KEY_V{N+1}` and current version N from `BYOK_MASTER_KEY_VERSION` env var.
-2. Query all `private.api_keys` WHERE `byok_encrypted_key IS NOT NULL AND byok_key_version = N`.
-3. For each row: decrypt `byok_encrypted_key` using version-N master key (AES-256-GCM). Re-encrypt plaintext with version-(N+1) master key. Update `byok_encrypted_key` and `byok_key_version = N+1` in the same row.
-4. Process in batches of 50. Each batch runs in a DB transaction — partial batch failure rolls back that batch only; previously committed batches are not re-processed because `byok_key_version` is checked before decryption.
-5. On completion: log count of rotated keys to Logflare. Do NOT log plaintext keys or decrypted values at any point.
-6. After full rotation: decommission old master key secret from Supabase Edge Function secrets.
-
-SECURITY: Provider credentials are never logged. The function validates QStash signature (same as other internal callbacks) to prevent unauthorized invocation.
 

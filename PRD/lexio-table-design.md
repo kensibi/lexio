@@ -40,8 +40,7 @@
 | key_hash | varchar(64) UNIQUE NOT NULL |  | SHA-256 hex. Never return to client. |
 | scopes | text[] NOT NULL | ARRAY['read'] | read | write | admin |
 | byok_provider | varchar(50) | NULL | anthropic | openai | google |
-| byok_encrypted_key | text | NULL | AES-256-GCM: base64(iv+ct+tag) |
-| byok_key_version | integer | 1 | Identifies the master key version used for rotation |
+| byok_vault_secret_id | uuid | NULL | Supabase Vault secret ID — plaintext key stored and encrypted by pgsodium |
 | last_used_at | timestamptz | NULL |  |
 | expires_at | timestamptz | NULL |  |
 | revoked_at | timestamptz | NULL |  |
@@ -277,7 +276,7 @@ This table is the **idempotency and reconciliation layer** between Postgres usag
 | api.my_prompt_versions | All columns except created_by. Archived versions excluded unless ?label=archived requested. |
 | api.my_comparisons | id, status, model_ids, eval_criteria, created_at, completed_at. Excludes: raw_prompt_text. |
 | api.my_comparison_results | All result columns. Joined to comparisons to enforce org scope. |
-| api.my_api_keys | id, name, key_prefix, scopes, byok_provider, last_used_at, expires_at, revoked_at, created_at. NEVER key_hash or byok_encrypted_key. |
+| api.my_api_keys | id, name, key_prefix, scopes, byok_provider, last_used_at, expires_at, revoked_at, created_at. NEVER key_hash or byok_vault_secret_id. |
 | api.available_models | model_id, provider, display_name, input_cost_per_1k, output_cost_per_1k, context_window, supports_system_prompt. NEVER invocation_url, auth headers, extra_headers, extra_body_fields. |
 | api.my_usage_summary | Aggregated daily token usage and cost per org. No raw token_usage rows. |
 | api.my_webhooks | id, url, events, is_active, last_triggered_at, created_at. NEVER signing_secret. |
