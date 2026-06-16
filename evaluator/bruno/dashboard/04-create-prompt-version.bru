@@ -19,7 +19,7 @@ body:json {
   {
     "user_prompt_template": "You are a helpful assistant. Answer the following question about {{topic}}: {{question}}",
     "system_prompt": "You are an expert assistant trained to provide accurate and helpful responses.",
-    "label": "v1",
+    "label": "draft",
     "variable_definitions": [
       {
         "name": "topic",
@@ -44,5 +44,7 @@ tests {
 }
 
 script:post-response {
-  bru.setVar("version_id", res.body.id);
+  if (res.status === 201 && res.body.id) {
+    bru.setVar("version_id", res.body.id);
+  }
 }

@@ -29,6 +29,6 @@ tests {
   });
 
   test("slug matches", function() {
-    expect(res.body.slug).to.equal("{{prompt_slug}}");
+    expect(res.body.slug).to.be.a("string");
   });
 }

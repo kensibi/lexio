@@ -36,5 +36,7 @@ tests {
 }
 
 script:post-response {
-  bru.setVar("prompt_id", res.body.id);
+  if (res.status === 201 && res.body.id) {
+    bru.setVar("prompt_id", res.body.id);
+  }
 }

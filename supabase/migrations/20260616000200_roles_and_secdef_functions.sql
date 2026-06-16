@@ -64,14 +64,15 @@ $$;
 
 -- ── Prompt management ─────────────────────────────────────────────────────────
 
-CREATE OR REPLACE FUNCTION api.create_prompt(
-  p_slug        text,
-  p_name        text,
-  p_description text DEFAULT NULL
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = private, api, public, pg_temp AS $$
+CREATE OR REPLACE FUNCTION api.create_prompt(p_slug text, p_name text, p_description text DEFAULT NULL)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'private', 'api', 'public', 'pg_temp'
+AS $$
 DECLARE
   v_org_id    uuid;
+  v_user_id   uuid;
   v_prompt_id uuid;
 BEGIN
   v_org_id := private.current_org_id();
@@ -79,8 +80,13 @@ BEGIN
     RAISE EXCEPTION 'Missing organisation_id in token';
   END IF;
 
-  INSERT INTO private.prompts (organisation_id, slug, name, description)
-  VALUES (v_org_id, p_slug, p_name, p_description)
+  SELECT id INTO v_user_id FROM private.users WHERE supabase_auth_id = auth.uid();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'User record not found';
+  END IF;
+
+  INSERT INTO private.prompts (organisation_id, created_by, slug, name, description)
+  VALUES (v_org_id, v_user_id, p_slug, p_name, p_description)
   RETURNING id INTO v_prompt_id;
 
   PERFORM private.write_audit('prompt.created', 'prompts', v_prompt_id::text,

@@ -55,7 +55,7 @@ async def create_prompt(
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
     db = _user_client(ctx.jwt_token)
-    result = db.rpc("create_prompt", {
+    result = db.schema("api").rpc("create_prompt", {
         "p_slug": body.slug,
         "p_name": body.name,
         "p_description": body.description,
@@ -77,7 +77,7 @@ async def update_prompt(
         updates["p_description"] = body.description
     if body.tags is not None:
         updates["p_tags"] = body.tags
-    result = db.rpc("update_prompt", {"p_id": prompt_id, **updates}).execute()
+    result = db.schema("api").rpc("update_prompt", {"p_id": prompt_id, **updates}).execute()
     return {"updated": True}
 
 
@@ -87,7 +87,7 @@ async def delete_prompt(
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
     db = _user_client(ctx.jwt_token)
-    result = db.rpc("delete_prompt", {"p_id": prompt_id}).execute()
+    result = db.schema("api").rpc("delete_prompt", {"p_id": prompt_id}).execute()
     return {"deleted": True}
 
 
@@ -97,7 +97,7 @@ async def restore_prompt(
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
     db = _user_client(ctx.jwt_token)
-    db.rpc("restore_prompt", {"p_id": prompt_id}).execute()
+    db.schema("api").rpc("restore_prompt", {"p_id": prompt_id}).execute()
     return {"restored": True}
 
 
@@ -135,7 +135,7 @@ async def create_version(
     body: CreateVersionBody,
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
-    db = _service_client()
+    db = _user_client(ctx.jwt_token)
     prompt_check = (
         db.schema("private")
         .from_("prompts")
@@ -179,5 +179,5 @@ async def promote_version(
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
     db = _user_client(ctx.jwt_token)
-    result = db.rpc("promote_version", {"p_version_id": version_id}).execute()
+    result = db.schema("api").rpc("promote_version", {"p_version_id": version_id}).execute()
     return {"promoted": True, "prompt_version_id": version_id}
