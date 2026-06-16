@@ -258,6 +258,10 @@ async def run_tests(
                     "input_tokens": inv["input_tokens"],
                     "output_tokens": inv["output_tokens"],
                     "recorded_at": datetime.datetime.utcnow().isoformat(),
+                    "comparison_id": cmp_id,
+                    "cost_usd": cost_usd,
+                    "api_key_id": ctx.api_key_id if isinstance(ctx, ApiKeyContext) else None,
+                    "user_id": ctx.user_id if isinstance(ctx, UserContext) else None,
                 }).execute()
 
                 # Enqueue scoring

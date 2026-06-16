@@ -102,7 +102,7 @@ Secrets are pulled from OCI Vault at boot. Non-secret vars are hardcoded in `fet
 
 ## Evaluation
 
-Evaluation runs via DeepEval + DeepSeek API. No local model is required. `DEEPSEEK_API_KEY` is stored in OCI Vault (`Alexia`) and fetched at boot via instance principal. `DEEPEVAL_JUDGE_MODEL` defaults to `deepseek-chat` and can be overridden in `.env`.
+Evaluation runs via a custom PAE (Prompt-Aware Evaluation) pipeline that calls the DeepSeek API directly. No local model is required. `DEEPSEEK_API_KEY` is stored in OCI Vault (`Alexia`) and fetched at boot via instance principal. The judge model defaults to `deepseek-chat` and can be overridden in `.env`.
 
 ---
 
