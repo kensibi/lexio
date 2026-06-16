@@ -46,7 +46,10 @@ async def get_entitlement(
     limits = PLAN_DEFAULTS.get(plan, PLAN_DEFAULTS["free"])
 
     now = datetime.now(timezone.utc)
-    reset_at = now.replace(month=now.month % 12 + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    if now.month == 12:
+        reset_at = now.replace(year=now.year + 1, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    else:
+        reset_at = now.replace(month=now.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0)
 
     return {
         "org_id": ctx.org_id,

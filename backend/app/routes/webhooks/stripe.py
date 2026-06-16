@@ -44,10 +44,9 @@ async def handle_stripe_webhook(request: Request):
     if not _verify_stripe_signature(body, sig_header, settings.STRIPE_WEBHOOK_SECRET):
         raise HTTPException(status_code=400, detail="Invalid Stripe signature")
 
+    import json as _json
     try:
-        event = stripe.Event.construct_from(
-            __import__("json").loads(body), stripe.api_key
-        )
+        event = _json.loads(body)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
