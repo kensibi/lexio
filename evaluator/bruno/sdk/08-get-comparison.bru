@@ -1,0 +1,43 @@
+meta {
+  name: SDK - Get Comparison
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/sdk/comparisons/{{comparison_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has comparison and results", function() {
+    expect(res.body).to.have.property("comparison");
+    expect(res.body).to.have.property("results");
+  });
+
+  test("comparison has required fields", function() {
+    expect(res.body.comparison).to.have.property("id");
+    expect(res.body.comparison).to.have.property("status");
+    expect(res.body.comparison).to.have.property("model_ids");
+  });
+
+  test("results is array", function() {
+    expect(res.body.results).to.be.an("array");
+  });
+
+  test("each result has required fields", function() {
+    res.body.results.forEach(r => {
+      expect(r).to.have.property("model_id");
+      expect(r).to.have.property("output_text");
+    });
+  });
+}

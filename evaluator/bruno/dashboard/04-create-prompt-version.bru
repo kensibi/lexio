@@ -1,0 +1,48 @@
+meta {
+  name: Dashboard - Create Prompt Version
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{base_url}}/dashboard/prompts/{{prompt_id}}/versions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "user_prompt_template": "You are a helpful assistant. Answer the following question about {{topic}}: {{question}}",
+    "system_prompt": "You are an expert assistant trained to provide accurate and helpful responses.",
+    "label": "v1",
+    "variable_definitions": [
+      {
+        "name": "topic",
+        "type": "string"
+      },
+      {
+        "name": "question",
+        "type": "string"
+      }
+    ]
+  }
+}
+
+tests {
+  test("status 201", function() {
+    expect(res.status).to.equal(201);
+  });
+
+  test("has id", function() {
+    expect(res.body).to.have.property("id");
+  });
+}
+
+script:post-response {
+  bru.setVar("version_id", res.body.id);
+}

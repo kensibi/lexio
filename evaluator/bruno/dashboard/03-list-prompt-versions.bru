@@ -1,0 +1,38 @@
+meta {
+  name: Dashboard - List Prompt Versions
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{base_url}}/dashboard/prompts/{{prompt_id}}/versions
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has data", function() {
+    expect(res.body).to.have.property("data");
+  });
+
+  test("data is array", function() {
+    expect(res.body.data).to.be.an("array");
+  });
+
+  test("each version has required fields", function() {
+    res.body.data.forEach(v => {
+      expect(v).to.have.property("id");
+      expect(v).to.have.property("version_number");
+      expect(v).to.have.property("label");
+      expect(v).to.have.property("created_at");
+    });
+  });
+}

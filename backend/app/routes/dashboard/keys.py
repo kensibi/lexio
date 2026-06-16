@@ -68,10 +68,9 @@ async def generate_api_key(
         .from_("users")
         .select("id")
         .eq("supabase_auth_id", ctx.user_id)
-        .single()
         .execute()
     )
-    internal_user = user_result.data
+    internal_user = user_result.data[0] if user_result.data else None
 
     record = {
         "organisation_id": ctx.org_id,
@@ -86,10 +85,9 @@ async def generate_api_key(
         .from_("api_keys")
         .insert(record)
         .select("id, name, key_prefix, scopes, created_at")
-        .single()
         .execute()
     )
-    data = insert_result.data
+    data = insert_result.data[0] if insert_result.data else None
     if not data:
         raise HTTPException(status_code=500, detail="Failed to create API key")
 

@@ -1,0 +1,30 @@
+meta {
+  name: Dashboard - Promote Version
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{base_url}}/dashboard/prompts/{{prompt_id}}/versions/{{version_id}}/promote
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has promoted flag", function() {
+    expect(res.body).to.have.property("promoted");
+    expect(res.body.promoted).to.equal(true);
+  });
+
+  test("has prompt_version_id", function() {
+    expect(res.body).to.have.property("prompt_version_id");
+  });
+}

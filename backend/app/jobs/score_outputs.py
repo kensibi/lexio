@@ -20,25 +20,6 @@ def _supabase():
     return create_client(s.SUPABASE_URL, s.SUPABASE_SERVICE_ROLE_KEY)
 
 
-async def _resolve_byok_key(private, org_id: str, provider: str) -> str | None:
-    res = (
-        private.from_("api_keys")
-        .select("byok_vault_secret_id")
-        .eq("organisation_id", org_id)
-        .eq("byok_provider", provider)
-        .is_("revoked_at", "null")
-        .limit(1)
-        .execute()
-    )
-    rows = res.data or []
-    if not rows or not rows[0].get("byok_vault_secret_id"):
-        return None
-    secret_id = rows[0]["byok_vault_secret_id"]
-    db = _supabase()
-    rpc_res = db.rpc("byok_get_secret", {"secret_id": secret_id}).execute()
-    return (rpc_res.data or {}).get("secret")
-
-
 def _interpolate(template: str, variables: dict[str, Any]) -> str:
     for k, v in variables.items():
         template = template.replace("{{" + k + "}}", str(v))
@@ -59,7 +40,7 @@ async def score_outputs(
     cmp_res = (
         private.from_("comparisons")
         .select(
-            "organisation_id, eval_criteria, eval_model_id, prompt_version_id, "
+            "organisation_id, eval_criteria, prompt_version_id, "
             "raw_prompt_text, variable_values"
         )
         .eq("id", comparison_id)
@@ -73,6 +54,8 @@ async def score_outputs(
     eval_criteria: list[dict] = comparison.get("eval_criteria") or []
     if not eval_criteria:
         return {"skipped": True, "reason": "no eval_criteria"}
+
+    org_id = comparison["organisation_id"]
 
     # Load result
     result_res = (
@@ -94,49 +77,26 @@ async def score_outputs(
     user_prompt: str = comparison.get("raw_prompt_text") or ""
     if comparison.get("prompt_version_id"):
         pv_res = (
-            private.from_("prompt_versions")
-            .select("user_prompt_template")
+            private.from_("prompt_versions_with_template")
+            .select("template_text")
             .eq("id", comparison["prompt_version_id"])
             .single()
             .execute()
         )
         pv = pv_res.data
-        if pv and pv.get("user_prompt_template"):
+        if pv and pv.get("template_text"):
             user_prompt = _interpolate(
-                pv["user_prompt_template"],
+                pv["template_text"],
                 comparison.get("variable_values") or {},
             )
-
-    eval_model_id: str = comparison.get("eval_model_id") or settings.DEFAULT_EVAL_MODEL_ID
-    org_id = comparison["organisation_id"]
-
-    # Resolve judge model config
-    mc_res = (
-        private.from_("model_configurations")
-        .select("model_id, provider, invocation_url")
-        .eq("model_id", eval_model_id)
-        .single()
-        .execute()
-    )
-    judge_model = mc_res.data
-
-    api_key: str | None = None
-    ollama_base_url: str | None = None
-    ollama_model: str | None = None
-
-    if settings.OLLAMA_ENABLED:
-        ollama_base_url = settings.OLLAMA_BASE_URL
-        ollama_model = settings.OLLAMA_MODEL
-    elif judge_model:
-        api_key = await _resolve_byok_key(private, org_id, judge_model["provider"])
 
     from app.models.eval import EvalCriterion
 
     criteria_objs = [EvalCriterion(**c) for c in eval_criteria]
 
-    # Use Ollama base URL when enabled, otherwise fall back to OpenRouter-compatible base
-    judge_base_url = ollama_base_url or "https://openrouter.ai/api/v1"
-    judge_model = (ollama_model or eval_model_id) if settings.OLLAMA_ENABLED else eval_model_id
+    judge_base_url = settings.DEEPSEEK_BASE_URL
+    judge_model = settings.DEEPEVAL_JUDGE_MODEL
+    api_key = settings.DEEPSEEK_API_KEY
 
     pae = await run_pae(
         criteria=criteria_objs,
@@ -157,7 +117,7 @@ async def score_outputs(
             for c in pae.scores
         ],
         "overall": overall,
-        "eval_model_id": eval_model_id,
+        "eval_model_id": judge_model,
         "eval_latency_ms": pae.latency_ms,
         "eval_cost_usd": pae.cost_usd,
         "consensus_used": False,
@@ -173,7 +133,7 @@ async def score_outputs(
                 "organisation_id": org_id,
                 "comparison_id": comparison_id,
                 "result_id": result_id,
-                "model_id": eval_model_id,
+                "model_id": judge_model,
                 "input_tokens": pae.input_tokens,
                 "output_tokens": pae.output_tokens,
                 "cost_usd": pae.cost_usd,

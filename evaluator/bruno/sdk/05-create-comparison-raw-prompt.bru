@@ -1,0 +1,36 @@
+meta {
+  name: SDK - Create Comparison with Raw Prompt
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/sdk/comparisons
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "raw_prompt_text": "You are a helpful assistant. Explain {{topic}} in simple terms.",
+    "model_ids": ["gpt-4", "claude-3-sonnet", "llama-2"],
+    "variables": {
+      "topic": "machine learning"
+    }
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has comparison_id", function() {
+    expect(res.body).to.have.property("comparison_id");
+  });
+}

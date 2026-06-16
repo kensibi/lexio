@@ -1,0 +1,26 @@
+meta {
+  name: SDK - List Prompts with Tag Filter
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/sdk/prompts?page=1&page_size=20&tags=test
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("returns data", function() {
+    expect(res.body).to.have.property("data");
+    expect(res.body.data).to.be.an("array");
+  });
+}

@@ -1,0 +1,48 @@
+meta {
+  name: SDK - Get Comparison Result (Poll)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/sdk/comparisons/{{comparison_id}}/result
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has run_id and status", function() {
+    expect(res.body).to.have.property("run_id");
+    expect(res.body).to.have.property("status");
+    expect(res.body).to.have.property("results");
+  });
+
+  test("status is valid", function() {
+    const validStatuses = ["pending", "running", "complete", "failed"];
+    expect(validStatuses).to.include(res.body.status);
+  });
+
+  test("results is array", function() {
+    expect(res.body.results).to.be.an("array");
+  });
+
+  test("completed results have token counts", function() {
+    if (res.body.status === "complete") {
+      res.body.results.forEach(r => {
+        expect(r).to.have.property("model_id");
+        expect(r).to.have.property("output");
+        expect(r).to.have.property("input_tokens");
+        expect(r).to.have.property("output_tokens");
+        expect(r).to.have.property("total_tokens");
+      });
+    }
+  });
+}

@@ -1,0 +1,26 @@
+meta {
+  name: Dashboard - Restore Prompt
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{base_url}}/dashboard/prompts/{{prompt_id}}/restore
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has restored flag", function() {
+    expect(res.body).to.have.property("restored");
+    expect(res.body.restored).to.equal(true);
+  });
+}

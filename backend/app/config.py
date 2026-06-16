@@ -16,10 +16,6 @@ class Settings(BaseSettings):
     # asyncpg connection string for lexio_worker role (background jobs)
     DATABASE_URL: str = ""
 
-    OLLAMA_BASE_URL: str = "http://localhost:11434"
-    OLLAMA_MODEL: str = "phi3.5"
-    OLLAMA_ENABLED: bool = True
-
     EVAL_CALLBACK_SECRET: str = ""
 
     STRIPE_SECRET_KEY: str = ""
@@ -27,9 +23,9 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "development"
 
-    DEFAULT_EVAL_MODEL_ID: str = "deepseek/deepseek-chat-v4-free"
-    CONSENSUS_MODEL_ID: str = "openai/gpt-4o-mini"
-    CONSENSUS_DIVERGENCE_THRESHOLD: int = 1
+    DEEPSEEK_API_KEY: str = ""
+    DEEPEVAL_JUDGE_MODEL: str = "deepseek-chat"
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
 
 
 @lru_cache

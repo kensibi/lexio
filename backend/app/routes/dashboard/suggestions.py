@@ -5,12 +5,12 @@ import json
 import re
 from typing import Annotated
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.auth.dependencies import _service_client, _user_client, get_any_context, get_user_context
 from app.config import get_settings
+from app.evaluator.judge import invoke_judge
 from app.models.auth import ApiKeyContext, UserContext
 
 router = APIRouter()
@@ -53,7 +53,7 @@ async def generate_suggestions(
     )
     if not cmp:
         raise HTTPException(404, "Comparison not found")
-    if cmp["status"] not in ("completed", "partial"):
+    if cmp["status"] not in ("complete", "partial"):
         raise HTTPException(400, "Comparison not yet completed")
 
     results = (
@@ -90,15 +90,15 @@ Comparison results:
 Suggest 2-3 prompt improvements. For each suggestion, output JSON with keys: revised_prompt_text, rationale, confidence (0-1), estimated_token_direction (up/down/same)."""
 
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
-            resp = await client.post(
-                f"{settings.OLLAMA_BASE_URL}/api/generate",
-                json={"model": settings.OLLAMA_MODEL, "prompt": prompt_text, "stream": False},
-            )
-            resp.raise_for_status()
-            response_text = resp.json().get("response", "")
-
-        match = re.search(r'\[.*\]', response_text, re.DOTALL)
+        resp = await invoke_judge(
+            base_url=settings.DEEPSEEK_BASE_URL,
+            model=settings.DEEPEVAL_JUDGE_MODEL,
+            system_prompt="You are a prompt engineering expert.",
+            user_prompt=prompt_text,
+            api_key=settings.DEEPSEEK_API_KEY,
+            max_tokens=1024,
+        )
+        match = re.search(r'\[.*\]', resp.output, re.DOTALL)
         if not match:
             return {"suggestions": [], "error": "generation failed"}
         parsed = json.loads(match.group())

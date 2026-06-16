@@ -37,7 +37,7 @@ async def get_quotas(
         .from_("token_usage")
         .select("input_tokens, output_tokens")
         .eq("organisation_id", org_id)
-        .gte("created_at", month_start.isoformat())
+        .gte("recorded_at", month_start.isoformat())
         .execute()
     )
     usage = usage_result.data or []

@@ -58,10 +58,9 @@ async def create_comparison(
         .from_("comparisons")
         .insert(insert_payload)
         .select("id")
-        .single()
         .execute()
     )
-    comparison_id = result.data["id"]
+    comparison_id = result.data[0]["id"]
 
     pool = await create_pool(RedisSettings.from_dsn(settings.REDIS_URL))
     await pool.enqueue_job("run_comparison", comparison_id)

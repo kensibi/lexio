@@ -1,0 +1,40 @@
+meta {
+  name: Dashboard - Create Prompt
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{base_url}}/dashboard/prompts
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "slug": "test-prompt-{{$timestamp}}",
+    "name": "Test Prompt",
+    "description": "A test prompt for API testing",
+    "tags": ["test", "api"]
+  }
+}
+
+tests {
+  test("status 201", function() {
+    expect(res.status).to.equal(201);
+  });
+
+  test("has id", function() {
+    expect(res.body).to.have.property("id");
+    expect(res.body.id).to.be.a("string");
+  });
+}
+
+script:post-response {
+  bru.setVar("prompt_id", res.body.id);
+}

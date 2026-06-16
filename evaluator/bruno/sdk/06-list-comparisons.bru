@@ -1,0 +1,41 @@
+meta {
+  name: SDK - List Comparisons
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/sdk/comparisons?page=1&page_size=20
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has pagination fields", function() {
+    expect(res.body).to.have.property("data");
+    expect(res.body).to.have.property("total");
+    expect(res.body).to.have.property("page");
+    expect(res.body).to.have.property("page_size");
+  });
+
+  test("data is array", function() {
+    expect(res.body.data).to.be.an("array");
+  });
+
+  test("each comparison has required fields", function() {
+    res.body.data.forEach(c => {
+      expect(c).to.have.property("id");
+      expect(c).to.have.property("status");
+      expect(c).to.have.property("model_ids");
+      expect(c).to.have.property("created_at");
+    });
+  });
+}

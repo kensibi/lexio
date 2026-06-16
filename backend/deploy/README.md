@@ -10,7 +10,6 @@
 ```
 Internet → OCI VCN (ports 80, 443) → Nginx (TLS) → Docker: FastAPI :8000
                                                    → Docker: Redis :6379
-Oracle VM also runs: Ollama (phi3.5) on :11434 (localhost only)
 Secrets: OCI Vault (Alexia) → fetched at boot via instance principal
 ```
 
@@ -25,6 +24,7 @@ Master key: `lexio-master-key`
 Secrets stored:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SUPABASE_JWKS_URL`
+- `DEEPSEEK_API_KEY`
 
 Dynamic group `lexio-vm-group` grants the VM instance principal access.
 Policy `lexio-vault-policy` allows reading secret bundles.
@@ -96,9 +96,13 @@ Secrets are pulled from OCI Vault at boot. Non-secret vars are hardcoded in `fet
 | `SUPABASE_SERVICE_ROLE_KEY` | OCI Vault |
 | `SUPABASE_JWKS_URL` | OCI Vault |
 | `REDIS_URL` | hardcoded (`redis://redis:6379/0`) |
-| `OLLAMA_BASE_URL` | hardcoded (`http://host.docker.internal:11434/v1`) |
-| `OLLAMA_ENABLED` | hardcoded (`true`) |
+| `DEEPSEEK_API_KEY` | OCI Vault |
+| `DEEPEVAL_JUDGE_MODEL` | hardcoded (`deepseek-chat`), override in `.env` if needed |
 | `ENVIRONMENT` | hardcoded (`production`) |
+
+## Evaluation
+
+Evaluation runs via a custom PAE (Prompt-Aware Evaluation) pipeline that calls the DeepSeek API directly. No local model is required. `DEEPSEEK_API_KEY` is stored in OCI Vault (`Alexia`) and fetched at boot via instance principal. The judge model defaults to `deepseek-chat` and can be overridden in `.env`.
 
 ---
 
