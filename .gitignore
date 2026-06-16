@@ -56,3 +56,7 @@ bruno/environments/
 
 # Python bytecode
 **/__pycache__/
+
+# Python virtual environments and coverage
+backend/.venv/
+backend/.coverage
