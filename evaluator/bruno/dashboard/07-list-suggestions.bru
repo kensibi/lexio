@@ -1,0 +1,39 @@
+meta {
+  name: Dashboard - List Suggestions
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{base_url}}/dashboard/suggestions?comparison_id={{comparison_id}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has suggestions", function() {
+    expect(res.body).to.have.property("suggestions");
+  });
+
+  test("suggestions is array", function() {
+    expect(res.body.suggestions).to.be.an("array");
+  });
+
+  test("each suggestion has required fields", function() {
+    res.body.suggestions.forEach(s => {
+      expect(s).to.have.property("id");
+      expect(s).to.have.property("revised_prompt_text");
+      expect(s).to.have.property("rationale");
+      expect(s).to.have.property("confidence");
+      expect(s).to.have.property("created_at");
+    });
+  });
+}

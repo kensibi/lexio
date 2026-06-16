@@ -1,0 +1,55 @@
+meta {
+  name: SDK - Create Comparison
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/sdk/comparisons
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{sdk_api_key}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "prompt_version_id": "{{prompt_version_id}}",
+    "model_ids": ["gpt-4", "claude-3-opus"],
+    "variables": {
+      "topic": "artificial intelligence"
+    },
+    "eval_criteria": [
+      {
+        "name": "accuracy",
+        "weight": 0.5
+      },
+      {
+        "name": "clarity",
+        "weight": 0.5
+      }
+    ]
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has comparison_id", function() {
+    expect(res.body).to.have.property("comparison_id");
+    expect(res.body.comparison_id).to.be.a("string");
+  });
+
+  test("status is pending", function() {
+    expect(res.body.status).to.equal("pending");
+  });
+}
+
+script:post-response {
+  bru.setVar("comparison_id", res.body.comparison_id);
+}

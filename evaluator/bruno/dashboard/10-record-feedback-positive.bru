@@ -1,0 +1,33 @@
+meta {
+  name: Dashboard - Record Feedback Positive
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{base_url}}/dashboard/suggestions/{{suggestion_id}}/feedback
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "event_type": "feedback_positive"
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has ok flag", function() {
+    expect(res.body).to.have.property("ok");
+    expect(res.body.ok).to.equal(true);
+  });
+}

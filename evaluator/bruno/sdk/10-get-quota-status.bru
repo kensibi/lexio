@@ -1,0 +1,25 @@
+meta {
+  name: SDK - Get Quota Status
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/sdk/quotas
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{sdk_api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has quota information", function() {
+    expect(res.body).to.be.an("object");
+  });
+}

@@ -1,0 +1,51 @@
+meta {
+  name: Dashboard - Generate Suggestions
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{base_url}}/dashboard/suggestions/generate
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "comparison_id": "{{comparison_id}}"
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has suggestions", function() {
+    expect(res.body).to.have.property("suggestions");
+  });
+
+  test("suggestions is array", function() {
+    expect(res.body.suggestions).to.be.an("array");
+  });
+
+  test("each suggestion has required fields", function() {
+    res.body.suggestions.forEach(s => {
+      expect(s).to.have.property("id");
+      expect(s).to.have.property("revised_prompt_text");
+      expect(s).to.have.property("rationale");
+      expect(s).to.have.property("confidence");
+    });
+  });
+}
+
+script:post-response {
+  if (res.body.suggestions && res.body.suggestions.length > 0) {
+    bru.setVar("suggestion_id", res.body.suggestions[0].id);
+  }
+}

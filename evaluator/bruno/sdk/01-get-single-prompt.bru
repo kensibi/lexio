@@ -1,0 +1,34 @@
+meta {
+  name: SDK - Get Single Prompt
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/sdk/prompts?slug={{prompt_slug}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{sdk_api_key}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has required fields", function() {
+    expect(res.body).to.have.property("prompt_id");
+    expect(res.body).to.have.property("slug");
+    expect(res.body).to.have.property("version_id");
+    expect(res.body).to.have.property("version_number");
+    expect(res.body).to.have.property("template");
+    expect(res.body).to.have.property("variable_schema");
+  });
+
+  test("slug matches", function() {
+    expect(res.body.slug).to.equal("{{prompt_slug}}");
+  });
+}

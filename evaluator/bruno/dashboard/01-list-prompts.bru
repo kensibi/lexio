@@ -1,0 +1,39 @@
+meta {
+  name: Dashboard - List Prompts
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{base_url}}/dashboard/prompts
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has data and total", function() {
+    expect(res.body).to.have.property("data");
+    expect(res.body).to.have.property("total");
+  });
+
+  test("data is array", function() {
+    expect(res.body.data).to.be.an("array");
+  });
+
+  test("each prompt has required fields", function() {
+    res.body.data.forEach(p => {
+      expect(p).to.have.property("id");
+      expect(p).to.have.property("slug");
+      expect(p).to.have.property("name");
+      expect(p).to.have.property("created_at");
+    });
+  });
+}

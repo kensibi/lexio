@@ -1,0 +1,26 @@
+meta {
+  name: Dashboard - Apply Suggestion
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{base_url}}/dashboard/suggestions/{{suggestion_id}}/apply
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has new_version_id", function() {
+    expect(res.body).to.have.property("new_version_id");
+    expect(res.body.new_version_id).to.be.a("string");
+  });
+}

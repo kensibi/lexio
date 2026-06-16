@@ -1,0 +1,35 @@
+meta {
+  name: Dashboard - Update Prompt
+  type: http
+  seq: 22
+}
+
+put {
+  url: {{base_url}}/dashboard/prompts/{{prompt_id}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{jwt_token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Updated Prompt Name",
+    "description": "Updated description",
+    "tags": ["updated", "test"]
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("has updated flag", function() {
+    expect(res.body).to.have.property("updated");
+    expect(res.body.updated).to.equal(true);
+  });
+}
