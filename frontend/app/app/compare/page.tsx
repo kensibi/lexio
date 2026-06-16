@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Play, CheckCircle2, XCircle, Clock, Zap, ArrowUpDown, AlertTriangle, BarChart2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase";
 import { callFunction } from "@/lib/api";
 import type { ModelConfig, ComparisonResult } from "@/types";
@@ -47,7 +46,10 @@ function isSelectableModel(model: ModelConfig) {
 
 export default function ComparePage() {
   const [models, setModels] = useState<ModelConfig[]>([]);
-  const [promptText, setPromptText] = useState("");
+  const [prompts, setPrompts] = useState<{id: string; slug: string; name: string}[]>([]);
+  const [selectedPromptId, setSelectedPromptId] = useState<string>("");
+  const [versions, setVersions] = useState<{id: string; version_number: number; label: string | null}[]>([]);
+  const [selectedVersionId, setSelectedVersionId] = useState<string>("");
   const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set());
   const [results, setResults] = useState<ModelResult[]>([]);
   const [running, setRunning] = useState(false);
@@ -75,11 +77,27 @@ export default function ComparePage() {
     const supabase = createClient();
     supabase.schema("api" as never).from("available_models").select("*")
       .then(({ data }) => setModels(((data ?? []) as ModelConfig[]).filter(isSelectableModel)));
+    callFunction<{ prompts: {id: string; slug: string; name: string}[] }>("dashboard/prompts", undefined, "GET")
+      .then(({ prompts }) => setPrompts(prompts));
     return () => {
       if (channelRef.current) channelRef.current.unsubscribe();
       clearRunTimers();
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedPromptId) {
+      setVersions([]);
+      setSelectedVersionId("");
+      return;
+    }
+    callFunction<{ versions: {id: string; version_number: number; label: string | null}[] }>(
+      `dashboard/prompts/${selectedPromptId}/versions`, undefined, "GET"
+    ).then(({ versions }) => {
+      setVersions(versions);
+      setSelectedVersionId("");
+    });
+  }, [selectedPromptId]);
 
   useEffect(() => {
     runningRef.current = running;
@@ -94,7 +112,7 @@ export default function ComparePage() {
   }
 
   async function handleRun() {
-    if (!promptText || selectedModels.size === 0) return;
+    if (!selectedVersionId || selectedModels.size === 0) return;
     clearRunTimers();
     if (channelRef.current) {
       channelRef.current.unsubscribe();
@@ -115,7 +133,7 @@ export default function ComparePage() {
     try {
       const { comparison_id } = await callFunction<{ comparison_id: string; status: string }>(
         "sdk/comparisons", {
-          raw_prompt_text: promptText,
+          prompt_version_id: selectedVersionId,
           model_ids: modelIds,
           eval_criteria: [{ name: "quality", weight: 1, description: "Overall quality, accuracy, and helpfulness of the response" }],
         },
@@ -161,7 +179,7 @@ export default function ComparePage() {
           const { data: compData } = await supabase.schema("api" as never)
             .from("my_comparisons").select("status, completed_at").eq("id", comparison_id).single();
           if (!compData) return;
-          if (compData.status === "complete" || compData.status === "failed") {
+          if (compData.status === "completed" || compData.status === "failed") {
             clearRunTimers();
             channel.unsubscribe();
             const { data: resultRows } = await supabase.schema("api" as never)
@@ -257,14 +275,28 @@ export default function ComparePage() {
             Prompt Configuration
             <span className="text-[9px] bg-layer-high px-1.5 py-0.5 rounded text-muted-foreground">JS/TS</span>
           </p>
-          <Textarea
-            value={promptText}
-            onChange={e => setPromptText(e.target.value)}
-            placeholder="System instructions or user message…"
-            className="text-[13px] font-mono resize-none rounded-xl border-border/30 bg-layer-low text-foreground/90 focus:ring-primary/20 focus:border-primary/50"
-            style={{ minHeight: 180 }}
-            rows={8}
-          />
+          <select
+            value={selectedPromptId}
+            onChange={e => setSelectedPromptId(e.target.value)}
+            className="w-full text-[13px] font-mono rounded-xl border border-border/30 bg-layer-low text-foreground/90 focus:ring-primary/20 focus:border-primary/50 px-3 py-2 mb-3"
+          >
+            <option value="">Select a prompt…</option>
+            {prompts.map(p => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+          {selectedPromptId && (
+            <select
+              value={selectedVersionId}
+              onChange={e => setSelectedVersionId(e.target.value)}
+              className="w-full text-[13px] font-mono rounded-xl border border-border/30 bg-layer-low text-foreground/90 focus:ring-primary/20 focus:border-primary/50 px-3 py-2"
+            >
+              <option value="">Select a version…</option>
+              {versions.map(v => (
+                <option key={v.id} value={v.id}>v{v.version_number}{v.label ? ` — ${v.label}` : ""}</option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="p-6 flex-1 overflow-y-auto custom-scrollbar">
@@ -321,7 +353,7 @@ export default function ComparePage() {
           )}
           <Button
             onClick={handleRun}
-            disabled={running || !promptText || selectedModels.size === 0}
+            disabled={running || !selectedVersionId || selectedModels.size === 0}
             className="w-full h-11 text-[13px] font-bold text-primary-foreground bg-primary shadow-xl shadow-primary/10 gap-2.5 rounded-xl transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-30 disabled:scale-100"
           >
             <Play className="w-4 h-4 fill-current" />

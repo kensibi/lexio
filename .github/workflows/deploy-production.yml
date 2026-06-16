@@ -133,13 +133,16 @@ jobs:
           PROJECT_ID: ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
         run: |
           CONFIRMATION_TEMPLATE=$(cat supabase/templates/confirmation.html | jq -Rs .)
+          RECOVERY_TEMPLATE=$(cat supabase/templates/recovery.html | jq -Rs .)
           curl -sf -X PATCH \
             "https://api.supabase.com/v1/projects/${PROJECT_ID}/config/auth" \
             -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             -H "Content-Type: application/json" \
             -d "{
               \"mailer_subjects_confirmation\": \"Confirm your Lexio account\",
-              \"mailer_templates_confirmation_content\": ${CONFIRMATION_TEMPLATE}
+              \"mailer_templates_confirmation_content\": ${CONFIRMATION_TEMPLATE},
+              \"mailer_subjects_recovery\": \"Reset your Lexio password\",
+              \"mailer_templates_recovery_content\": ${RECOVERY_TEMPLATE}
             }" \
           || (echo "Failed to push email templates" && exit 1)
           echo "Email templates deployed successfully"

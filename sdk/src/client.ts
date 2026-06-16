@@ -18,7 +18,7 @@ import type {
   SubmitComparisonOptions,
 } from './types.js';
 
-const DEFAULT_BASE_URL = 'https://app.lexio.studio/functions/v1';
+const DEFAULT_BASE_URL = 'https://api.lexio.studio';
 const RETRY_DELAYS_MS = [250, 500, 1000] as const;
 
 interface CacheEntry<T> {
@@ -124,7 +124,7 @@ export class LexioClient {
     }
 
     const res = await this.fetchWithRetry(
-      `/sdk-fetch-prompt?slug=${encodeURIComponent(slug)}&label=${encodeURIComponent(label)}`,
+      `/sdk/prompts?slug=${encodeURIComponent(slug)}&label=${encodeURIComponent(label)}`,
     );
 
     if (res.status === 401) throw new LexioAuthenticationError();
@@ -150,13 +150,12 @@ export class LexioClient {
       throw new Error('Either promptVersionId or rawPromptText is required.');
     }
 
-    const res = await this.fetchWithRetry('/submit-comparison', {
+    const res = await this.fetchWithRetry('/sdk/comparisons', {
       method: 'POST',
       body: JSON.stringify({
-        prompt_version_id: options.promptVersionId ?? null,
-        raw_prompt_text: options.rawPromptText ?? null,
-        variable_values: options.variableValues ?? {},
+        prompt_version_id: options.promptVersionId,
         model_ids: options.modelIds,
+        variables: options.variableValues ?? {},
       }),
     });
 
@@ -180,7 +179,7 @@ export class LexioClient {
     if (options.offset != null) params.set('offset', String(options.offset));
 
     const query = params.toString();
-    const res = await this.fetchWithRetry(`/sdk-list-prompts${query ? `?${query}` : ''}`);
+    const res = await this.fetchWithRetry(`/sdk/prompts${query ? `?${query}` : ''}`);
 
     if (res.status === 401) throw new LexioAuthenticationError();
     if (!res.ok) {
@@ -191,7 +190,7 @@ export class LexioClient {
     }
 
     const data = (await res.json()) as {
-      prompts: Array<{
+      data: Array<{
         id: string;
         slug: string;
         name: string;
@@ -201,7 +200,7 @@ export class LexioClient {
       }>;
     };
 
-    return data.prompts.map(p => ({
+    return data.data.map(p => ({
       promptId: p.id,
       slug: p.slug,
       name: p.name,
@@ -218,7 +217,7 @@ export class LexioClient {
     if (options.limit != null) params.set('limit', String(options.limit));
 
     const query = params.toString();
-    const res = await this.fetchWithRetry(`/sdk-list-comparisons${query ? `?${query}` : ''}`);
+    const res = await this.fetchWithRetry(`/sdk/comparisons${query ? `?${query}` : ''}`);
 
     if (res.status === 401) throw new LexioAuthenticationError();
     if (!res.ok) {
@@ -229,43 +228,31 @@ export class LexioClient {
     }
 
     const data = (await res.json()) as {
-      comparisons: Array<{
+      data: Array<{
         id: string;
         prompt_version_id: string | null;
         status: string;
         model_ids: string[];
         created_at: string;
         completed_at: string | null;
-        comparison_results: Array<{
-          model_id: string;
-          output_text: string | null;
-          composite_score: number | null;
-          latency_ms: number | null;
-          cost_usd: number | null;
-        }> | null;
+        prompt_slug: string | null;
       }>;
     };
 
-    return data.comparisons.map(c => ({
+    return data.data.map(c => ({
       comparisonId: c.id,
       promptVersionId: c.prompt_version_id,
       status: c.status,
       modelIds: c.model_ids,
       createdAt: c.created_at,
       completedAt: c.completed_at,
-      results: (c.comparison_results ?? []).map(r => ({
-        modelId: r.model_id,
-        outputText: r.output_text,
-        compositeScore: r.composite_score,
-        latencyMs: r.latency_ms,
-        costUsd: r.cost_usd,
-      })),
+      results: [],
     }));
   }
 
   /** Check your organisation's current token usage and API rate limit status. */
   async getQuotaStatus(): Promise<QuotaStatus> {
-    const res = await this.fetchWithRetry('/check-quotas');
+    const res = await this.fetchWithRetry('/sdk/quotas');
 
     if (res.status === 401) throw new LexioAuthenticationError();
     if (!res.ok) {
@@ -277,22 +264,19 @@ export class LexioClient {
 
     const data = (await res.json()) as {
       plan: string;
-      tokens_used_this_month: number;
-      monthly_token_limit: number;
-      tokens_remaining: number;
-      requests_remaining_this_minute: number;
-      request_limit_per_minute: number;
-      reset_at: string;
+      used_tokens: number;
+      limit_tokens: number;
+      remaining_tokens: number;
     };
 
     return {
       plan: data.plan,
-      tokensUsedThisMonth: data.tokens_used_this_month,
-      monthlyTokenLimit: data.monthly_token_limit,
-      tokensRemaining: data.tokens_remaining,
-      requestsRemainingThisMinute: data.requests_remaining_this_minute,
-      requestLimitPerMinute: data.request_limit_per_minute,
-      resetAt: data.reset_at,
+      tokensUsedThisMonth: data.used_tokens,
+      monthlyTokenLimit: data.limit_tokens,
+      tokensRemaining: data.remaining_tokens,
+      requestsRemainingThisMinute: null,
+      requestLimitPerMinute: null,
+      resetAt: null,
     };
   }
 }
