@@ -108,7 +108,7 @@ Suggest 2-3 prompt improvements. For each suggestion, output JSON with keys: rev
     inserted = []
     for s in parsed:
         try:
-            row = (
+            row_result = (
                 db.schema("private")
                 .from_("prompt_suggestions")
                 .insert({
@@ -121,10 +121,9 @@ Suggest 2-3 prompt improvements. For each suggestion, output JSON with keys: rev
                     "estimated_token_direction": s.get("estimated_token_direction"),
                 })
                 .select("id, revised_prompt_text, rationale, confidence, estimated_token_direction")
-                .single()
                 .execute()
-                .data
             )
+            row = row_result.data[0] if row_result.data else None
             if row:
                 inserted.append(row)
         except Exception:
@@ -159,6 +158,18 @@ async def apply_suggestion(
     user_id = ctx.user_id if isinstance(ctx, UserContext) else None
 
     db = _service_client()
+
+    internal_user_result = None
+    if user_id:
+        internal_user_result = (
+            db.schema("private")
+            .from_("users")
+            .select("id")
+            .eq("supabase_auth_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    internal_user_id = internal_user_result.data["id"] if internal_user_result and internal_user_result.data else None
 
     suggestion_result = (
         db.schema("private")
@@ -201,20 +212,16 @@ async def apply_suggestion(
     latest = latest_result.data
     version_number = (latest["version_number"] if latest else 0) + 1
 
-    new_version_result = (
-        db.schema("private")
-        .from_("prompt_versions")
-        .insert({
-            "prompt_id": pv["prompt_id"],
-            "version_number": version_number,
-            "user_prompt_template": suggestion["revised_prompt_text"],
-            "system_prompt": suggestion.get("revised_system_prompt"),
-        })
-        .select("id")
-        .single()
-        .execute()
-    )
-    new_version = new_version_result.data
+    user_db = _user_client(ctx.jwt_token)
+    result = user_db.schema("private").rpc("create_prompt_version_with_vault", {
+        "p_prompt_id": pv["prompt_id"],
+        "p_version_number": version_number,
+        "p_label": "draft",
+        "p_template_text": suggestion["revised_prompt_text"] or "",
+        "p_variable_schema": {},
+    }).execute()
+    rows = result.data or []
+    new_version = rows[0] if rows else None
     if not new_version:
         raise HTTPException(status_code=500, detail="Failed to create version")
 
@@ -228,7 +235,7 @@ async def apply_suggestion(
     (
         db.schema("private")
         .from_("suggestion_events")
-        .insert({"suggestion_id": suggestion_id, "event_type": "applied", "user_id": user_id})
+        .insert({"suggestion_id": suggestion_id, "event_type": "applied", "user_id": internal_user_id})
         .execute()
     )
 
@@ -249,6 +256,18 @@ async def record_feedback(
 
     db = _service_client()
 
+    internal_user_result = None
+    if user_id:
+        internal_user_result = (
+            db.schema("private")
+            .from_("users")
+            .select("id")
+            .eq("supabase_auth_id", user_id)
+            .maybe_single()
+            .execute()
+        )
+    internal_user_id = internal_user_result.data["id"] if internal_user_result and internal_user_result.data else None
+
     suggestion_result = (
         db.schema("private")
         .from_("prompt_suggestions")
@@ -264,7 +283,7 @@ async def record_feedback(
     (
         db.schema("private")
         .from_("suggestion_events")
-        .insert({"suggestion_id": suggestion_id, "event_type": body.event_type, "user_id": user_id})
+        .insert({"suggestion_id": suggestion_id, "event_type": body.event_type, "user_id": internal_user_id})
         .execute()
     )
     return {"ok": True}
