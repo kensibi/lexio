@@ -35,7 +35,6 @@ enable_anonymous_sign_ins = false
 enable_manual_linking = false
 minimum_password_length = 8
 password_requirements = ""
-enable_confirmations = false
 
 [auth.email]
 enable_signup = true
