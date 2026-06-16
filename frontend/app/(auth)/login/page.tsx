@@ -22,9 +22,10 @@ import {
 } from "lucide-react";
 
 const leftFeatures = [
+  { icon: Shield, text: "Prompts encrypted in Supabase Vault (AES-256)" },
   { icon: GitCompare, text: "Compare any LLM side-by-side" },
   { icon: Zap, text: "LLM-as-judge quality scoring" },
-  { icon: Shield, text: "Regression gates for CI/CD" },
+  { icon: GitBranch, text: "Regression gates for CI/CD" },
 ];
 
 const workflowNodes = [
@@ -171,7 +172,7 @@ export default function LoginPage() {
               <span className="gradient-text">platform for AI teams</span>
             </h2>
             <p className="text-sm leading-relaxed mb-5 xl:mb-6" style={{ color: "var(--text-soft)" }}>
-              Version, compare, and ship prompts with confidence. Never let a regression reach production again.
+              Your prompts are valuable IP — Lexio keeps them AES-256 encrypted in Vault. Version, compare, and ship with confidence.
             </p>
             <WorkflowCanvas />
             <div className="mt-4 grid gap-2">

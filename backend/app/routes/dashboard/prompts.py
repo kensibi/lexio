@@ -120,7 +120,7 @@ async def list_versions(
         raise HTTPException(status_code=404, detail="Prompt not found")
     result = (
         db.schema("private")
-        .from_("prompt_versions")
+        .from_("prompt_versions_with_template")
         .select("id, version_number, label, is_stable, created_at")
         .eq("prompt_id", prompt_id)
         .order("version_number", desc=True)
@@ -135,15 +135,41 @@ async def create_version(
     body: CreateVersionBody,
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
-    db = _user_client(ctx.jwt_token)
-    result = db.rpc("create_prompt_version", {
+    db = _service_client()
+    prompt_check = (
+        db.schema("private")
+        .from_("prompts")
+        .select("id")
+        .eq("id", prompt_id)
+        .eq("organisation_id", ctx.org_id)
+        .maybe_single()
+        .execute()
+    )
+    if not prompt_check.data:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+
+    version_count = (
+        db.schema("private")
+        .from_("prompt_versions")
+        .select("id", count="exact")
+        .eq("prompt_id", prompt_id)
+        .execute()
+    )
+    next_version = (version_count.count or 0) + 1
+
+    variable_schema = {v["name"]: {"type": v.get("type", "string")} for v in body.variable_definitions} if body.variable_definitions else {}
+
+    result = db.schema("private").rpc("create_prompt_version_with_vault", {
         "p_prompt_id": prompt_id,
-        "p_user_prompt_template": body.user_prompt_template,
-        "p_system_prompt": body.system_prompt,
-        "p_label": body.label,
-        "p_variables": body.variable_definitions,
+        "p_version_number": next_version,
+        "p_label": body.label or "stable",
+        "p_template_text": body.user_prompt_template,
+        "p_variable_schema": variable_schema,
     }).execute()
-    return {"id": result.data}
+
+    rows = result.data or []
+    version_id = rows[0]["id"] if rows else None
+    return {"id": version_id}
 
 
 @router.post("/prompts/{prompt_id}/versions/{version_id}/promote")

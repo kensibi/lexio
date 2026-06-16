@@ -5,6 +5,17 @@ const features = [
   {
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+      </svg>
+    ),
+    title: "Vault-Encrypted Prompts",
+    description: "Your prompt IP is encrypted at rest using Supabase Vault — AES-256 keys you own. No plaintext in the database, ever.",
+    color: "#f472b6",
+    highlight: true,
+  },
+  {
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
       </svg>
     ),
@@ -101,8 +112,8 @@ export default function Home() {
 
           {/* Subtext */}
           <p className="text-lg leading-relaxed mb-10 max-w-2xl mx-auto" style={{ color: "#7878a0" }}>
-            Compare LLM outputs across every major provider, version your prompts with immutable history,
-            and block regressions before they hit production.
+            Your prompts are valuable IP. Lexio stores them encrypted in Vault, versions every change immutably,
+            and lets you compare outputs across every major LLM — with zero plaintext exposure.
           </p>
 
           {/* CTAs */}
@@ -124,11 +135,26 @@ export default function Home() {
           </div>
 
           {/* Stats */}
-          <div className="flex items-center justify-center gap-8 mb-16">
+          <div className="flex items-center justify-center gap-8 mb-8">
             {stats.map((s) => (
               <div key={s.label} className="text-center">
                 <div className="text-2xl font-bold text-white">{s.value}</div>
                 <div className="text-xs mt-0.5" style={{ color: "#5a5a7a" }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Security trust bar */}
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mb-16">
+            {[
+              { icon: "🔒", label: "AES-256 Vault encryption" },
+              { icon: "🗂️", label: "Immutable prompt history" },
+              { icon: "🔑", label: "BYOK provider keys" },
+              { icon: "🛡️", label: "RLS-scoped access" },
+            ].map(item => (
+              <div key={item.label} className="flex items-center gap-1.5 text-xs" style={{ color: "#5a5a7a" }}>
+                <span>{item.icon}</span>
+                <span>{item.label}</span>
               </div>
             ))}
           </div>
@@ -210,12 +236,21 @@ export default function Home() {
             <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: "#5a5a7a" }}>Everything you need</p>
             <h2 className="text-3xl font-bold text-white">The complete prompt engineering toolkit</h2>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {features.map(f => (
-              <div key={f.title} className="feature-card p-6">
+              <div
+                key={f.title}
+                className="feature-card p-6"
+                style={f.highlight ? { borderColor: `${f.color}30`, background: `rgba(244,114,182,0.04)` } : undefined}
+              >
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ background: `${f.color}15`, color: f.color }}>
                   {f.icon}
                 </div>
+                {f.highlight && (
+                  <span className="inline-block text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded mb-2" style={{ background: `${f.color}18`, color: f.color, border: `1px solid ${f.color}30` }}>
+                    Security
+                  </span>
+                )}
                 <h3 className="text-sm font-bold text-white mb-2">{f.title}</h3>
                 <p className="text-xs leading-relaxed" style={{ color: "#5a5a7a" }}>{f.description}</p>
               </div>
