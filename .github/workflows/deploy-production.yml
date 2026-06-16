@@ -67,6 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - pre-deploy
+      - approve-destructive
     if: |
       always() &&
       needs.pre-deploy.result == 'success' &&
