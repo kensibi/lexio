@@ -86,7 +86,14 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase link --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
-          supabase db push --linked --include-all --include-all
+          # Repair remote-only migration versions that were applied directly before the PR process
+          supabase migration repair --status reverted \
+            20260612174320 20260612174350 20260613155137 20260613155143 \
+            20260613155421 20260613185800 20260613191322 20260615222835 \
+            20260615222913 20260615222935 20260615222944 20260616192236 \
+            20260616212803 20260616212936 \
+            --linked 2>/dev/null || true
+          supabase db push --linked --include-all
 
       - name: Verify migrations recorded
         env:
