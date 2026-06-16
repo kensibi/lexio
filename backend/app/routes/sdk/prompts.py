@@ -31,7 +31,7 @@ async def list_prompts(
             .from_("prompts")
             .select(
                 "id, slug,"
-                " prompt_versions_with_template!inner(id, version_number, label, is_stable, template_text, variable_schema)"
+                " prompt_versions_with_template!inner(id, version_number, label, is_stable, template_text, variables)"
             )
             .eq("organisation_id", org_id)
             .eq("slug", slug)

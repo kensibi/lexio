@@ -1,6 +1,7 @@
 """SDK routes: run-tests — port of supabase/functions/run-tests."""
 from __future__ import annotations
 
+import datetime
 import re
 import uuid
 from typing import Annotated, Any
@@ -250,13 +251,14 @@ async def run_tests(
                 }).select("id").execute()
                 result_id = (ins.data or [{}])[0].get("id")
 
-                # Upsert token_usage
-                db.schema("private").from_("token_usage").upsert({
+                # Insert token_usage
+                db.schema("private").from_("token_usage").insert({
                     "organisation_id": org_id,
                     "model_id": model_id,
                     "input_tokens": inv["input_tokens"],
                     "output_tokens": inv["output_tokens"],
-                }, on_conflict="organisation_id,model_id").execute()
+                    "recorded_at": datetime.datetime.utcnow().isoformat(),
+                }).execute()
 
                 # Enqueue scoring
                 if body.evaluator and result_id and redis:
