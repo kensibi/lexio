@@ -187,7 +187,7 @@ async def run_comparison(ctx: dict, comparison_id: str) -> dict:
             results.append({"model_id": model_id, "status": "failed", "error": str(exc)})
 
     any_ok = any(r["status"] == "success" for r in results)
-    final_status = "completed" if any_ok else "failed"
+    final_status = "complete" if any_ok else "failed"
     private.from_("comparisons").update({"status": final_status}).eq("id", comparison_id).execute()
 
     return {"comparison_id": comparison_id, "status": final_status, "results": results}

@@ -153,7 +153,8 @@ export class LexioClient {
     const res = await this.fetchWithRetry('/sdk/comparisons', {
       method: 'POST',
       body: JSON.stringify({
-        prompt_version_id: options.promptVersionId,
+        prompt_version_id: options.promptVersionId ?? null,
+        raw_prompt_text: options.rawPromptText ?? null,
         model_ids: options.modelIds,
         variables: options.variableValues ?? {},
       }),

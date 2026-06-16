@@ -77,8 +77,8 @@ export default function ComparePage() {
     const supabase = createClient();
     supabase.schema("api" as never).from("available_models").select("*")
       .then(({ data }) => setModels(((data ?? []) as ModelConfig[]).filter(isSelectableModel)));
-    callFunction<{ prompts: {id: string; slug: string; name: string}[] }>("dashboard/prompts", undefined, "GET")
-      .then(({ prompts }) => setPrompts(prompts));
+    callFunction<{ data: {id: string; slug: string; name: string}[] }>("dashboard/prompts", undefined, "GET")
+      .then(({ data }) => setPrompts(data ?? []));
     return () => {
       if (channelRef.current) channelRef.current.unsubscribe();
       clearRunTimers();
@@ -91,10 +91,10 @@ export default function ComparePage() {
       setSelectedVersionId("");
       return;
     }
-    callFunction<{ versions: {id: string; version_number: number; label: string | null}[] }>(
+    callFunction<{ data: {id: string; version_number: number; label: string | null}[] }>(
       `dashboard/prompts/${selectedPromptId}/versions`, undefined, "GET"
-    ).then(({ versions }) => {
-      setVersions(versions);
+    ).then(({ data }) => {
+      setVersions(data ?? []);
       setSelectedVersionId("");
     });
   }, [selectedPromptId]);
@@ -179,7 +179,7 @@ export default function ComparePage() {
           const { data: compData } = await supabase.schema("api" as never)
             .from("my_comparisons").select("status, completed_at").eq("id", comparison_id).single();
           if (!compData) return;
-          if (compData.status === "completed" || compData.status === "failed") {
+          if (compData.status === "complete" || compData.status === "failed") {
             clearRunTimers();
             channel.unsubscribe();
             const { data: resultRows } = await supabase.schema("api" as never)
