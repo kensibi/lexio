@@ -93,7 +93,7 @@ jobs:
             20260615222913 20260615222935 20260615222944 20260616192236 \
             20260616212803 20260616212936 \
             --linked 2>/dev/null || true
-          supabase db push --linked --include-all --no-interactive
+          echo "y" | supabase db push --linked --include-all
 
       - name: Verify migrations recorded
         env:
