@@ -131,13 +131,17 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          FUNC_COUNT=$(find supabase/functions -mindepth 1 -maxdepth 1 -type d ! -name '_shared' | wc -l | tr -d ' ')
-          if [ "$FUNC_COUNT" -eq "0" ]; then
+          # Deploy only functions that exist locally (config.toml may reference stale/removed functions)
+          FUNCS=$(find supabase/functions -mindepth 1 -maxdepth 1 -type d ! -name '_shared' -exec basename {} \;)
+          if [ -z "$FUNCS" ]; then
             echo "No edge functions to deploy — skipping"
             exit 0
           fi
-          supabase functions deploy \
-            --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+          for fn in $FUNCS; do
+            echo "Deploying $fn..."
+            supabase functions deploy "$fn" \
+              --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+          done
 
   deploy-email-templates-production:
     name: Deploy Email Templates to Production
