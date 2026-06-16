@@ -1,0 +1,57 @@
+name: Reject Direct Main Pushes
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  reject-direct-main-push:
+    name: Require PR Merge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject direct pushes to main
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName === "pull_request") {
+              core.info("Pull request path accepted. main updates must happen through PR merges.");
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const sha = context.sha;
+
+            const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner,
+              repo,
+              commit_sha: sha,
+            });
+
+            const mergedToMain = pulls.find((pull) =>
+              pull.base.ref === "main" &&
+              pull.merged_at &&
+              pull.merge_commit_sha === sha
+            );
+
+            if (!mergedToMain) {
+              core.setFailed(
+                [
+                  "Direct pushes to main are rejected.",
+                  `Pushed SHA: ${sha}`,
+                  "Open a feature branch, create a pull request into main, and merge the PR instead.",
+                  "Also enable branch protection or a repository ruleset requiring this workflow on main so GitHub blocks direct pushes before they land.",
+                ].join("\n")
+              );
+              return;
+            }
+
+            core.info(`Accepted main update from merged PR #${mergedToMain.number}: ${mergedToMain.title}`);
