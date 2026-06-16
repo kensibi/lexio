@@ -3,12 +3,71 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from arq import create_pool
+from arq.connections import RedisSettings
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 from app.auth.dependencies import _service_client, get_any_context
+from app.config import get_settings
 from app.models.auth import ApiKeyContext, UserContext
 
 router = APIRouter()
+
+
+class CreateComparisonBody(BaseModel):
+    prompt_version_id: str | None = None
+    raw_prompt_text: str | None = None
+    model_ids: list[str]
+    variables: dict | None = None
+    eval_criteria: list[dict] | None = None
+    sample_inputs: list[dict] | None = None
+
+
+@router.post("/comparisons")
+async def create_comparison(
+    body: CreateComparisonBody,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    if not body.prompt_version_id and not body.raw_prompt_text:
+        raise HTTPException(status_code=400, detail="prompt_version_id or raw_prompt_text is required")
+    if not (2 <= len(body.model_ids) <= 5):
+        raise HTTPException(status_code=400, detail="model_ids must have 2–5 entries")
+    if isinstance(ctx, ApiKeyContext) and "write" not in ctx.scopes:
+        raise HTTPException(status_code=403, detail="API key requires 'write' scope")
+
+    org_id = ctx.org_id
+    db = _service_client()
+    settings = get_settings()
+
+    insert_payload: dict = {
+        "organisation_id": org_id,
+        "model_ids": body.model_ids,
+        "variable_values": body.variables or {},
+        "status": "pending",
+    }
+    if body.prompt_version_id:
+        insert_payload["prompt_version_id"] = body.prompt_version_id
+    if body.raw_prompt_text:
+        insert_payload["raw_prompt_text"] = body.raw_prompt_text
+    if body.eval_criteria:
+        insert_payload["eval_criteria"] = body.eval_criteria
+
+    result = (
+        db.schema("private")
+        .from_("comparisons")
+        .insert(insert_payload)
+        .select("id")
+        .single()
+        .execute()
+    )
+    comparison_id = result.data["id"]
+
+    pool = await create_pool(RedisSettings.from_dsn(settings.REDIS_URL))
+    await pool.enqueue_job("run_comparison", comparison_id)
+    await pool.aclose()
+
+    return {"comparison_id": comparison_id, "status": "pending"}
 
 
 @router.get("/comparisons")

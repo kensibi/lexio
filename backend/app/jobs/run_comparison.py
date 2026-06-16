@@ -82,7 +82,7 @@ async def _invoke_model(
     }
 
 
-async def run_comparison(ctx: dict, comparison_id: str, result_ids: list[str]) -> dict:
+async def run_comparison(ctx: dict, comparison_id: str) -> dict:
     """Fetch a comparison, invoke each model, write results, enqueue scoring."""
     settings = get_settings()
     db = _supabase()
@@ -103,7 +103,7 @@ async def run_comparison(ctx: dict, comparison_id: str, result_ids: list[str]) -
     if not comparison:
         return {"error": "comparison not found"}
 
-    if comparison["status"] in ("complete", "failed"):
+    if comparison["status"] in ("completed", "failed"):
         return {"comparison_id": comparison_id, "status": comparison["status"]}
 
     private.from_("comparisons").update({"status": "running"}).eq("id", comparison_id).execute()
@@ -115,8 +115,8 @@ async def run_comparison(ctx: dict, comparison_id: str, result_ids: list[str]) -
 
     if prompt_version_id:
         pv_res = (
-            private.from_("prompt_versions")
-            .select("system_prompt, user_prompt_template")
+            private.from_("prompt_versions_with_template")
+            .select("system_prompt, template_text")
             .eq("id", prompt_version_id)
             .single()
             .execute()
@@ -125,7 +125,7 @@ async def run_comparison(ctx: dict, comparison_id: str, result_ids: list[str]) -
         if pv:
             system_prompt = pv.get("system_prompt")
             user_prompt = _interpolate(
-                pv.get("user_prompt_template") or "",
+                pv.get("template_text") or "",
                 comparison.get("variable_values") or {},
             )
 

@@ -43,9 +43,9 @@ def _resolve_prompt_version(db: Any, prompt_ref: dict, org_id: str) -> dict | No
 
     q = (
         db.schema("private")
-        .from_("prompt_versions")
+        .from_("prompt_versions_with_template")
         .select(
-            "id, version_number, system_prompt, user_prompt_template, template_variables,"
+            "id, version_number, system_prompt, template_text,"
             " prompts!prompt_versions_prompt_id_fkey(id, slug, organisation_id)"
         )
         .eq("prompts.slug", slug)
@@ -158,7 +158,7 @@ async def run_tests(
                 detail=f"Prompt version not found: {prompt_ref.get('slug')}",
             )
         variables = prompt_ref.get("variables") or {}
-        user_tpl = pv.get("user_prompt_template") or ""
+        user_tpl = pv.get("template_text") or ""
         missing = _missing_vars(user_tpl, variables)
         if missing:
             raise HTTPException(
@@ -188,9 +188,6 @@ async def run_tests(
         "organisation_id": org_id,
         "status": "pending",
         "model_ids": body.models,
-        "idempotency_key": body.idempotency_key,
-        "evaluator_enabled": body.evaluator,
-        "reference_answer": body.reference_answer,
     }).execute()
 
     # Create one comparison per prompt
@@ -199,7 +196,7 @@ async def run_tests(
         pv = rp["pv"]
         variables = rp["variables"]
         cmp_id = str(uuid.uuid4())
-        user_prompt = _interpolate(pv.get("user_prompt_template") or "", variables)
+        user_prompt = _interpolate(pv.get("template_text") or "", variables)
         db.schema("private").from_("comparisons").insert({
             "id": cmp_id,
             "organisation_id": org_id,
