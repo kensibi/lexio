@@ -86,12 +86,23 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           supabase link --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
-          # Repair remote-only migration versions that were applied directly before the PR process
+          # Remove remote-only history entries (applied directly, not via CLI)
           supabase migration repair --status reverted \
             20260612174320 20260612174350 20260613155137 20260613155143 \
             20260613155421 20260613185800 20260613191322 20260615222835 \
             20260615222913 20260615222935 20260615222944 20260616192236 \
             20260616212803 20260616212936 \
+            --linked 2>/dev/null || true
+          # Mark local migrations already applied directly to the DB as applied in history
+          supabase migration repair --status applied \
+            20260606000100 20260606000200 20260606000300 20260606000400 \
+            20260606000500 20260606000600 20260606000700 20260606000800 \
+            20260606000900 20260606001000 20260606001100 20260606001200 \
+            20260606001300 20260606001400 20260606001500 20260606001600 \
+            20260606001700 20260607000100 20260609000100 20260609000200 \
+            20260612000100 20260613000100 20260613000200 20260613000300 \
+            20260613000400 20260613000500 20260614000100 20260614000200 \
+            20260614000300 20260615000100 20260616000100 \
             --linked 2>/dev/null || true
           echo "y" | supabase db push --linked --include-all
 
