@@ -44,31 +44,38 @@ from private.prompt_versions pv;
 
 grant select on private.prompt_versions_with_template to service_role;
 
-create or replace function private.create_prompt_version_with_vault(
+CREATE OR REPLACE FUNCTION private.create_prompt_version_with_vault(
   p_prompt_id uuid,
-  p_version_number int,
+  p_version_number integer,
   p_label text,
   p_template_text text,
   p_variable_schema jsonb
-) returns table(id uuid, vault_secret_id uuid)
-security definer
-language plpgsql as $$
-declare
-  v_secret_id uuid;
+) RETURNS TABLE(id uuid, vault_secret_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER
+AS $$
+DECLARE
+  v_secret_id  uuid;
   v_version_id uuid;
-begin
-  select vault.create_secret(
+  v_user_id    uuid;
+BEGIN
+  SELECT u.id INTO v_user_id
+  FROM private.users u
+  WHERE u.supabase_auth_id = auth.uid();
+
+  SELECT vault.create_secret(
     p_template_text,
     'prompt_' || p_prompt_id || '_v' || p_version_number,
     'Prompt version template'
-  ) into v_secret_id;
+  ) INTO v_secret_id;
 
-  insert into private.prompt_versions(prompt_id, version_number, label, variables, vault_secret_id)
-  values (p_prompt_id, p_version_number, p_label, p_variable_schema, v_secret_id)
-  returning private.prompt_versions.id, private.prompt_versions.vault_secret_id
-  into v_version_id, v_secret_id;
+  INSERT INTO private.prompt_versions(prompt_id, created_by, version_number, label, variables, vault_secret_id)
+  VALUES (p_prompt_id, v_user_id, p_version_number, p_label, p_variable_schema, v_secret_id)
+  RETURNING private.prompt_versions.id, private.prompt_versions.vault_secret_id
+  INTO v_version_id, v_secret_id;
 
-  return query select v_version_id, v_secret_id;
-end $$;
+  RETURN QUERY SELECT v_version_id, v_secret_id;
+END;
+$$;
 
-grant execute on function private.create_prompt_version_with_vault to service_role;
+GRANT EXECUTE ON FUNCTION private.create_prompt_version_with_vault(uuid, integer, text, text, jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION private.create_prompt_version_with_vault(uuid, integer, text, text, jsonb) TO authenticated;

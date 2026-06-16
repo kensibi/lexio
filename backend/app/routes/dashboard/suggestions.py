@@ -184,6 +184,9 @@ async def apply_suggestion(
     if not suggestion:
         raise HTTPException(status_code=404, detail="Suggestion not found")
 
+    if not isinstance(ctx, UserContext):
+        raise HTTPException(status_code=403, detail="Apply suggestion requires user authentication")
+
     if not suggestion.get("prompt_version_id"):
         raise HTTPException(status_code=400, detail="No prompt_version_id on suggestion — cannot create version")
 
