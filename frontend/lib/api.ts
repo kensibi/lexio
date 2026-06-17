@@ -10,14 +10,20 @@ export async function callFunction<T = unknown>(
   const supabase = createClient();
   const { data: { session } } = await supabase.auth.getSession();
 
-  const res = await fetch(`${LEXIO_API_URL}/${name}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${session?.access_token ?? ""}`,
-      "Content-Type": "application/json",
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  const url = `${LEXIO_API_URL}/${name}`;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${session?.access_token ?? ""}`,
+        "Content-Type": "application/json",
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    throw new Error(`Could not reach Lexio API at ${LEXIO_API_URL}. ${(error as Error).message}`);
+  }
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));

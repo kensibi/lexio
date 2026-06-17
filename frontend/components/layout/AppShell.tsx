@@ -30,7 +30,7 @@ export function AppShell({ userEmail, userInitials, children }: AppShellProps) {
         onClose={() => setSidebarOpen(false)}
       />
 
-      <div className="flex-1 md:ml-[240px] flex flex-col overflow-hidden min-w-0">
+      <div className="flex-1 md:ml-[224px] flex flex-col overflow-hidden min-w-0">
         <TopBar
           userInitials={userInitials}
           userEmail={userEmail}
