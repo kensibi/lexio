@@ -31,7 +31,7 @@ export default function SignupPage() {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "github",
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo: `${location.origin}/callback` },
     });
     if (error) { setError(error.message); setGithubLoading(false); }
   }
@@ -41,7 +41,7 @@ export default function SignupPage() {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo: `${location.origin}/callback` },
     });
     if (error) { setError(error.message); setGoogleLoading(false); }
   }

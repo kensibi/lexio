@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { LexioLogo } from "@/components/layout/LexioLogo";
 import { Button } from "@/components/ui/button";
@@ -128,8 +128,9 @@ function WorkflowCanvas() {
   );
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -138,12 +139,19 @@ export default function LoginPage() {
   const [githubLoading, setGithubLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  useEffect(() => {
+    const urlError = searchParams.get("error");
+    if (urlError === "auth_callback_failed") {
+      setError("Authentication failed. Please try again.");
+    }
+  }, [searchParams]);
+
   async function handleGitHub() {
     setGithubLoading(true);
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "github",
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo: `${location.origin}/callback` },
     });
     if (error) { setError(error.message); setGithubLoading(false); }
   }
@@ -153,7 +161,7 @@ export default function LoginPage() {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo: `${location.origin}/callback` },
     });
     if (error) { setError(error.message); setGoogleLoading(false); }
   }
@@ -318,5 +326,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }
