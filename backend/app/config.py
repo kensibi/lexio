@@ -7,7 +7,7 @@ class Settings(BaseSettings):
 
     SUPABASE_URL: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
-    SUPABASE_ANON_KEY: str = ""
+    SUPABASE_PUBLISHABLE_KEY: str = ""
     SUPABASE_JWT_SECRET: str = ""  # legacy HS256; unused when SUPABASE_JWKS_URL is set
     SUPABASE_JWKS_URL: str = ""
 
@@ -17,9 +17,6 @@ class Settings(BaseSettings):
     DATABASE_URL: str = ""
 
     EVAL_CALLBACK_SECRET: str = ""
-
-    STRIPE_SECRET_KEY: str = ""
-    STRIPE_WEBHOOK_SECRET: str = ""
 
     ENVIRONMENT: str = "development"
 

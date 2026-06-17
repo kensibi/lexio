@@ -10,8 +10,6 @@ from app.middleware.rate_limit import RateLimitMiddleware
 from app.routes.health import router as health_router
 from app.routes.sdk import router as sdk_router
 from app.routes.dashboard import router as dashboard_router
-from app.routes.webhooks.stripe import router as stripe_router
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -34,7 +32,6 @@ app.add_middleware(RateLimitMiddleware)
 app.include_router(health_router)
 app.include_router(sdk_router)
 app.include_router(dashboard_router)
-app.include_router(stripe_router)
 
 
 @app.exception_handler(Exception)

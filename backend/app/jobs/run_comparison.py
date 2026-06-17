@@ -43,37 +43,88 @@ def _interpolate(template: str, variables: dict[str, Any]) -> str:
 
 
 async def _invoke_model(
-    invocation_url: str,
-    model_id: str,
+    model_config: dict,
     api_key: str,
     system_prompt: str | None,
     user_prompt: str,
     max_tokens: int = 2048,
     temperature: float = 0.7,
 ) -> dict[str, Any]:
-    messages = []
-    if system_prompt:
-        messages.append({"role": "system", "content": system_prompt})
-    messages.append({"role": "user", "content": user_prompt})
+    import json as _json
+
+    request_format = model_config.get("request_format") or "openai_chat"
+    model_id = model_config["model_id"]
+    invocation_url = model_config["invocation_url"]
+
+    if request_format == "anthropic_messages":
+        messages = [{"role": "user", "content": user_prompt}]
+        body: dict[str, Any] = {
+            "model": model_id,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        if system_prompt:
+            body["system"] = system_prompt
+    elif request_format == "google_generate":
+        parts: list[dict] = []
+        if system_prompt:
+            parts.append({"text": f"System: {system_prompt}\n\n"})
+        parts.append({"text": user_prompt})
+        body = {
+            "contents": [{"role": "user", "parts": parts}],
+            "generationConfig": {"maxOutputTokens": max_tokens, "temperature": temperature},
+        }
+    else:  # openai_chat (default)
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": user_prompt})
+        body = {
+            "model": model_id,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+
+    # Build auth header
+    auth_header_name = model_config.get("auth_header_name") or "Authorization"
+    prefix = model_config.get("auth_header_prefix") or ""
+    auth_value = f"{prefix} {api_key}".strip() if api_key else ""
+    headers: dict[str, str] = {auth_header_name: auth_value, "Content-Type": "application/json"}
+
+    # Merge extra headers
+    extra_headers = model_config.get("extra_headers") or {}
+    if isinstance(extra_headers, str):
+        extra_headers = _json.loads(extra_headers)
+    headers.update(extra_headers)
+
+    # Merge extra body fields
+    extra_body = model_config.get("extra_body_fields") or {}
+    if isinstance(extra_body, str):
+        extra_body = _json.loads(extra_body)
+    body.update(extra_body)
 
     start = time.monotonic()
     async with httpx.AsyncClient(timeout=120) as client:
-        resp = await client.post(
-            invocation_url,
-            json={
-                "model": model_id,
-                "messages": messages,
-                "max_tokens": max_tokens,
-                "temperature": temperature,
-            },
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-        )
+        resp = await client.post(invocation_url, json=body, headers=headers)
         resp.raise_for_status()
     latency_ms = int((time.monotonic() - start) * 1000)
     data = resp.json()
-    output_text = data["choices"][0]["message"]["content"]
-    input_tokens = data.get("usage", {}).get("prompt_tokens", 0)
-    output_tokens = data.get("usage", {}).get("completion_tokens", 0)
+
+    if request_format == "anthropic_messages":
+        output_text = data["content"][0]["text"]
+        input_tokens = data["usage"]["input_tokens"]
+        output_tokens = data["usage"]["output_tokens"]
+    elif request_format == "google_generate":
+        output_text = data["candidates"][0]["content"]["parts"][0]["text"]
+        input_tokens = data["usageMetadata"].get("promptTokenCount", 0)
+        output_tokens = data["usageMetadata"].get("candidatesTokenCount", 0)
+    else:  # openai_chat or unknown
+        output_text = data["choices"][0]["message"]["content"]
+        input_tokens = data.get("usage", {}).get("prompt_tokens", 0)
+        output_tokens = data.get("usage", {}).get("completion_tokens", 0)
+
     return {
         "output_text": output_text,
         "input_tokens": input_tokens,
@@ -132,7 +183,7 @@ async def run_comparison(ctx: dict, comparison_id: str) -> dict:
     # Load model configs
     mc_res = (
         private.from_("model_configurations")
-        .select("model_id, provider, invocation_url, input_cost_per_1k, output_cost_per_1k")
+        .select("model_id, provider, invocation_url, input_cost_per_1k, output_cost_per_1k, request_format, auth_header_name, auth_header_prefix, extra_headers, extra_body_fields")
         .eq("is_active", True)
         .in_("model_id", comparison["model_ids"])
         .execute()
@@ -146,13 +197,7 @@ async def run_comparison(ctx: dict, comparison_id: str) -> dict:
             continue
         api_key = await _resolve_byok_key(comparison["organisation_id"], model["provider"]) or ""
         try:
-            invoke_res = await _invoke_model(
-                model["invocation_url"],
-                model_id,
-                api_key,
-                system_prompt,
-                user_prompt,
-            )
+            invoke_res = await _invoke_model(model, api_key, system_prompt, user_prompt)
             cost_usd = (
                 invoke_res["input_tokens"] * model.get("input_cost_per_1k", 0) / 1000
                 + invoke_res["output_tokens"] * model.get("output_cost_per_1k", 0) / 1000

@@ -9,7 +9,7 @@ from app.config import Settings, get_settings
 TEST_SETTINGS = Settings(
     SUPABASE_URL="http://localhost:54321",
     SUPABASE_SERVICE_ROLE_KEY="test-service-key",
-    SUPABASE_ANON_KEY="test-anon-key",
+    SUPABASE_PUBLISHABLE_KEY="test-publishable-key",
     SUPABASE_JWT_SECRET="test-secret-at-least-32-characters-long-for-hs256",
     REDIS_URL="redis://localhost:6379/0",
     ENVIRONMENT="test",

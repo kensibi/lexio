@@ -19,7 +19,7 @@ def _user_client(jwt_token: str):
     """Return a Supabase client authenticated as the user."""
     from supabase import create_client
     s = get_settings()
-    client = create_client(s.SUPABASE_URL, s.SUPABASE_ANON_KEY)
+    client = create_client(s.SUPABASE_URL, s.SUPABASE_PUBLISHABLE_KEY)
     client.postgrest.auth(jwt_token)
     return client
 
