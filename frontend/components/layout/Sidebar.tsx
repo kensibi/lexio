@@ -24,15 +24,13 @@ interface NavItem {
 }
 
 const registryNav: NavItem[] = [
-  { href: "/app/prompts", label: "Prompts", icon: FileText, badge: "6" },
+  { href: "/app/prompts", label: "Prompts", icon: FileText },
   { href: "/app/docs", label: "Snippets", icon: BookOpen },
-  { href: "/app/settings/api-keys", label: "Tools", icon: Wrench },
-  { href: "/app/docs", label: "Structured Outputs", icon: Braces },
+  { href: "/app/docs", label: "Tools", icon: Wrench },
 ];
 
 const qualityNav: NavItem[] = [
-  { href: "/app/compare", label: "Evaluations", icon: FlaskConical },
-  { href: "/app/compare", label: "A/B Tests", icon: Columns2 },
+  { href: "/app/compare", label: "Compare", icon: Columns2 },
 ];
 
 const insightsNav: NavItem[] = [
@@ -66,7 +64,7 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
 
   function isActive(item: NavItem) {
     if (item.label === "Analytics") return pathname.startsWith("/app/usage");
-    if (item.label === "Evaluations" || item.label === "A/B Tests") return pathname.startsWith("/app/compare");
+    if (item.label === "Compare") return pathname.startsWith("/app/compare");
     if (item.label === "Prompts") return pathname.startsWith("/app/prompts");
     if (item.href === "/app/dashboard") return pathname === item.href;
     return pathname.startsWith(item.href);
@@ -91,15 +89,17 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
         {[
-          { label: "Registry", items: registryNav },
+          { label: "", items: registryNav },
           { label: "Quality", items: qualityNav },
           { label: "Insights", items: insightsNav },
           { label: "Workspace", items: workspaceNav },
         ].map(group => (
-          <div key={group.label}>
-            <p className="text-[9px] font-bold px-3 mb-2 tracking-[0.12em] uppercase" style={{ color: "var(--text-subtle)" }}>
-              {group.label}
-            </p>
+          <div key={group.label || "main"}>
+            {group.label && (
+              <p className="text-[9px] font-bold px-3 mb-2 tracking-[0.12em] uppercase" style={{ color: "var(--text-subtle)" }}>
+                {group.label}
+              </p>
+            )}
             <ul className="space-y-1">
               {group.items.map(item => {
               const active = isActive(item);
@@ -164,7 +164,7 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
             </button>
           } />
           <DropdownMenuContent side="right" align="end" className="w-[220px] bg-popover border-border/50 backdrop-blur-xl shadow-2xl">
-            <DropdownMenuItem className="text-[13px] font-medium cursor-pointer py-2 px-3 focus:bg-sidebar-accent">
+            <DropdownMenuItem onClick={() => router.push("/app/settings/team")} className="text-[13px] font-medium cursor-pointer py-2 px-3 focus:bg-sidebar-accent">
               Account Settings
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border/20" />

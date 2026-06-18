@@ -16,6 +16,7 @@ TEST_SETTINGS = Settings(
     SUPABASE_SERVICE_ROLE_KEY="test-service-key",
     SUPABASE_PUBLISHABLE_KEY="test-publishable-key",
     SUPABASE_JWT_SECRET=TEST_SECRET,
+    SUPABASE_JWKS_URL="",
     REDIS_URL="redis://localhost:6379/0",
     ENVIRONMENT="test",
 )
@@ -91,7 +92,7 @@ async def test_resolve_api_key_valid():
 
     mock_sb = MagicMock()
     mock_chain = MagicMock()
-    mock_chain.execute = AsyncMock(return_value=mock_response)
+    mock_chain.execute = MagicMock(return_value=mock_response)
     mock_chain.eq.return_value = mock_chain
     mock_chain.single.return_value = mock_chain
     mock_chain.select.return_value = mock_chain
@@ -119,7 +120,7 @@ async def test_resolve_api_key_revoked():
 
     mock_sb = MagicMock()
     mock_chain = MagicMock()
-    mock_chain.execute = AsyncMock(return_value=mock_response)
+    mock_chain.execute = MagicMock(return_value=mock_response)
     mock_chain.eq.return_value = mock_chain
     mock_chain.single.return_value = mock_chain
     mock_chain.select.return_value = mock_chain
@@ -138,7 +139,7 @@ async def test_resolve_api_key_not_found():
 
     mock_sb = MagicMock()
     mock_chain = MagicMock()
-    mock_chain.execute = AsyncMock(return_value=mock_response)
+    mock_chain.execute = MagicMock(return_value=mock_response)
     mock_chain.eq.return_value = mock_chain
     mock_chain.single.return_value = mock_chain
     mock_chain.select.return_value = mock_chain

@@ -66,7 +66,7 @@ def test_run_tests_missing_template_variable():
         "id": "pv-1",
         "version_number": 1,
         "system_prompt": None,
-        "user_prompt_template": "Hello {{name}}",
+        "template_text": "Hello {{name}}",
         "template_variables": ["name"],
         "prompts": {"id": "p-1", "slug": "my-prompt", "organisation_id": "org-1"},
     }

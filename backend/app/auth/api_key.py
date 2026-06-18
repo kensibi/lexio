@@ -8,18 +8,20 @@ async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
     hash_hex = hashlib.sha256(raw_key.encode()).hexdigest()
     prefix = raw_key[:16] + "_"
 
-    response = (
-        supabase_service
-        .schema("private")
-        .table("api_keys")
-        .select("id,organisation_id,scopes,revoked_at")
-        .eq("key_prefix", prefix)
-        .eq("key_hash", hash_hex)
-        .single()
-        .execute()
-    )
-
-    data = response.data if response else None
+    try:
+        response = (
+            supabase_service
+            .schema("private")
+            .table("api_keys")
+            .select("id,organisation_id,scopes,revoked_at")
+            .eq("key_prefix", prefix)
+            .eq("key_hash", hash_hex)
+            .single()
+            .execute()
+        )
+        data = response.data if response else None
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid API key")
     if not data:
         raise HTTPException(status_code=401, detail="Invalid API key")
     if data.get("revoked_at"):

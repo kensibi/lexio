@@ -294,6 +294,15 @@ export default function PromptsPage() {
         </div>
       </section>
 
+      {!selected && !loading && (
+        <aside className="hidden w-[360px] flex-none border-l xl:flex xl:items-center xl:justify-center" style={{ background: "var(--layer-low)", borderColor: "var(--panel-border)" }}>
+          <div className="px-6 text-center">
+            <FileText className="mx-auto mb-3 h-8 w-8" style={{ color: "var(--text-subtle)" }} />
+            <p className="text-[13px] font-semibold text-foreground">No prompt selected</p>
+            <p className="mt-1 text-[11px]" style={{ color: "var(--text-soft)" }}>Select a prompt from the list to view details.</p>
+          </div>
+        </aside>
+      )}
       {selected && (
         <aside className="hidden w-[360px] flex-none overflow-y-auto border-l xl:block" style={{ background: "var(--layer-low)", borderColor: "var(--panel-border)" }}>
           <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: "var(--panel-border)" }}>
