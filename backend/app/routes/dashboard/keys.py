@@ -14,7 +14,7 @@ from app.models.auth import UserContext
 
 router = APIRouter()
 
-SUPPORTED_PROVIDERS = {"anthropic", "openai", "google"}
+SUPPORTED_PROVIDERS = {"anthropic", "openai", "google", "deepseek"}
 
 
 class GenerateKeyBody(BaseModel):
