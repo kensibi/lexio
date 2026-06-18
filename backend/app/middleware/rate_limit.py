@@ -11,8 +11,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.limit = limit
 
     async def dispatch(self, request: Request, call_next):
-        org_id = request.headers.get("x-org-id")
-        if not org_id:
+        auth_header = request.headers.get("authorization", "") or request.headers.get("x-api-key", "")
+        if not auth_header:
             return await call_next(request)
 
         redis = getattr(request.app.state, "redis", None)
@@ -20,14 +20,16 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         try:
+            import hashlib
+            rate_key = hashlib.sha256(auth_header.encode()).hexdigest()[:32]
+
             environment = "development"
-            # Try to get environment from app settings
             settings = getattr(request.app.state, "settings", None)
             if settings:
                 environment = settings.ENVIRONMENT
 
             window_bucket = int(time.time() // 60)
-            key = f"lx:{environment}:rl:{org_id}:{window_bucket}"
+            key = f"lx:{environment}:rl:{rate_key}:{window_bucket}"
 
             count = await redis.incr(key)
             if count == 1:

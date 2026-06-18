@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.auth.dependencies import _service_client, _user_client, get_user_context
 from app.models.auth import UserContext
@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 class CreatePromptBody(BaseModel):
-    slug: str
+    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9\-_]{0,63}$')
     name: str
     description: str | None = None
     tags: list[str] = []

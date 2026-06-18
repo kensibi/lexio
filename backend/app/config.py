@@ -20,9 +20,9 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "development"
 
-    DEEPSEEK_API_KEY: str = ""
-    DEEPEVAL_JUDGE_MODEL: str = "deepseek-chat"
-    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    GROQ_API_KEY: str = ""
+    GROQ_JUDGE_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_BASE_URL: str = "https://api.groq.com/openai"
 
 
 @lru_cache

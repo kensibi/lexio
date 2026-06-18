@@ -192,7 +192,7 @@ export default function PromptsPage() {
               <Link
                 href="/app/prompts/new"
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[7px] px-4 text-[12px] font-bold transition-opacity hover:opacity-90"
-                style={{ background: "#00d4a8", color: "#0b0e14" }}
+                style={{ background: "var(--primary)", color: "var(--background)" }}
               >
                 <Plus className="h-3.5 w-3.5" />
                 New
@@ -428,7 +428,7 @@ export default function PromptsPage() {
                     <Link
                       href="/app/compare"
                       className="flex h-10 items-center justify-center rounded-[7px] text-[13px] font-bold transition-opacity hover:opacity-90"
-                      style={{ background: "#00d4a8", color: "#0b0e14" }}
+                      style={{ background: "var(--primary)", color: "var(--background)" }}
                     >
                       Run new test
                     </Link>

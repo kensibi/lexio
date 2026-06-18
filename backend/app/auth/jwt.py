@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import httpx
 from jose import jwt, JWTError
 from fastapi import HTTPException
@@ -7,14 +8,18 @@ from fastapi import HTTPException
 from app.config import Settings
 
 _jwks_cache: dict | None = None
+_jwks_cached_at: float = 0.0
+_JWKS_TTL = 3600.0
 
 
 def _get_jwks(jwks_url: str) -> dict:
-    global _jwks_cache
-    if _jwks_cache is None:
+    global _jwks_cache, _jwks_cached_at
+    now = time.time()
+    if _jwks_cache is None or (now - _jwks_cached_at) > _JWKS_TTL:
         resp = httpx.get(jwks_url, timeout=10)
         resp.raise_for_status()
         _jwks_cache = resp.json()
+        _jwks_cached_at = now
     return _jwks_cache
 
 
@@ -26,14 +31,14 @@ def verify_jwt(token: str, settings: Settings) -> dict:
                 token,
                 jwks,
                 algorithms=["ES256"],
-                options={"verify_aud": False},
+                audience="authenticated",
             )
         else:
             payload = jwt.decode(
                 token,
                 settings.SUPABASE_JWT_SECRET,
                 algorithms=["HS256"],
-                options={"verify_aud": False},
+                audience="authenticated",
             )
 
         user_id = payload.get("sub")

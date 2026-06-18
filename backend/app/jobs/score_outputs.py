@@ -94,9 +94,9 @@ async def score_outputs(
 
     criteria_objs = [EvalCriterion(**c) for c in eval_criteria]
 
-    judge_base_url = settings.DEEPSEEK_BASE_URL
-    judge_model = settings.DEEPEVAL_JUDGE_MODEL
-    api_key = settings.DEEPSEEK_API_KEY
+    judge_base_url = settings.GROQ_BASE_URL
+    judge_model = settings.GROQ_JUDGE_MODEL
+    api_key = settings.GROQ_API_KEY
 
     pae = await run_pae(
         criteria=criteria_objs,

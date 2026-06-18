@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FileText, Columns2, BarChart2, Braces, FlaskConical,
+  FileText, Columns2, BarChart2,
   Key, Users, CreditCard,
-  LogOut, ShieldCheck, BookOpen, X, History, Wrench,
+  LogOut, ShieldCheck, X, History,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
@@ -14,7 +14,6 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 
 interface NavItem {
   href: string;
@@ -25,17 +24,15 @@ interface NavItem {
 
 const registryNav: NavItem[] = [
   { href: "/app/prompts", label: "Prompts", icon: FileText },
-  { href: "/app/docs", label: "Snippets", icon: BookOpen },
-  { href: "/app/docs", label: "Tools", icon: Wrench },
 ];
 
 const qualityNav: NavItem[] = [
-  { href: "/app/compare", label: "Compare", icon: Columns2 },
+  { href: "/app/compare", label: "A/B Tests", icon: Columns2 },
 ];
 
 const insightsNav: NavItem[] = [
   { href: "/app/usage", label: "Analytics", icon: BarChart2 },
-  { href: "/app/dashboard", label: "Audit Log", icon: History },
+  { href: "/app/audit", label: "Audit Log", icon: History },
 ];
 
 const workspaceNav: NavItem[] = [
@@ -64,7 +61,7 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
 
   function isActive(item: NavItem) {
     if (item.label === "Analytics") return pathname.startsWith("/app/usage");
-    if (item.label === "Compare") return pathname.startsWith("/app/compare");
+    if (item.label === "A/B Tests") return pathname.startsWith("/app/compare");
     if (item.label === "Prompts") return pathname.startsWith("/app/prompts");
     if (item.href === "/app/dashboard") return pathname === item.href;
     return pathname.startsWith(item.href);
@@ -89,7 +86,7 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
         {[
-          { label: "", items: registryNav },
+          { label: "Registry", items: registryNav },
           { label: "Quality", items: qualityNav },
           { label: "Insights", items: insightsNav },
           { label: "Workspace", items: workspaceNav },
@@ -167,8 +164,6 @@ export function Sidebar({ userEmail, userInitials, isOpen = false, onClose }: Si
             <DropdownMenuItem onClick={() => router.push("/app/settings/team")} className="text-[13px] font-medium cursor-pointer py-2 px-3 focus:bg-sidebar-accent">
               Account Settings
             </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-border/20" />
-            <ThemeSwitcher />
             <DropdownMenuSeparator className="bg-border/20" />
             <DropdownMenuItem
               onClick={handleSignOut}

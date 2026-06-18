@@ -91,11 +91,11 @@ Suggest 2-3 prompt improvements. For each suggestion, output JSON with keys: rev
 
     try:
         resp = await invoke_judge(
-            base_url=settings.DEEPSEEK_BASE_URL,
-            model=settings.DEEPEVAL_JUDGE_MODEL,
+            base_url=settings.GROQ_BASE_URL,
+            model=settings.GROQ_JUDGE_MODEL,
             system_prompt="You are a prompt engineering expert.",
             user_prompt=prompt_text,
-            api_key=settings.DEEPSEEK_API_KEY,
+            api_key=settings.GROQ_API_KEY,
             max_tokens=1024,
         )
         match = re.search(r'\[.*\]', resp.output, re.DOTALL)
