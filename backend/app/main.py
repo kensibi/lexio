@@ -34,7 +34,7 @@ app.add_middleware(
         "http://127.0.0.1:3000",
     ],
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "x-api-key", "x-org-id"],
+    allow_headers=["Authorization", "Content-Type", "x-api-key", "x-org-id", "x-lexio-sdk-version"],
 )
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(RateLimitMiddleware)
