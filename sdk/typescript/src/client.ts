@@ -141,7 +141,7 @@ export class LexioClient {
       remaining_tokens: number;
       reset_at: string;
       concurrent_comparisons_allowed: number;
-    }>('GET', '/get-entitlement');
+    }>('GET', '/sdk/quotas');
 
     const result: EntitlementStatus = {
       plan: raw.plan as EntitlementStatus['plan'],
@@ -195,7 +195,7 @@ export class LexioClient {
       user_prompt_template: string;
       variables: Record<string, { required?: boolean }>;
       model_hint: string | null;
-    }>('GET', '/sdk-fetch-prompt', undefined, params);
+    }>('GET', '/sdk/prompts', undefined, params);
 
     const result: PromptResult = {
       slug: raw.slug,
@@ -271,7 +271,7 @@ export class LexioClient {
         error_message: string | null;
         invocation_source: string;
       }>;
-    }>('POST', '/run-tests', body);
+    }>('POST', '/sdk/test-runs', body);
 
     return {
       runId: raw.run_id,
@@ -356,7 +356,7 @@ export class LexioClient {
     variableValues: Record<string, string>,
     modelIds: string[],
   ): Promise<ComparisonResponse> {
-    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/submit-comparison', {
+    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/sdk/comparisons', {
       prompt_version_id: promptVersionId,
       variable_values: variableValues,
       model_ids: modelIds,

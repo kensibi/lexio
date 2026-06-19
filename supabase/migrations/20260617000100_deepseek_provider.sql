@@ -6,7 +6,7 @@ ALTER TABLE private.model_configurations
 
 ALTER TABLE private.model_configurations
   ADD CONSTRAINT model_configurations_provider_valid CHECK (
-    provider IN ('anthropic', 'openai', 'google', 'openrouter', 'self-hosted', 'deepseek')
+    provider IN ('anthropic', 'openai', 'google', 'openrouter', 'self-hosted', 'deepseek', 'groq')
   );
 
 -- ── 2. Extend api_keys byok_provider constraint ───────────────────────────────
@@ -15,7 +15,7 @@ ALTER TABLE private.api_keys
 
 ALTER TABLE private.api_keys
   ADD CONSTRAINT api_keys_byok_provider_valid CHECK (
-    byok_provider IS NULL OR byok_provider IN ('anthropic', 'openai', 'google', 'openrouter', 'self-hosted', 'deepseek')
+    byok_provider IS NULL OR byok_provider IN ('anthropic', 'openai', 'google', 'openrouter', 'self-hosted', 'deepseek', 'groq')
   );
 
 -- ── 3. Seed DeepSeek models ───────────────────────────────────────────────────

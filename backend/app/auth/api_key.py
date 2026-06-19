@@ -13,7 +13,7 @@ async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
             supabase_service
             .schema("private")
             .table("api_keys")
-            .select("id, organisation_id, scopes, revoked_at, key_vault_id, name")
+            .select("id, organisation_id, scopes, revoked_at, key_vault_id, key_hash, name")
             .eq("key_prefix", prefix)
             .not_.like("name", "__byok__%")
             .is_("revoked_at", "null")
@@ -27,18 +27,21 @@ async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
     if not data:
         raise HTTPException(status_code=401, detail="Invalid API key")
 
-    # Verify hash against vault
+    # Verify hash — vault for new keys, legacy key_hash for pre-vault keys
     vault_id = data.get("key_vault_id")
-    if not vault_id:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-
-    try:
-        vault_resp = supabase_service.rpc("lx_get_key_hash", {"p_id": vault_id}).execute()
-        stored_hash = vault_resp.data
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-
-    if stored_hash != hash_hex:
+    legacy_hash = data.get("key_hash")
+    if vault_id:
+        try:
+            vault_resp = supabase_service.rpc("lx_get_key_hash", {"p_id": vault_id}).execute()
+            stored_hash = vault_resp.data
+        except Exception:
+            raise HTTPException(status_code=401, detail="Invalid API key")
+        if stored_hash != hash_hex:
+            raise HTTPException(status_code=401, detail="Invalid API key")
+    elif legacy_hash:
+        if legacy_hash != hash_hex:
+            raise HTTPException(status_code=401, detail="Invalid API key")
+    else:
         raise HTTPException(status_code=401, detail="Invalid API key")
 
     # Fire-and-forget last_used_at update

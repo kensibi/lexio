@@ -268,7 +268,7 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
                     "comparison_id": comparison_id,
                     "model_id": model_id,
                     "error_message": friendly_msg,
-                    "output_text": None,
+                    "output_text": "",
                     "input_tokens": 0,
                     "output_tokens": 0,
                     "latency_ms": 0,
