@@ -248,6 +248,7 @@ async def run_tests(
                     "output_tokens": inv["output_tokens"],
                     "latency_ms": inv["latency_ms"],
                     "cost_usd": cost_usd,
+                    "invocation_source": "byok",
                 }).select("id").execute()
                 result_id = (ins.data or [{}])[0].get("id")
 
@@ -288,3 +289,66 @@ async def run_tests(
         all_results.append({"comparison_id": cmp_id, "results": cmp_results})
 
     return {"run_id": run_id, "status": "complete", "comparisons": all_results}
+
+
+@router.get("/tests/{run_id}")
+async def get_test_run(
+    run_id: str,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    db = _service_client()
+    org_id = ctx.org_id
+
+    run_res = (
+        db.schema("private").from_("test_runs")
+        .select("id, status, organisation_id")
+        .eq("id", run_id)
+        .eq("organisation_id", org_id)
+        .maybe_single()
+        .execute()
+    )
+    if not run_res or not run_res.data:
+        raise HTTPException(status_code=404, detail="Test run not found")
+
+    run = run_res.data
+
+    cmp_res = (
+        db.schema("private").from_("comparisons")
+        .select("id, status, model_ids")
+        .eq("test_run_id", run_id)
+        .execute()
+    )
+    comparison_ids = [c["id"] for c in (cmp_res.data or [])]
+
+    results_res = (
+        db.schema("private").from_("comparison_results")
+        .select("comparison_id, model_id, output_text, input_tokens, output_tokens, latency_ms, cost_usd, composite_score, error_message, invocation_source")
+        .in_("comparison_id", comparison_ids)
+        .execute()
+    ) if comparison_ids else None
+
+    results = results_res.data if results_res else []
+
+    all_complete = all(c["status"] in ("complete", "failed") for c in (cmp_res.data or []))
+    status = run["status"] if not all_complete else ("complete" if any(r.get("output_text") for r in results) else "failed")
+
+    return {
+        "run_id": run_id,
+        "status": status,
+        "results": [
+            {
+                "comparison_id": r["comparison_id"],
+                "model_id": r["model_id"],
+                "output": r.get("output_text") or "",
+                "input_tokens": r.get("input_tokens") or 0,
+                "output_tokens": r.get("output_tokens") or 0,
+                "total_tokens": (r.get("input_tokens") or 0) + (r.get("output_tokens") or 0),
+                "estimated_cost_usd": float(r.get("cost_usd") or 0),
+                "latency_ms": r.get("latency_ms") or 0,
+                "evaluator_score": {"composite_score": r["composite_score"], "component_scores": {}} if r.get("composite_score") else None,
+                "error_message": r.get("error_message"),
+                "invocation_source": r.get("invocation_source") or "byok",
+            }
+            for r in results
+        ],
+    }

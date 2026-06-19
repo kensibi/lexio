@@ -201,7 +201,7 @@ export class LexioClient {
     };
 
     if (this.cache) {
-      this.cache.set(slug, raw.tag, raw.version, result);
+      this.cache.set(slug, raw.label, raw.version_number, result);
     }
 
     return result;
@@ -305,7 +305,7 @@ export class LexioClient {
         error_message: string | null;
         invocation_source: string;
       }>;
-    }>('GET', `/sdk/comparisons/${runId}/result`);
+    }>('GET', `/sdk/tests/${runId}`);
 
     return {
       runId: raw.run_id,

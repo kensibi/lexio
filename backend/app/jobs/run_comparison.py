@@ -232,6 +232,7 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
                         "output_tokens": invoke_res["output_tokens"],
                         "latency_ms": invoke_res["latency_ms"],
                         "cost_usd": cost_usd,
+                        "invocation_source": "byok",
                     }
                 )
                 .select("id")
