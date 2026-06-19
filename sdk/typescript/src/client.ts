@@ -141,13 +141,10 @@ export class LexioClient {
     }>('GET', '/sdk/quotas');
 
     const result: EntitlementStatus = {
-      plan: raw.plan as EntitlementStatus['plan'],
-      orgId: '',
-      teamId: null,
-      byokEnabled: true,
+      plan: raw.plan,
+      usedTokens: raw.used_tokens ?? 0,
+      limitTokens: raw.limit_tokens ?? 0,
       remainingTokens: raw.remaining_tokens ?? 0,
-      resetAt: null,
-      concurrentComparisonsAllowed: 1,
     };
 
     this.cachedEntitlement = result;
@@ -308,7 +305,7 @@ export class LexioClient {
         error_message: string | null;
         invocation_source: string;
       }>;
-    }>('GET', `/sdk/tests/${runId}`);
+    }>('GET', `/sdk/comparisons/${runId}/result`);
 
     return {
       runId: raw.run_id,

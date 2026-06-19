@@ -9,13 +9,10 @@ export interface LexioClientOptions {
 }
 
 export interface EntitlementStatus {
-  plan: 'free' | 'pro' | 'team' | 'enterprise';
-  orgId: string;
-  teamId: string | null;
-  byokEnabled: boolean;
+  plan: string;
+  usedTokens: number;
+  limitTokens: number;
   remainingTokens: number;
-  resetAt: string;
-  concurrentComparisonsAllowed: number;
 }
 
 export interface PromptResult {
