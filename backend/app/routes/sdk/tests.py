@@ -92,8 +92,8 @@ async def _resolve_byok_key(db: Any, org_id: str, provider: str, byok_keys: dict
     if not rows or not rows[0].get("byok_vault_secret_id"):
         return None
     secret_id = rows[0]["byok_vault_secret_id"]
-    rpc_res = db.rpc("byok_get_secret", {"secret_id": secret_id}).execute()
-    return (rpc_res.data or {}).get("secret")
+    rpc_res = db.rpc("byok_get_secret", {"p_id": secret_id}).execute()
+    return rpc_res.data if isinstance(rpc_res.data, str) else None
 
 
 async def _invoke_model(invocation_url: str, model_id: str, api_key: str,
