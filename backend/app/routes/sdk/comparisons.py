@@ -31,8 +31,8 @@ async def create_comparison(
 ):
     if not body.prompt_version_id and not body.raw_prompt_text:
         raise HTTPException(status_code=400, detail="prompt_version_id or raw_prompt_text is required")
-    if not (2 <= len(body.model_ids) <= 5):
-        raise HTTPException(status_code=400, detail="model_ids must have 2–5 entries")
+    if not (1 <= len(body.model_ids) <= 5):
+        raise HTTPException(status_code=400, detail="model_ids must have 1–5 entries")
     if isinstance(ctx, ApiKeyContext) and "write" not in ctx.scopes:
         raise HTTPException(status_code=403, detail="API key requires 'write' scope")
 

@@ -198,11 +198,23 @@ async def register_provider_key(
             "p_secret": body.plaintext_key.strip(),
         }).execute()
     else:
-        vault_result = db.rpc("byok_store_secret", {
-            "p_name": f"byok_{ctx.org_id}_{body.provider}",
-            "p_secret": body.plaintext_key.strip(),
-        }).execute()
-        vault_id = vault_result.data
+        secret_name = f"byok_{ctx.org_id}_{body.provider}"
+        try:
+            vault_result = db.rpc("byok_store_secret", {
+                "p_name": secret_name,
+                "p_secret": body.plaintext_key.strip(),
+            }).execute()
+            vault_id = vault_result.data
+        except Exception as e:
+            if "23505" in str(e) or "secrets_name_idx" in str(e):
+                # Orphan vault secret from a prior failed insert — find and update it
+                find_result = db.schema("private").rpc("byok_find_secret_id", {"p_name": secret_name}).execute()
+                vault_id = find_result.data
+                if not vault_id:
+                    raise HTTPException(status_code=500, detail="Vault conflict and could not recover orphan secret")
+                db.rpc("byok_update_secret", {"p_id": vault_id, "p_secret": body.plaintext_key.strip()}).execute()
+            else:
+                raise
         unique_hash = secrets.token_hex(32)
         (
             db.schema("private")

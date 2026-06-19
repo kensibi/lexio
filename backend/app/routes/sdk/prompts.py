@@ -42,7 +42,7 @@ async def list_prompts(
             query = query.eq("prompt_versions_with_template.label", effective_label)
 
         result = query.maybe_single().execute()
-        if not result.data:
+        if not result or not result.data:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
         p = result.data

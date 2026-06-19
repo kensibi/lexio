@@ -21,7 +21,7 @@ async def _resolve_byok_key(org_id: str, provider: str) -> str | None:
     res = (
         db.schema("private")
         .from_("api_keys")
-        .select("byok_vault_secret_id, provider")
+        .select("byok_vault_secret_id")
         .eq("organisation_id", org_id)
         .eq("byok_provider", provider)
         .is_("revoked_at", "null")
@@ -32,8 +32,8 @@ async def _resolve_byok_key(org_id: str, provider: str) -> str | None:
     if not rows or not rows[0].get("byok_vault_secret_id"):
         return None
     secret_id = rows[0]["byok_vault_secret_id"]
-    rpc_res = db.rpc("byok_get_secret", {"secret_id": secret_id}).execute()
-    return (rpc_res.data or {}).get("secret")
+    rpc_res = db.rpc("byok_get_secret", {"p_id": secret_id}).execute()
+    return rpc_res.data if isinstance(rpc_res.data, str) else None
 
 
 def _interpolate(template: str, variables: dict[str, Any]) -> str:
@@ -108,6 +108,9 @@ async def _invoke_model(
     start = time.monotonic()
     async with httpx.AsyncClient(timeout=120) as client:
         resp = await client.post(invocation_url, json=body, headers=headers)
+        if not resp.is_success:
+            import logging
+            logging.error(f"[_invoke_model] {model_id} HTTP {resp.status_code}: {resp.text[:500]}")
         resp.raise_for_status()
     latency_ms = int((time.monotonic() - start) * 1000)
     data = resp.json()
@@ -135,6 +138,19 @@ async def _invoke_model(
 
 async def run_comparison(ctx: dict, comparison_id: str) -> dict:
     """Fetch a comparison, invoke each model, write results, enqueue scoring."""
+    import traceback
+    try:
+        return await _run_comparison_inner(ctx, comparison_id)
+    except Exception as exc:
+        print(f"[run_comparison] unhandled exception for {comparison_id}: {exc}\n{traceback.format_exc()}")
+        try:
+            _supabase().schema("private").from_("comparisons").update({"status": "failed"}).eq("id", comparison_id).execute()
+        except Exception:
+            pass
+        return {"comparison_id": comparison_id, "status": "failed", "error": str(exc)}
+
+
+async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
     settings = get_settings()
     db = _supabase()
     private = db.schema("private")
@@ -196,6 +212,9 @@ async def run_comparison(ctx: dict, comparison_id: str) -> dict:
         if not model:
             continue
         api_key = await _resolve_byok_key(comparison["organisation_id"], model["provider"]) or ""
+        import sys
+        print(f"[run_comparison] invoking model={model_id} provider={model['provider']} has_key={bool(api_key)} prompt_len={len(user_prompt)}", flush=True)
+        sys.stdout.flush()
         try:
             invoke_res = await _invoke_model(model, api_key, system_prompt, user_prompt)
             cost_usd = (
@@ -229,7 +248,35 @@ async def run_comparison(ctx: dict, comparison_id: str) -> dict:
                     comparison_id=comparison_id,
                 )
         except Exception as exc:
-            results.append({"model_id": model_id, "status": "failed", "error": str(exc)})
+            import traceback, logging
+            logging.error(f"[run_comparison] model={model_id} failed: {exc}\n{traceback.format_exc()}")
+            if isinstance(exc, httpx.HTTPStatusError):
+                status_code = exc.response.status_code
+                body = exc.response.text.lower()
+                if status_code == 401:
+                    friendly_msg = "Invalid API key — check your provider key in Settings → Provider Keys."
+                elif status_code == 429:
+                    friendly_msg = "Rate limit exceeded for this provider. Try again later."
+                elif status_code == 402 or "insufficient" in body:
+                    friendly_msg = "Insufficient credits for this provider account."
+                else:
+                    friendly_msg = f"Model invocation failed: {str(exc)}"
+            else:
+                friendly_msg = f"Model invocation failed: {str(exc)}"
+            try:
+                private.from_("comparison_results").insert({
+                    "comparison_id": comparison_id,
+                    "model_id": model_id,
+                    "error_message": friendly_msg,
+                    "output_text": None,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "latency_ms": 0,
+                    "cost_usd": 0,
+                }).execute()
+            except Exception:
+                pass
+            results.append({"model_id": model_id, "status": "failed", "error": friendly_msg})
 
     any_ok = any(r["status"] == "success" for r in results)
     final_status = "complete" if any_ok else "failed"

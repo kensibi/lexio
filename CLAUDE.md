@@ -155,7 +155,7 @@ Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch re
 
 ## Workflow
 
-1. **Implementation**: Always delegate code changes to subagents — never write code directly. Spawn agents with full context (file paths, line numbers, exact behaviour expected).
+1. **Implementation**: Delegate code changes to subagents — never write code directly. Spawn agents with full context (file paths, line numbers, exact behaviour expected). Handle analysis, documentation, and deployment tasks directly without spawning agents.
 2. **Validation**: After agents complete, run tests and verify the implementation before proceeding. Review agent changes for correctness before accepting.
 3. **Branch**: Create a new branch per feature/fix (`git checkout -b <name>`). Never reuse branches across PRs.
 4. **Commit & PR**: Once validated, commit and push, then raise a PR with `--reviewer Codex` to request a Codex review.

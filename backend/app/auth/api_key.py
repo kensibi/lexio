@@ -13,21 +13,35 @@ async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
             supabase_service
             .schema("private")
             .table("api_keys")
-            .select("id,organisation_id,scopes,revoked_at")
+            .select("id, organisation_id, scopes, revoked_at, key_vault_id, name")
             .eq("key_prefix", prefix)
-            .eq("key_hash", hash_hex)
-            .single()
+            .not_.like("name", "__byok__%")
+            .is_("revoked_at", "null")
+            .maybe_single()
             .execute()
         )
         data = response.data if response else None
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid API key")
+
     if not data:
         raise HTTPException(status_code=401, detail="Invalid API key")
-    if data.get("revoked_at"):
-        raise HTTPException(status_code=401, detail="API key revoked")
 
-    # Fire-and-forget last_used_at update (best-effort, sync)
+    # Verify hash against vault
+    vault_id = data.get("key_vault_id")
+    if not vault_id:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+    try:
+        vault_resp = supabase_service.rpc("lx_get_key_hash", {"p_id": vault_id}).execute()
+        stored_hash = vault_resp.data
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+    if stored_hash != hash_hex:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+    # Fire-and-forget last_used_at update
     try:
         supabase_service.schema("private").table("api_keys").update(
             {"last_used_at": "now()"}
