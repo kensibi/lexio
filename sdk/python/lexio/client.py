@@ -32,7 +32,7 @@ from .models import (
 )
 from .retry import with_retry, async_with_retry
 
-DEFAULT_BASE_URL = "https://app.lexio.studio/functions/v1"
+DEFAULT_BASE_URL = "https://api.lexio.studio"
 DEFAULT_CACHE_MAX_AGE = 300
 DEFAULT_ENTITLEMENT_TTL = 60.0
 DEFAULT_TIMEOUT = 30.0
@@ -170,7 +170,7 @@ class LexioClient:
             and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
         ):
             return self._cached_entitlement
-        raw = self._request("GET", "/get-entitlement")
+        raw = self._request("GET", "/sdk/quotas")
         result = _parse_entitlement(raw)
         self._cached_entitlement = result
         self._entitlement_cached_at = time.monotonic()
@@ -215,20 +215,20 @@ class LexioClient:
         if version is not None:
             params["version"] = str(version)
 
-        raw = self._request("GET", "/sdk-fetch-prompt", params=params)
+        raw = self._request("GET", "/sdk/prompts", params=params)
 
         result = PromptResult(
             slug=raw["slug"],
-            version=raw["version"],
-            tag=raw.get("tag"),
-            text=raw.get("user_prompt_template", ""),
-            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
+            version=raw["version_number"],
+            tag=raw.get("label"),
+            text=raw.get("template", ""),
+            model_hints=[],
             cached_at=None,
-            _variables_schema=raw.get("variables", {}),
+            _variables_schema=raw.get("variable_schema", {}),
         )
 
         if self._cache:
-            self._cache.set(slug, raw.get("tag"), raw["version"], result)
+            self._cache.set(slug, raw.get("label"), raw["version_number"], result)
 
         return result
 
@@ -276,11 +276,11 @@ class LexioClient:
         }
         if merged_byok:
             body["byok_keys"] = merged_byok
-        raw = self._request("POST", "/run-tests", body=body)
+        raw = self._request("POST", "/sdk/tests", body=body)
         return _parse_run_result(raw)
 
     def get_result(self, run_id: str) -> TestRunResult:
-        raw = self._request("GET", "/sdk-get-result", params={"run_id": run_id})
+        raw = self._request("GET", f"/sdk/comparisons/{run_id}/result")
         return _parse_run_result(raw)
 
     def wait_for_result(
@@ -303,9 +303,9 @@ class LexioClient:
         variable_values: dict[str, str],
         model_ids: list[str],
     ) -> ComparisonResponse:
-        raw = self._request("POST", "/submit-comparison", body={
+        raw = self._request("POST", "/sdk/comparisons", body={
             "prompt_version_id": prompt_version_id,
-            "variable_values": variable_values,
+            "variables": variable_values,
             "model_ids": model_ids,
         })
         return ComparisonResponse(comparison_id=raw["comparison_id"], status=raw["status"])
@@ -320,10 +320,10 @@ class LexioClient:
         params: dict[str, str] = {"page": str(page), "page_size": str(page_size)}
         if tags:
             params["tags"] = ",".join(tags)
-        raw = self._request("GET", "/sdk-list-prompts", params=params)
-        
+        raw = self._request("GET", "/sdk/prompts", params=params)
+
         prompts = []
-        for p in raw.get("prompts", []):
+        for p in raw.get("data", []):
             lv = p.get("latest_version")
             v_num = lv.get("version_number") if isinstance(lv, dict) else 0
             prompts.append(PromptMetadata(
@@ -345,8 +345,8 @@ class LexioClient:
         params: dict[str, str] = {"limit": str(limit)}
         if prompt_slug:
             params["prompt_slug"] = prompt_slug
-        raw = self._request("GET", "/sdk-list-comparisons", params=params)
-        return raw.get("comparisons", [])
+        raw = self._request("GET", "/sdk/comparisons", params=params)
+        return raw.get("data", [])
 
     def get_quota_status(self) -> EntitlementStatus:
         return self.check_entitlement(force=True)
@@ -439,7 +439,7 @@ class AsyncLexioClient:
             and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
         ):
             return self._cached_entitlement
-        raw = await self._request("GET", "/get-entitlement")
+        raw = await self._request("GET", "/dashboard/billing/entitlement")
         result = _parse_entitlement(raw)
         self._cached_entitlement = result
         self._entitlement_cached_at = time.monotonic()
@@ -481,20 +481,20 @@ class AsyncLexioClient:
         if version is not None:
             params["version"] = str(version)
 
-        raw = await self._request("GET", "/sdk-fetch-prompt", params=params)
+        raw = await self._request("GET", "/sdk/prompts", params=params)
 
         result = PromptResult(
             slug=raw["slug"],
-            version=raw["version"],
-            tag=raw.get("tag"),
-            text=raw.get("user_prompt_template", ""),
-            model_hints=[raw["model_hint"]] if raw.get("model_hint") else [],
+            version=raw["version_number"],
+            tag=raw.get("label"),
+            text=raw.get("template", ""),
+            model_hints=[],
             cached_at=None,
-            _variables_schema=raw.get("variables", {}),
+            _variables_schema=raw.get("variable_schema", {}),
         )
 
         if self._cache:
-            self._cache.set(slug, raw.get("tag"), raw["version"], result)
+            self._cache.set(slug, raw.get("label"), raw["version_number"], result)
 
         return result
 
@@ -541,11 +541,11 @@ class AsyncLexioClient:
         }
         if merged_byok:
             body["byok_keys"] = merged_byok
-        raw = await self._request("POST", "/run-tests", body=body)
+        raw = await self._request("POST", "/sdk/tests", body=body)
         return _parse_run_result(raw)
 
     async def get_result(self, run_id: str) -> TestRunResult:
-        raw = await self._request("GET", "/sdk-get-result", params={"run_id": run_id})
+        raw = await self._request("GET", f"/sdk/comparisons/{run_id}/result")
         return _parse_run_result(raw)
 
     async def wait_for_result(
@@ -569,9 +569,9 @@ class AsyncLexioClient:
         variable_values: dict[str, str],
         model_ids: list[str],
     ) -> ComparisonResponse:
-        raw = await self._request("POST", "/submit-comparison", body={
+        raw = await self._request("POST", "/sdk/comparisons", body={
             "prompt_version_id": prompt_version_id,
-            "variable_values": variable_values,
+            "variables": variable_values,
             "model_ids": model_ids,
         })
         return ComparisonResponse(comparison_id=raw["comparison_id"], status=raw["status"])
@@ -586,10 +586,10 @@ class AsyncLexioClient:
         params: dict[str, str] = {"page": str(page), "page_size": str(page_size)}
         if tags:
             params["tags"] = ",".join(tags)
-        raw = await self._request("GET", "/sdk-list-prompts", params=params)
-        
+        raw = await self._request("GET", "/sdk/prompts", params=params)
+
         prompts = []
-        for p in raw.get("prompts", []):
+        for p in raw.get("data", []):
             lv = p.get("latest_version")
             v_num = lv.get("version_number") if isinstance(lv, dict) else 0
             prompts.append(PromptMetadata(
@@ -611,8 +611,8 @@ class AsyncLexioClient:
         params: dict[str, str] = {"limit": str(limit)}
         if prompt_slug:
             params["prompt_slug"] = prompt_slug
-        raw = await self._request("GET", "/sdk-list-comparisons", params=params)
-        return raw.get("comparisons", [])
+        raw = await self._request("GET", "/sdk/comparisons", params=params)
+        return raw.get("data", [])
 
     async def get_quota_status(self) -> EntitlementStatus:
         return await self.check_entitlement(force=True)

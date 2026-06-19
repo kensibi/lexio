@@ -1,22 +1,23 @@
 meta {
-  name: 04 Low Quality Output (expect low score)
+  name: 02 Low Quality Output (expect low score)
   type: http
-  seq: 4
+  seq: 2
 }
 
 post {
-  url: {{ollama_url}}/v1/chat/completions
+  url: https://api.deepseek.com/v1/chat/completions
   body: json
   auth: none
 }
 
 headers {
-  Authorization: Bearer {{ollama_secret}}
+  Authorization: Bearer {{deepseek_api_key}}
+  Content-Type: application/json
 }
 
 body:json {
   {
-    "model": "{{ollama_model}}",
+    "model": "deepseek-chat",
     "messages": [
       {
         "role": "system",

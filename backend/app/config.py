@@ -7,7 +7,7 @@ class Settings(BaseSettings):
 
     SUPABASE_URL: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
-    SUPABASE_ANON_KEY: str = ""
+    SUPABASE_PUBLISHABLE_KEY: str = ""
     SUPABASE_JWT_SECRET: str = ""  # legacy HS256; unused when SUPABASE_JWKS_URL is set
     SUPABASE_JWKS_URL: str = ""
 
@@ -18,14 +18,11 @@ class Settings(BaseSettings):
 
     EVAL_CALLBACK_SECRET: str = ""
 
-    STRIPE_SECRET_KEY: str = ""
-    STRIPE_WEBHOOK_SECRET: str = ""
-
     ENVIRONMENT: str = "development"
 
-    DEEPSEEK_API_KEY: str = ""
-    DEEPEVAL_JUDGE_MODEL: str = "deepseek-chat"
-    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    GROQ_API_KEY: str = ""
+    GROQ_JUDGE_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_BASE_URL: str = "https://api.groq.com/openai"
 
 
 @lru_cache

@@ -1,0 +1,36 @@
+meta {
+  name: 04 Fetch Judge Prompt from Lexio
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/sdk/prompts?slug=evaluator-criterion-judge
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("judge_system_prompt", res.body.template);
+    bru.setVar("judge_prompt_version", res.body.version_number);
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("slug matches", function() {
+    expect(res.body.slug).to.equal("evaluator-criterion-judge");
+  });
+
+  test("template is present", function() {
+    expect(res.body.template).to.be.a("string").with.length.greaterThan(50);
+  });
+}

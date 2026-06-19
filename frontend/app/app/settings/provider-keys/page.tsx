@@ -15,6 +15,8 @@ const PROVIDERS = [
   { id: "anthropic", label: "Anthropic", hint: "sk-ant-…" },
   { id: "openai",    label: "OpenAI",    hint: "sk-…" },
   { id: "google",    label: "Google",    hint: "AIza…" },
+  { id: "groq",      label: "Groq",      hint: "gsk_…" },
+  { id: "deepseek",  label: "DeepSeek",  hint: "sk-…" },
 ] as const;
 
 type ProviderId = typeof PROVIDERS[number]["id"];

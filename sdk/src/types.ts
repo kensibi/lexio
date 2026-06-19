@@ -94,7 +94,7 @@ export interface QuotaStatus {
   tokensUsedThisMonth: number;
   monthlyTokenLimit: number;
   tokensRemaining: number;
-  requestsRemainingThisMinute: number;
-  requestLimitPerMinute: number;
-  resetAt: string;
+  requestsRemainingThisMinute: number | null;
+  requestLimitPerMinute: number | null;
+  resetAt: string | null;
 }

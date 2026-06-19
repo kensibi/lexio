@@ -24,7 +24,7 @@ def _make_app_with_rate_limit(redis_instance=None, limit=60):
     return app
 
 
-def test_rate_limit_no_org_id_passes():
+def test_rate_limit_no_auth_passes():
     app = _make_app_with_rate_limit()
     client = TestClient(app)
     response = client.get("/ping")
@@ -34,16 +34,13 @@ def test_rate_limit_no_org_id_passes():
 def test_rate_limit_no_redis_passes():
     app = _make_app_with_rate_limit(redis_instance=None)
     client = TestClient(app)
-    response = client.get("/ping", headers={"x-org-id": "org-1"})
+    response = client.get("/ping", headers={"authorization": "Bearer test-token"})
     assert response.status_code == 200
 
 
 def test_rate_limit_exceeded():
     import time
     from unittest.mock import AsyncMock
-
-    bucket = int(time.time() // 60)
-    key = f"lx:development:rl:org-test:{bucket}"
 
     # Mock async redis that returns count > limit
     mock_redis = AsyncMock()
@@ -53,7 +50,7 @@ def test_rate_limit_exceeded():
     app = _make_app_with_rate_limit(redis_instance=mock_redis, limit=2)
 
     client = TestClient(app, raise_server_exceptions=False)
-    response = client.get("/ping", headers={"x-org-id": "org-test"})
+    response = client.get("/ping", headers={"authorization": "Bearer test-token"})
     assert response.status_code == 429
     assert response.headers["retry-after"] == "60"
 

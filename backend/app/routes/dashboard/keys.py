@@ -14,7 +14,7 @@ from app.models.auth import UserContext
 
 router = APIRouter()
 
-SUPPORTED_PROVIDERS = {"anthropic", "openai", "google"}
+SUPPORTED_PROVIDERS = {"anthropic", "openai", "google", "deepseek", "groq"}
 
 
 class GenerateKeyBody(BaseModel):
@@ -63,6 +63,14 @@ async def generate_api_key(
 
     db = _service_client()
 
+    vault_result = db.rpc("lx_store_key_hash", {
+        "p_name": f"lx_key_{prefix}",
+        "p_hash": key_hash,
+    }).execute()
+    vault_id = vault_result.data
+    if not vault_id:
+        raise HTTPException(status_code=500, detail="Failed to store key hash in vault")
+
     user_result = (
         db.schema("private")
         .from_("users")
@@ -77,7 +85,8 @@ async def generate_api_key(
         "created_by": internal_user["id"] if internal_user else None,
         "name": body.name,
         "key_prefix": prefix,
-        "key_hash": key_hash,
+        "key_hash": None,
+        "key_vault_id": vault_id,
         "scopes": body.scopes,
     }
     insert_result = (
@@ -99,8 +108,27 @@ async def revoke_key(
     key_id: str,
     ctx: Annotated[UserContext, Depends(require_role("owner", "admin"))],
 ):
-    db = _user_client(ctx.jwt_token)
-    db.rpc("revoke_api_key", {"p_key_id": key_id}).execute()
+    db = _service_client()
+    key_result = (
+        db.schema("private")
+        .from_("api_keys")
+        .select("key_vault_id")
+        .eq("id", key_id)
+        .eq("organisation_id", ctx.org_id)
+        .maybe_single()
+        .execute()
+    )
+    vault_id = (key_result.data or {}).get("key_vault_id")
+
+    user_db = _user_client(ctx.jwt_token)
+    user_db.rpc("revoke_api_key", {"p_key_id": key_id}).execute()
+
+    if vault_id:
+        try:
+            db.rpc("lx_delete_key_hash", {"p_id": vault_id}).execute()
+        except Exception:
+            pass
+
     return {"revoked": True}
 
 
@@ -138,19 +166,6 @@ async def register_provider_key(
 
     db = _service_client()
 
-    # Check plan
-    org_result = (
-        db.schema("private")
-        .from_("organisations")
-        .select("plan, byok_enabled")
-        .eq("id", ctx.org_id)
-        .single()
-        .execute()
-    )
-    org = org_result.data or {}
-    if org.get("plan", "free") not in {"pro", "team", "enterprise"} or not org.get("byok_enabled"):
-        raise HTTPException(status_code=403, detail="BYOK requires Pro plan or above with BYOK enabled")
-
     user_result = (
         db.schema("private")
         .from_("users")
@@ -175,7 +190,7 @@ async def register_provider_key(
         .maybe_single()
         .execute()
     )
-    existing = existing_result.data
+    existing = existing_result.data if existing_result else None
 
     if existing:
         db.rpc("byok_update_secret", {
@@ -183,11 +198,23 @@ async def register_provider_key(
             "p_secret": body.plaintext_key.strip(),
         }).execute()
     else:
-        vault_result = db.rpc("byok_store_secret", {
-            "p_name": f"byok_{ctx.org_id}_{body.provider}",
-            "p_secret": body.plaintext_key.strip(),
-        }).execute()
-        vault_id = vault_result.data
+        secret_name = f"byok_{ctx.org_id}_{body.provider}"
+        try:
+            vault_result = db.rpc("byok_store_secret", {
+                "p_name": secret_name,
+                "p_secret": body.plaintext_key.strip(),
+            }).execute()
+            vault_id = vault_result.data
+        except Exception as e:
+            if "23505" in str(e) or "secrets_name_idx" in str(e):
+                # Orphan vault secret from a prior failed insert — find and update it
+                find_result = db.schema("private").rpc("byok_find_secret_id", {"p_name": secret_name}).execute()
+                vault_id = find_result.data
+                if not vault_id:
+                    raise HTTPException(status_code=500, detail="Vault conflict and could not recover orphan secret")
+                db.rpc("byok_update_secret", {"p_id": vault_id, "p_secret": body.plaintext_key.strip()}).execute()
+            else:
+                raise
         unique_hash = secrets.token_hex(32)
         (
             db.schema("private")

@@ -49,7 +49,7 @@ export interface PromptVersion {
   label: PromptStatus;
   is_stable: boolean;
   system_prompt: string | null;
-  user_prompt_template: string;
+  user_prompt_template?: string | null;
   variables: Record<string, unknown>;  // jsonb — key is variable name
   model_hint: string | null;
   temperature: number | null;

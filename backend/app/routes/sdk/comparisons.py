@@ -6,7 +6,7 @@ from typing import Annotated
 from arq import create_pool
 from arq.connections import RedisSettings
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.auth.dependencies import _service_client, get_any_context
 from app.config import get_settings
@@ -17,8 +17,8 @@ router = APIRouter()
 
 class CreateComparisonBody(BaseModel):
     prompt_version_id: str | None = None
-    raw_prompt_text: str | None = None
-    model_ids: list[str]
+    raw_prompt_text: str | None = Field(default=None, max_length=50000)
+    model_ids: list[str] = Field(max_length=20)
     variables: dict | None = None
     eval_criteria: list[dict] | None = None
     sample_inputs: list[dict] | None = None
@@ -31,8 +31,8 @@ async def create_comparison(
 ):
     if not body.prompt_version_id and not body.raw_prompt_text:
         raise HTTPException(status_code=400, detail="prompt_version_id or raw_prompt_text is required")
-    if not (2 <= len(body.model_ids) <= 5):
-        raise HTTPException(status_code=400, detail="model_ids must have 2–5 entries")
+    if not (1 <= len(body.model_ids) <= 5):
+        raise HTTPException(status_code=400, detail="model_ids must have 1–5 entries")
     if isinstance(ctx, ApiKeyContext) and "write" not in ctx.scopes:
         raise HTTPException(status_code=403, detail="API key requires 'write' scope")
 
@@ -112,6 +112,7 @@ async def list_comparisons(
             "model_ids": c.get("model_ids"),
             "created_at": c["created_at"],
             "completed_at": c.get("completed_at"),
+            "prompt_version_id": c.get("prompt_version_id"),
             "prompt_slug": prompt.get("slug") if isinstance(prompt, dict) else None,
         })
 

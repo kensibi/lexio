@@ -57,6 +57,7 @@ export default function ComparePage() {
   const [error, setError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>("composite_score");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [registeredProviders, setRegisteredProviders] = useState<Set<string>>(new Set());
   const channelRef = useRef<ReturnType<ReturnType<typeof createClient>["channel"]> | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,6 +80,9 @@ export default function ComparePage() {
       .then(({ data }) => setModels(((data ?? []) as ModelConfig[]).filter(isSelectableModel)));
     callFunction<{ data: {id: string; slug: string; name: string}[] }>("dashboard/prompts", undefined, "GET")
       .then(({ data }) => setPrompts(data ?? []));
+    callFunction<{ credentials: { provider: string; created_at: string }[] }>("dashboard/provider-keys", undefined, "GET")
+      .then(({ credentials }) => setRegisteredProviders(new Set(credentials.map(c => c.provider))))
+      .catch(() => {});
     return () => {
       if (channelRef.current) channelRef.current.unsubscribe();
       clearRunTimers();
@@ -236,7 +240,7 @@ export default function ComparePage() {
     key,
     label: PROVIDER_LABELS[key] ?? key.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
     models: models.filter(m => m.provider === key),
-  })).filter(g => g.models.length > 0);
+  })).filter(g => g.models.length > 0 && registeredProviders.has(g.key));
 
   const bestResult = results.length > 0
     ? results.reduce<ModelResult | null>((b, r) =>
@@ -303,7 +307,11 @@ export default function ComparePage() {
           <p className="text-[11px] font-bold uppercase tracking-[0.15em] mb-4 text-muted-foreground/60">Target Models</p>
 
           {byProvider.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground italic">Fetching models…</p>
+            <p className="text-[13px] text-muted-foreground italic">
+              {registeredProviders.size === 0
+                ? "No provider keys registered. Add keys in Settings → Provider Keys."
+                : "Fetching models…"}
+            </p>
           ) : (
             <div className="space-y-6">
               {byProvider.map(({ key, label, models: groupModels }) => (

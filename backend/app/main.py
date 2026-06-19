@@ -10,8 +10,6 @@ from app.middleware.rate_limit import RateLimitMiddleware
 from app.routes.health import router as health_router
 from app.routes.sdk import router as sdk_router
 from app.routes.dashboard import router as dashboard_router
-from app.routes.webhooks.stripe import router as stripe_router
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,14 +25,23 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Lexio Backend", version="0.1.0", lifespan=lifespan)
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://lexio.studio",
+        "https://www.lexio.studio",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "x-api-key", "x-org-id", "x-lexio-sdk-version"],
+)
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(RateLimitMiddleware)
 
 app.include_router(health_router)
 app.include_router(sdk_router)
 app.include_router(dashboard_router)
-app.include_router(stripe_router)
 
 
 @app.exception_handler(Exception)

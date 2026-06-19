@@ -2,14 +2,14 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Search, Menu } from "lucide-react";
+import { Plus, Search, Menu } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 const LABELS: Record<string, string> = {
   dashboard:  "Dashboard",
   prompts:    "Prompts",
   compare:    "Compare",
-  usage:      "Usage",
+  usage:      "Analytics",
   "api-keys": "API Keys",
   webhooks:   "Webhooks",
   team:       "Team",
@@ -42,7 +42,7 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
 
   return (
     <header
-      className="h-12 flex items-center justify-between px-3 sm:px-6 flex-shrink-0 border-b"
+      className="h-[54px] flex items-center justify-between px-3 sm:px-7 flex-shrink-0 border-b"
       style={{ background: "var(--sidebar)", borderColor: "var(--sidebar-border)" }}
     >
       {/* Left: hamburger (mobile) + breadcrumb */}
@@ -56,7 +56,7 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
           <Menu className="w-4 h-4" />
         </button>
 
-        <nav className="flex items-center gap-1.5 text-[12px] min-w-0 overflow-hidden">
+        <nav className="flex items-center gap-1.5 text-[12px] min-w-0 overflow-hidden font-mono">
           {crumbs.map((c, i) => (
             <span key={c.href} className="flex items-center gap-1.5 flex-shrink-0">
               {i > 0 && <span style={{ color: "var(--text-subtle)" }}>/</span>}
@@ -76,8 +76,8 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
       <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
         <button
           onClick={openPalette}
-          className="hidden sm:flex items-center gap-2 px-3 h-7 rounded-md text-[11px] border transition-colors hover:bg-sidebar-accent"
-          style={{ background: "var(--layer-low)", borderColor: "var(--panel-border)", color: "var(--text-soft)" }}
+          className="hidden sm:flex items-center gap-2 px-3 h-8 rounded-[7px] text-[11px] border transition-colors hover:bg-sidebar-accent"
+          style={{ background: "var(--layer-base)", borderColor: "var(--panel-border)", color: "var(--text-soft)" }}
         >
           <Search className="w-3 h-3" />
           <span>Search</span>
@@ -96,16 +96,17 @@ export function TopBar({ userInitials, userEmail, onMenuToggle }: TopBarProps) {
 
         <Link
           href="/app/compare"
-          className="flex items-center gap-1.5 h-7 px-3 rounded-md text-[12px] font-medium text-white transition-opacity hover:opacity-90"
-          style={{ background: "linear-gradient(135deg, #7c3aed, #6d28d9)" }}
+          className="flex items-center gap-1.5 h-8 px-3 rounded-[7px] text-[12px] font-bold transition-opacity hover:opacity-90"
+          style={{ background: "#00d4a8", color: "#0b0e14" }}
         >
-          Deploy
+          <Plus className="w-3.5 h-3.5" />
+          New
         </Link>
 
         <Avatar className="w-7 h-7 cursor-pointer">
           <AvatarFallback
             className="text-[10px] font-semibold"
-            style={{ background: "rgba(139,92,246,0.15)", color: "#8b5cf6" }}
+            style={{ background: "rgba(0,212,168,0.12)", color: "#00d4a8" }}
             title={userEmail}
           >
             {userInitials}

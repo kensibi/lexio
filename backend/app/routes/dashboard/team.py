@@ -46,12 +46,18 @@ async def invite_member(
 ):
     s = get_settings()
     admin_client = create_client(s.SUPABASE_URL, s.SUPABASE_SERVICE_ROLE_KEY)
-    resp = admin_client.auth.admin.invite_user_by_email(
-        body.email,
-        options={"data": {"invited_to_org": ctx.org_id, "invited_role": body.role}},
-    )
-    if hasattr(resp, "error") and resp.error:
-        raise HTTPException(status_code=500, detail=str(resp.error))
+    try:
+        resp = admin_client.auth.admin.invite_user_by_email(
+            body.email,
+            options={"data": {"invited_to_org": ctx.org_id, "invited_role": body.role}},
+        )
+        if hasattr(resp, "error") and resp.error:
+            raise HTTPException(status_code=500, detail=str(resp.error))
+    except Exception as e:
+        msg = str(e).lower()
+        if "already been registered" in msg or "already registered" in msg:
+            raise HTTPException(status_code=409, detail="A user with this email is already registered")
+        raise HTTPException(status_code=500, detail=str(e))
     return {"invited": True, "email": body.email}
 
 

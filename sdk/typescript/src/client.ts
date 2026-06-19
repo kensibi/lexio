@@ -22,7 +22,7 @@ import type {
   WaitForResultOptions,
 } from './types.js';
 
-const DEFAULT_BASE_URL = 'https://app.lexio.studio/functions/v1';
+const DEFAULT_BASE_URL = 'https://api.lexio.studio';
 const DEFAULT_CACHE_MAX_AGE = 300;
 const DEFAULT_ENTITLEMENT_TTL_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -135,22 +135,16 @@ export class LexioClient {
 
     const raw = await this.request<{
       plan: string;
-      org_id: string;
-      team_id: string | null;
-      byok_enabled: boolean;
+      used_tokens: number;
+      limit_tokens: number;
       remaining_tokens: number;
-      reset_at: string;
-      concurrent_comparisons_allowed: number;
-    }>('GET', '/get-entitlement');
+    }>('GET', '/sdk/quotas');
 
     const result: EntitlementStatus = {
-      plan: raw.plan as EntitlementStatus['plan'],
-      orgId: raw.org_id,
-      teamId: raw.team_id,
-      byokEnabled: raw.byok_enabled ?? false,
+      plan: raw.plan,
+      usedTokens: raw.used_tokens ?? 0,
+      limitTokens: raw.limit_tokens ?? 0,
       remainingTokens: raw.remaining_tokens ?? 0,
-      resetAt: raw.reset_at,
-      concurrentComparisonsAllowed: raw.concurrent_comparisons_allowed ?? 1,
     };
 
     this.cachedEntitlement = result;
@@ -189,26 +183,25 @@ export class LexioClient {
 
     const raw = await this.request<{
       slug: string;
-      version: number;
-      tag: string | null;
-      system_prompt: string | null;
-      user_prompt_template: string;
-      variables: Record<string, { required?: boolean }>;
-      model_hint: string | null;
-    }>('GET', '/sdk-fetch-prompt', undefined, params);
+      version_number: number;
+      label: string | null;
+      template: string;
+      variable_schema: Record<string, { required?: boolean }> | null;
+      system_prompt?: string | null;
+    }>('GET', '/sdk/prompts', undefined, params);
 
     const result: PromptResult = {
       slug: raw.slug,
-      version: raw.version,
-      tag: raw.tag,
-      text: raw.user_prompt_template ?? '', // Store raw template in cache
-      modelHints: raw.model_hint ? [raw.model_hint] : [],
+      version: raw.version_number,
+      tag: raw.label,
+      text: raw.template ?? '',
+      modelHints: [],
       cachedAt: null,
-      _variablesSchema: raw.variables, // Internal field for interpolation validation
+      _variablesSchema: raw.variable_schema ?? {},
     };
 
     if (this.cache) {
-      this.cache.set(slug, raw.tag, raw.version, result);
+      this.cache.set(slug, raw.label, raw.version_number, result);
     }
 
     return result;
@@ -271,7 +264,7 @@ export class LexioClient {
         error_message: string | null;
         invocation_source: string;
       }>;
-    }>('POST', '/run-tests', body);
+    }>('POST', '/sdk/tests', body);
 
     return {
       runId: raw.run_id,
@@ -312,7 +305,7 @@ export class LexioClient {
         error_message: string | null;
         invocation_source: string;
       }>;
-    }>('GET', '/sdk-get-result', undefined, { run_id: runId });
+    }>('GET', `/sdk/tests/${runId}`);
 
     return {
       runId: raw.run_id,
@@ -356,9 +349,9 @@ export class LexioClient {
     variableValues: Record<string, string>,
     modelIds: string[],
   ): Promise<ComparisonResponse> {
-    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/submit-comparison', {
+    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/sdk/comparisons', {
       prompt_version_id: promptVersionId,
-      variable_values: variableValues,
+      variables: variableValues,
       model_ids: modelIds,
     });
     return { comparisonId: raw.comparison_id, status: raw.status };
@@ -371,7 +364,7 @@ export class LexioClient {
     if (options.pageSize !== undefined) params.page_size = String(options.pageSize);
 
     const raw = await this.request<{
-      prompts: Array<{
+      data: Array<{
         slug: string;
         name?: string;
         description?: string;
@@ -382,10 +375,10 @@ export class LexioClient {
       total: number;
       page: number;
       page_size: number;
-    }>('GET', '/sdk-list-prompts', undefined, params);
+    }>('GET', '/sdk/prompts', undefined, params);
 
     return {
-      data: (raw.prompts ?? []).map((p) => ({
+      data: (raw.data ?? []).map((p) => ({
         slug: p.slug,
         latestVersion: p.latest_version?.version_number ?? 0,
         tags: p.tags ?? [],
@@ -401,8 +394,8 @@ export class LexioClient {
   async listComparisons(promptSlug?: string, limit = 20): Promise<unknown[]> {
     const params: Record<string, string> = { limit: String(limit) };
     if (promptSlug) params.prompt_slug = promptSlug;
-    const raw = await this.request<{ comparisons: unknown[] }>('GET', '/sdk-list-comparisons', undefined, params);
-    return raw.comparisons ?? [];
+    const raw = await this.request<{ data: unknown[] }>('GET', '/sdk/comparisons', undefined, params);
+    return raw.data ?? [];
   }
 
   async getQuotaStatus(): Promise<EntitlementStatus> {

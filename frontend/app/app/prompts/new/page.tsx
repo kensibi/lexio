@@ -68,14 +68,15 @@ export default function NewPromptPage() {
         tags: tags.length ? tags : [],
       });
 
-      const variableSchema = Object.fromEntries(
-        variables.map(v => [v.name, { type: v.type, required: v.required, default_value: v.default_value }])
-      );
-
       await callFunction(`dashboard/prompts/${prompt.id}/versions`, {
         system_prompt: systemPrompt || null,
         user_prompt_template: userPrompt,
-        variable_schema: variableSchema,
+        variable_definitions: variables.map(v => ({
+          name: v.name,
+          type: v.type,
+          required: v.required,
+          default_value: v.default_value,
+        })),
         label: "draft",
       });
 

@@ -1,7 +1,6 @@
 from arq import cron
 from arq.connections import RedisSettings
 
-from app.jobs.billing import cleanup_retention, reconcile_billing
 from app.jobs.cache import bust_rate_limit_cache, refresh_model_configs, refresh_rate_limit_cache
 from app.jobs.deliver_webhook import deliver_webhook
 from app.jobs.run_comparison import run_comparison
@@ -19,8 +18,6 @@ class WorkerSettings:
     ]
     cron_jobs = [
         cron(refresh_model_configs, hour={0, 6, 12, 18}),  # 4x daily
-        cron(reconcile_billing, minute={0}),                # hourly
-        cron(cleanup_retention, hour={2}, minute={0}),      # 2am daily
     ]
     redis_settings = RedisSettings.from_dsn(get_settings().REDIS_URL)
     max_jobs = 10

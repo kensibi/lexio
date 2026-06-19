@@ -23,6 +23,7 @@ def _mock_rpc(return_data=None):
     mock = MagicMock()
     execute_result = MagicMock()
     execute_result.data = return_data
+    mock.schema.return_value = mock
     mock.rpc.return_value = mock
     mock.execute.return_value = execute_result
     return mock
@@ -132,7 +133,7 @@ def test_generate_api_key_returns_raw_key_once():
 
     mock_db = MagicMock()
     execute_result = MagicMock()
-    execute_result.data = key_row
+    execute_result.data = [key_row]
     mock_db.schema.return_value = mock_db
     mock_db.from_.return_value = mock_db
     mock_db.select.return_value = mock_db

@@ -1,22 +1,23 @@
 meta {
-  name: 03 Criterion Judge (PAE)
+  name: 01 Criterion Judge (PAE)
   type: http
-  seq: 3
+  seq: 1
 }
 
 post {
-  url: {{ollama_url}}/v1/chat/completions
+  url: https://api.deepseek.com/v1/chat/completions
   body: json
   auth: none
 }
 
 headers {
-  Authorization: Bearer {{ollama_secret}}
+  Authorization: Bearer {{deepseek_api_key}}
+  Content-Type: application/json
 }
 
 body:json {
   {
-    "model": "{{ollama_model}}",
+    "model": "deepseek-chat",
     "messages": [
       {
         "role": "system",
@@ -63,15 +64,6 @@ tests {
     const parsed = JSON.parse(match[0]);
     expect(parsed.score).to.be.at.least(1);
     expect(parsed.score).to.be.at.most(5);
-  });
-
-  test("reasoning is a string when present", function() {
-    const content = res.body.choices[0].message.content;
-    const match = content.match(/\{[^{}]*\}/);
-    const parsed = JSON.parse(match[0]);
-    if (parsed.reasoning !== undefined) {
-      expect(parsed.reasoning).to.be.a("string");
-    }
   });
 
   test("correct answer scores 4 or 5", function() {

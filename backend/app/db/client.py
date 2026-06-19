@@ -10,6 +10,6 @@ def get_service_client(settings: Settings) -> AsyncClient:
 def get_user_client(jwt_token: str, settings: Settings) -> AsyncClient:
     return create_client(
         settings.SUPABASE_URL,
-        settings.SUPABASE_ANON_KEY,
+        settings.SUPABASE_PUBLISHABLE_KEY,
         options=ClientOptions(headers={"Authorization": f"Bearer {jwt_token}"}),
     )

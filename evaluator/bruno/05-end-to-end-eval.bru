@@ -1,27 +1,26 @@
 meta {
-  name: 07 End-to-End Eval (Lexio prompt → Ollama judge)
+  name: 05 End-to-End Eval (Lexio prompt → DeepSeek judge)
   type: http
-  seq: 7
+  seq: 5
 }
 
 post {
-  url: {{ollama_url}}/v1/chat/completions
+  url: https://api.deepseek.com/v1/chat/completions
   body: json
   auth: none
 }
 
 headers {
-  Authorization: Bearer {{ollama_secret}}
+  Authorization: Bearer {{deepseek_api_key}}
+  Content-Type: application/json
 }
 
 script:pre-request {
-  // Uses the judge system prompt fetched in request 06.
-  // If not set, falls back to the hardcoded prompt.
   const systemPrompt = bru.getVar("judge_system_prompt") ||
     'You are an impartial evaluator scoring a language model output on a single criterion.\nFirst write exactly two sentences explaining your reasoning. Then output a JSON object on the final line.\nReturn the JSON object last, with no text after it.\n\nRequired JSON format:\n{"score": <integer 1-5>, "max": 5, "reasoning": "<your two sentences combined into one>"}';
 
   req.setBody({
-    model: bru.getEnvVar("ollama_model"),
+    model: "deepseek-chat",
     messages: [
       { role: "system", content: systemPrompt },
       {
@@ -58,7 +57,7 @@ tests {
     expect(parsed.score).to.be.at.least(3);
   });
 
-  test("model used matches env", function() {
-    expect(res.body.model).to.include("phi3.5");
+  test("model is a deepseek model", function() {
+    expect(res.body.model).to.include("deepseek");
   });
 }
