@@ -1,0 +1,70 @@
+meta {
+  name: SDK - Cleanup Perf Test Prompts
+  type: http
+  seq: 13
+}
+
+delete {
+  url: {{base_url}}/sdk/prompts/placeholder
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+script:pre-request {
+  // Deletes all prompts created by script 11.
+  // Safe to run multiple times — 404s on already-deleted prompts are skipped.
+
+  const axios = require("axios");
+
+  const baseUrl     = bru.getEnvVar("base_url");
+  const apiKey      = bru.getEnvVar("sdk_api_key");
+  const promptsJson = bru.getVar("created_prompts_json");
+
+  const headers = { "x-api-key": apiKey };
+
+  if (!promptsJson) {
+    console.log("No created_prompts_json var found — nothing to clean up.");
+    bru.setVar("cleanup_deleted", "0");
+    return;
+  }
+
+  const prompts = JSON.parse(promptsJson);
+  console.log(`=== CLEANUP: deleting ${prompts.length} prompts ===\n`);
+
+  let deleted = 0;
+  let skipped = 0;
+
+  for (const p of prompts) {
+    const res = await axios.delete(
+      `${baseUrl}/sdk/prompts/${p.promptId}`,
+      { headers, validateStatus: () => true }
+    );
+
+    if (res.status === 200) {
+      deleted++;
+      console.log(`  ✓ deleted  ${p.slug}  (${p.promptId})`);
+    } else if (res.status === 404) {
+      skipped++;
+      console.log(`  – skipped  ${p.slug}  (already deleted)`);
+    } else {
+      console.log(`  ✗ failed   ${p.slug}  HTTP ${res.status}  ${JSON.stringify(res.data)}`);
+    }
+  }
+
+  bru.setVar("cleanup_deleted", String(deleted));
+  bru.setVar("cleanup_skipped", String(skipped));
+
+  console.log(`\nDeleted: ${deleted}  Skipped: ${skipped}`);
+}
+
+tests {
+  test("cleanup ran", function() {
+    const deleted = parseInt(bru.getVar("cleanup_deleted") || "0");
+    const skipped = parseInt(bru.getVar("cleanup_skipped") || "0");
+    expect(deleted + skipped).to.be.greaterThan(0);
+  });
+}

@@ -1,0 +1,144 @@
+meta {
+  name: SDK - Create 50 Prompts (Batch)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/sdk/prompts
+  body: json
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "slug": "perf-test-prompt-01",
+    "name": "Perf Test Prompt 01",
+    "description": "Load test prompt",
+    "tags": ["perf-test"]
+  }
+}
+
+script:pre-request {
+  // Creates 50 prompts sequentially and stores their IDs + slugs for later use.
+  // Uses the bruno axios instance available in pre-request scripts.
+
+  const axios = require("axios");
+
+  const baseUrl = bru.getEnvVar("base_url");
+  const apiKey  = bru.getEnvVar("sdk_api_key");
+
+  const headers = {
+    "x-api-key": apiKey,
+    "Content-Type": "application/json",
+  };
+
+  const createdPrompts = [];   // [{ promptId, slug, versionId }]
+  const errors = [];
+
+  console.log("=== CREATE PHASE: 50 prompts ===");
+
+  for (let i = 1; i <= 50; i++) {
+    const slug = `perf-test-prompt-${String(i).padStart(2, "0")}`;
+    const t0 = Date.now();
+
+    try {
+      // Create prompt
+      const createRes = await axios.post(
+        `${baseUrl}/sdk/prompts`,
+        {
+          slug,
+          name: `Perf Test Prompt ${String(i).padStart(2, "0")}`,
+          description: `Automated load-test prompt ${i}`,
+          tags: ["perf-test"],
+        },
+        { headers, validateStatus: () => true }
+      );
+
+      if (createRes.status !== 201) {
+        errors.push(`CREATE ${slug}: HTTP ${createRes.status} — ${JSON.stringify(createRes.data)}`);
+        continue;
+      }
+
+      const promptId = createRes.data.id;
+
+      // Create a stable version
+      const versionRes = await axios.post(
+        `${baseUrl}/sdk/prompts/${promptId}/versions`,
+        {
+          template: `You are a helpful assistant. Answer the query about {{topic}} clearly and concisely. Query: {{query}}`,
+          label: "stable",
+          variable_schema: {
+            topic: { type: "string", required: true },
+            query: { type: "string", required: true },
+          },
+        },
+        { headers, validateStatus: () => true }
+      );
+
+      if (versionRes.status !== 201) {
+        errors.push(`VERSION ${slug}: HTTP ${versionRes.status} — ${JSON.stringify(versionRes.data)}`);
+        continue;
+      }
+
+      // Create a draft version
+      const draftRes = await axios.post(
+        `${baseUrl}/sdk/prompts/${promptId}/versions`,
+        {
+          template: `[Draft v2] You are an expert assistant. Provide a detailed answer about {{topic}}. User question: {{query}}`,
+          label: "draft",
+          variable_schema: {
+            topic: { type: "string", required: true },
+            query: { type: "string", required: true },
+          },
+        },
+        { headers, validateStatus: () => true }
+      );
+
+      const elapsed = Date.now() - t0;
+      const versionId = versionRes.data.id;
+
+      createdPrompts.push({ promptId, slug, versionId, draftVersionId: draftRes.data?.id });
+      console.log(`  [${String(i).padStart(2, "0")}] ${slug}  prompt=${promptId}  version=${versionId}  ${elapsed}ms`);
+    } catch (err) {
+      errors.push(`${slug}: ${err.message}`);
+    }
+  }
+
+  // Store results for the read phase
+  bru.setVar("created_prompts_json", JSON.stringify(createdPrompts));
+  bru.setVar("create_error_count", errors.length);
+
+  console.log(`\nCreated: ${createdPrompts.length}/50`);
+  if (errors.length) {
+    console.log("Errors:");
+    errors.forEach(e => console.log("  " + e));
+  }
+
+  // Skip the actual HTTP request body — all work done above
+  bru.setVar("skip_request", "true");
+}
+
+script:post-response {
+  // Summary logged in pre-request; this is a no-op placeholder.
+  const created = JSON.parse(bru.getVar("created_prompts_json") || "[]");
+  console.log(`\nReady for read phase — ${created.length} prompts available.`);
+  console.log(`Prompt IDs stored in var: created_prompts_json`);
+}
+
+tests {
+  test("create phase ran", function() {
+    const created = JSON.parse(bru.getVar("created_prompts_json") || "[]");
+    expect(created.length).to.be.greaterThan(0);
+  });
+
+  test("no errors", function() {
+    const errCount = parseInt(bru.getVar("create_error_count") || "0");
+    expect(errCount).to.equal(0);
+  });
+}

@@ -1,0 +1,154 @@
+meta {
+  name: SDK - Read Prompts 100x (Timing Report)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{base_url}}/sdk/prompts?slug=perf-test-prompt-01
+  body: none
+  auth: none
+}
+
+headers {
+  x-api-key: {{sdk_api_key}}
+}
+
+script:pre-request {
+  // Reads all 50 created prompts twice (stable + draft label) = 100 reads.
+  // Logs per-request latency and prints a summary table.
+  // Requires script 11 to have run first (created_prompts_json var must be set).
+
+  const axios = require("axios");
+
+  const baseUrl  = bru.getEnvVar("base_url");
+  const apiKey   = bru.getEnvVar("sdk_api_key");
+  const promptsJson = bru.getVar("created_prompts_json");
+
+  const headers = { "x-api-key": apiKey };
+
+  if (!promptsJson) {
+    console.log("ERROR: created_prompts_json is not set. Run script 11 first.");
+    bru.setVar("read_results_json", "[]");
+    return;
+  }
+
+  const prompts = JSON.parse(promptsJson);
+
+  // Build 100 read tasks: each prompt × [stable, draft]
+  const tasks = [];
+  for (const p of prompts) {
+    tasks.push({ slug: p.slug, label: "stable" });
+    tasks.push({ slug: p.slug, label: "draft"  });
+  }
+
+  console.log(`=== READ PHASE: ${tasks.length} requests (${prompts.length} prompts × 2 labels) ===\n`);
+
+  const results = [];   // { slug, label, status, latencyMs, cached, error }
+  const COL = 30;
+
+  for (let i = 0; i < tasks.length; i++) {
+    const { slug, label } = tasks[i];
+    const t0 = Date.now();
+    let status = 0;
+    let cached = false;
+    let error  = null;
+
+    try {
+      const res = await axios.get(
+        `${baseUrl}/sdk/prompts?slug=${encodeURIComponent(slug)}&label=${encodeURIComponent(label)}`,
+        { headers, validateStatus: () => true }
+      );
+      status = res.status;
+      // x-cache header presence indicates a CDN/cache hit if present
+      cached = !!(res.headers["x-cache"] && res.headers["x-cache"].toLowerCase().includes("hit"));
+    } catch (err) {
+      error = err.message;
+    }
+
+    const latencyMs = Date.now() - t0;
+    results.push({ slug, label, status, latencyMs, cached, error });
+
+    const num    = String(i + 1).padStart(3);
+    const sLabel = `${slug}:${label}`.padEnd(COL);
+    const hit    = cached ? " [cache-hit]" : "";
+    const err    = error  ? ` ERR: ${error}` : "";
+    console.log(`  [${num}] ${sLabel}  ${latencyMs}ms  HTTP ${status}${hit}${err}`);
+  }
+
+  bru.setVar("read_results_json", JSON.stringify(results));
+
+  // ── Summary ──────────────────────────────────────────────────────────────
+  const ok      = results.filter(r => r.status === 200);
+  const failed  = results.filter(r => r.status !== 200 || r.error);
+  const latencies = ok.map(r => r.latencyMs).sort((a, b) => a - b);
+
+  const sum  = latencies.reduce((a, b) => a + b, 0);
+  const avg  = latencies.length ? Math.round(sum / latencies.length) : 0;
+  const p50  = latencies[Math.floor(latencies.length * 0.50)] ?? 0;
+  const p90  = latencies[Math.floor(latencies.length * 0.90)] ?? 0;
+  const p99  = latencies[Math.floor(latencies.length * 0.99)] ?? 0;
+  const min  = latencies[0] ?? 0;
+  const max  = latencies[latencies.length - 1] ?? 0;
+
+  console.log("\n╔══════════════════════════════════════════╗");
+  console.log("║          READ PHASE LATENCY REPORT       ║");
+  console.log("╠══════════════════════════════════════════╣");
+  console.log(`║  Total requests : ${String(results.length).padEnd(22)}║`);
+  console.log(`║  Successful     : ${String(ok.length).padEnd(22)}║`);
+  console.log(`║  Failed         : ${String(failed.length).padEnd(22)}║`);
+  console.log("╠══════════════════════════════════════════╣");
+  console.log(`║  Min latency    : ${String(min + "ms").padEnd(22)}║`);
+  console.log(`║  Avg latency    : ${String(avg + "ms").padEnd(22)}║`);
+  console.log(`║  p50 latency    : ${String(p50 + "ms").padEnd(22)}║`);
+  console.log(`║  p90 latency    : ${String(p90 + "ms").padEnd(22)}║`);
+  console.log(`║  p99 latency    : ${String(p99 + "ms").padEnd(22)}║`);
+  console.log(`║  Max latency    : ${String(max + "ms").padEnd(22)}║`);
+  console.log("╚══════════════════════════════════════════╝");
+
+  if (failed.length) {
+    console.log("\nFailed requests:");
+    failed.forEach(r => {
+      console.log(`  ${r.slug}:${r.label}  HTTP ${r.status}  ${r.error || ""}`);
+    });
+  }
+
+  // Slowest 5
+  const slowest = [...results].sort((a, b) => b.latencyMs - a.latencyMs).slice(0, 5);
+  console.log("\nSlowest 5 requests:");
+  slowest.forEach((r, i) => {
+    console.log(`  ${i + 1}. ${r.slug}:${r.label}  ${r.latencyMs}ms  HTTP ${r.status}`);
+  });
+}
+
+script:post-response {
+  // The real work is done above; this just confirms the var is set.
+  const results = JSON.parse(bru.getVar("read_results_json") || "[]");
+  console.log(`\nread_results_json contains ${results.length} records.`);
+}
+
+tests {
+  test("100 reads executed", function() {
+    const results = JSON.parse(bru.getVar("read_results_json") || "[]");
+    expect(results.length).to.equal(100);
+  });
+
+  test("all reads returned 200", function() {
+    const results = JSON.parse(bru.getVar("read_results_json") || "[]");
+    const failed = results.filter(r => r.status !== 200);
+    expect(failed.length).to.equal(0);
+  });
+
+  test("p90 latency under 500ms", function() {
+    const results = JSON.parse(bru.getVar("read_results_json") || "[]");
+    const latencies = results.map(r => r.latencyMs).sort((a, b) => a - b);
+    const p90 = latencies[Math.floor(latencies.length * 0.90)] ?? 0;
+    expect(p90).to.be.below(500);
+  });
+
+  test("no request exceeded 2000ms", function() {
+    const results = JSON.parse(bru.getVar("read_results_json") || "[]");
+    const over = results.filter(r => r.latencyMs > 2000);
+    expect(over.length).to.equal(0);
+  });
+}
