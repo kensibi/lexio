@@ -1,13 +1,12 @@
 """SDK route: prompt and version management via API key or JWT."""
 from __future__ import annotations
 
-import time
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.auth.dependencies import _service_client, get_any_context
+from app.auth.dependencies import _service_client, _user_client, get_any_context
 from app.models.auth import ApiKeyContext, UserContext
 
 router = APIRouter()
@@ -48,6 +47,8 @@ async def sdk_create_prompt(
 ):
     _require_write(ctx)
     db = _service_client()
+    # created_by is nullable — API-key callers have no user UUID
+    created_by = ctx.user_id if isinstance(ctx, UserContext) else None
     result = (
         db.schema("private")
         .from_("prompts")
@@ -57,6 +58,7 @@ async def sdk_create_prompt(
             "name": body.name,
             "description": body.description,
             "tags": body.tags,
+            "created_by": created_by,
         })
         .execute()
     )
@@ -76,7 +78,7 @@ async def sdk_update_prompt(
     db = _service_client()
     check = (
         db.schema("private").from_("prompts")
-        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id)).is_("deleted_at", "null")
         .maybe_single().execute()
     )
     if not check.data:
@@ -102,7 +104,7 @@ async def sdk_delete_prompt(
     db = _service_client()
     check = (
         db.schema("private").from_("prompts")
-        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id)).is_("deleted_at", "null")
         .maybe_single().execute()
     )
     if not check.data:
@@ -145,7 +147,7 @@ async def sdk_create_version(
     db = _service_client()
     check = (
         db.schema("private").from_("prompts")
-        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id)).is_("deleted_at", "null")
         .maybe_single().execute()
     )
     if not check.data:
@@ -155,13 +157,28 @@ async def sdk_create_version(
         .select("id", count="exact").eq("prompt_id", prompt_id).execute()
     )
     next_version = (count_res.count or 0) + 1
-    result = db.schema("private").rpc("create_prompt_version_with_vault", {
-        "p_prompt_id": prompt_id,
-        "p_version_number": next_version,
-        "p_label": body.label,
-        "p_template_text": body.template,
-        "p_variable_schema": body.variable_schema or {},
-    }).execute()
+
+    if isinstance(ctx, UserContext):
+        # JWT path: use the existing user-auth RPC (auth.uid() is set)
+        result = _user_client(ctx.jwt_token).schema("private").rpc("create_prompt_version_with_vault", {
+            "p_prompt_id": prompt_id,
+            "p_version_number": next_version,
+            "p_label": body.label,
+            "p_template_text": body.template,
+            "p_variable_schema": body.variable_schema or {},
+        }).execute()
+    else:
+        # API-key path: use service-role RPC that accepts explicit org_id
+        result = db.schema("private").rpc("create_prompt_version_with_vault_service", {
+            "p_prompt_id": prompt_id,
+            "p_version_number": next_version,
+            "p_label": body.label,
+            "p_template_text": body.template,
+            "p_variable_schema": body.variable_schema or {},
+            "p_org_id": str(ctx.org_id),
+            "p_api_key_id": str(ctx.api_key_id),
+        }).execute()
+
     rows = result.data or []
     version_id = rows[0]["id"] if rows else None
     return {"id": version_id}
@@ -176,9 +193,13 @@ async def sdk_update_version(
 ):
     _require_write(ctx)
     db = _service_client()
+    # Join via prompts to enforce tenant isolation
     check = (
         db.schema("private").from_("prompt_versions")
-        .select("id").eq("id", version_id).eq("prompt_id", prompt_id)
+        .select("id, prompts!inner(organisation_id)")
+        .eq("id", version_id)
+        .eq("prompt_id", prompt_id)
+        .eq("prompts.organisation_id", str(ctx.org_id))
         .maybe_single().execute()
     )
     if not check.data:
@@ -195,9 +216,13 @@ async def sdk_delete_version(
 ):
     _require_write(ctx)
     db = _service_client()
+    # Join via prompts to enforce tenant isolation
     check = (
         db.schema("private").from_("prompt_versions")
-        .select("id").eq("id", version_id).eq("prompt_id", prompt_id)
+        .select("id, prompts!inner(organisation_id)")
+        .eq("id", version_id)
+        .eq("prompt_id", prompt_id)
+        .eq("prompts.organisation_id", str(ctx.org_id))
         .maybe_single().execute()
     )
     if not check.data:

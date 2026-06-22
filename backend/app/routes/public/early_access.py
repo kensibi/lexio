@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, EmailStr
+import re
+
+from pydantic import BaseModel, field_validator
 
 from app.auth.dependencies import _service_client
 
@@ -11,10 +13,17 @@ router = APIRouter()
 
 
 class EarlyAccessBody(BaseModel):
-    email: EmailStr
+    email: str
     name: str
     company: str | None = None
     use_case: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", v):
+            raise ValueError("Invalid email address")
+        return v.lower().strip()
 
 
 @router.post("/early-access")
