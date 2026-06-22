@@ -89,6 +89,63 @@ export interface ListComparisonsOptions {
   limit?: number;
 }
 
+// Prompt management
+export interface CreatePromptOptions {
+  slug: string;
+  name: string;
+  description?: string;
+  tags?: string[];
+}
+
+export interface UpdatePromptOptions {
+  name?: string;
+  description?: string;
+  tags?: string[];
+}
+
+export interface CreateVersionOptions {
+  template: string;
+  label?: string;
+  variableSchema?: Record<string, { type: string; required?: boolean; default_value?: string | null }>;
+}
+
+export interface UpdateVersionOptions {
+  label: string;
+}
+
+export interface VersionSummary {
+  versionId: string;
+  versionNumber: number;
+  label: string;
+  isStable: boolean;
+  createdAt: string;
+}
+
+// Analytics
+export interface InvocationRecord {
+  id: string;
+  slug: string | null;
+  label: string | null;
+  latencyMs: number | null;
+  statusCode: number;
+  createdAt: string;
+}
+
+export interface ListInvocationsOptions {
+  page?: number;
+  pageSize?: number;
+  slug?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface InvocationsPage {
+  data: InvocationRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface QuotaStatus {
   plan: string;
   tokensUsedThisMonth: number;

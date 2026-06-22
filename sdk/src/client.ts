@@ -8,14 +8,21 @@ import { interpolate } from './interpolate.js';
 import type {
   ComparisonResponse,
   ComparisonSummary,
+  CreatePromptOptions,
+  CreateVersionOptions,
+  InvocationsPage,
   LexioClientOptions,
   ListComparisonsOptions,
+  ListInvocationsOptions,
   ListPromptsOptions,
   PromptResponse,
   PromptSummary,
   QuotaStatus,
   RawPromptData,
   SubmitComparisonOptions,
+  UpdatePromptOptions,
+  UpdateVersionOptions,
+  VersionSummary,
 } from './types.js';
 
 const DEFAULT_BASE_URL = 'https://api.lexio.studio';
@@ -249,6 +256,123 @@ export class LexioClient {
       completedAt: c.completed_at,
       results: [],
     }));
+  }
+
+  /** Create a new prompt. Requires write scope. */
+  async createPrompt(options: CreatePromptOptions): Promise<{ promptId: string }> {
+    const res = await this.fetchWithRetry('/sdk/prompts', {
+      method: 'POST',
+      body: JSON.stringify({ slug: options.slug, name: options.name, description: options.description, tags: options.tags }),
+    });
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    const data = (await res.json()) as { id: string };
+    return { promptId: data.id };
+  }
+
+  /** Update prompt metadata. Requires write scope. */
+  async updatePrompt(promptId: string, options: UpdatePromptOptions): Promise<{ updated: boolean }> {
+    const res = await this.fetchWithRetry(`/sdk/prompts/${promptId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(options),
+    });
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    return { updated: true };
+  }
+
+  /** Soft-delete a prompt. Requires write scope. */
+  async deletePrompt(promptId: string): Promise<{ deleted: boolean }> {
+    const res = await this.fetchWithRetry(`/sdk/prompts/${promptId}`, { method: 'DELETE' });
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    this.promptCache?.clear();
+    return { deleted: true };
+  }
+
+  /** List versions for a prompt. */
+  async listVersions(promptId: string): Promise<VersionSummary[]> {
+    const res = await this.fetchWithRetry(`/sdk/prompts/${promptId}/versions`);
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    const data = (await res.json()) as { data: Array<{ id: string; version_number: number; label: string; is_stable: boolean; created_at: string }> };
+    return data.data.map(v => ({ versionId: v.id, versionNumber: v.version_number, label: v.label, isStable: v.is_stable, createdAt: v.created_at }));
+  }
+
+  /** Create a new version for a prompt. Requires write scope. */
+  async createVersion(promptId: string, options: CreateVersionOptions): Promise<{ versionId: string }> {
+    const res = await this.fetchWithRetry(`/sdk/prompts/${promptId}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ template: options.template, label: options.label, variable_schema: options.variableSchema }),
+    });
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    const data = (await res.json()) as { id: string };
+    return { versionId: data.id };
+  }
+
+  /** Update a version's label. Requires write scope. */
+  async updateVersion(promptId: string, versionId: string, options: UpdateVersionOptions): Promise<{ updated: boolean }> {
+    const res = await this.fetchWithRetry(`/sdk/prompts/${promptId}/versions/${versionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ label: options.label }),
+    });
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    return { updated: true };
+  }
+
+  /** Delete a prompt version. Requires write scope. */
+  async deleteVersion(promptId: string, versionId: string): Promise<{ deleted: boolean }> {
+    const res = await this.fetchWithRetry(`/sdk/prompts/${promptId}/versions/${versionId}`, { method: 'DELETE' });
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    return { deleted: true };
+  }
+
+  /** List API invocation records with pagination. */
+  async listInvocations(options: ListInvocationsOptions = {}): Promise<InvocationsPage> {
+    const params = new URLSearchParams();
+    if (options.page != null) params.set('page', String(options.page));
+    if (options.pageSize != null) params.set('page_size', String(options.pageSize));
+    if (options.slug) params.set('slug', options.slug);
+    if (options.from) params.set('from_ts', options.from);
+    if (options.to) params.set('to_ts', options.to);
+    const query = params.toString();
+    const res = await this.fetchWithRetry(`/sdk/analytics/invocations${query ? `?${query}` : ''}`);
+    if (res.status === 401) throw new LexioAuthenticationError();
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new LexioNetworkError(`Unexpected API error (${res.status}): ${body.error ?? res.statusText}`);
+    }
+    const data = (await res.json()) as { data: Array<{ id: string; slug: string | null; label: string | null; latency_ms: number | null; status_code: number; created_at: string }>; total: number; page: number; page_size: number };
+    return {
+      data: data.data.map(r => ({ id: r.id, slug: r.slug, label: r.label, latencyMs: r.latency_ms, statusCode: r.status_code, createdAt: r.created_at })),
+      total: data.total,
+      page: data.page,
+      pageSize: data.page_size,
+    };
   }
 
   /** Check your organisation's current token usage and API rate limit status. */

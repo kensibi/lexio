@@ -18,6 +18,14 @@ export type {
   ComparisonResultSummary,
   ListComparisonsOptions,
   QuotaStatus,
+  CreatePromptOptions,
+  UpdatePromptOptions,
+  CreateVersionOptions,
+  UpdateVersionOptions,
+  VersionSummary,
+  InvocationRecord,
+  ListInvocationsOptions,
+  InvocationsPage,
 } from './types.js';
 export { LexioRegressionClient } from './regression.js';
 export type {

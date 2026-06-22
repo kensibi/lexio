@@ -1,0 +1,206 @@
+"""SDK route: prompt and version management via API key or JWT."""
+from __future__ import annotations
+
+import time
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from app.auth.dependencies import _service_client, get_any_context
+from app.models.auth import ApiKeyContext, UserContext
+
+router = APIRouter()
+
+
+def _require_write(ctx: UserContext | ApiKeyContext) -> None:
+    if isinstance(ctx, ApiKeyContext) and "write" not in ctx.scopes:
+        raise HTTPException(status_code=403, detail="API key missing write scope")
+
+
+class CreatePromptBody(BaseModel):
+    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9\-_]{0,63}$')
+    name: str
+    description: str | None = None
+    tags: list[str] = []
+
+
+class UpdatePromptBody(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    tags: list[str] | None = None
+
+
+class CreateVersionBody(BaseModel):
+    template: str
+    label: str = "stable"
+    variable_schema: dict[str, Any] | None = None
+
+
+class UpdateVersionBody(BaseModel):
+    label: str
+
+
+@router.post("/prompts", status_code=201)
+async def sdk_create_prompt(
+    body: CreatePromptBody,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    _require_write(ctx)
+    db = _service_client()
+    result = (
+        db.schema("private")
+        .from_("prompts")
+        .insert({
+            "organisation_id": str(ctx.org_id),
+            "slug": body.slug,
+            "name": body.name,
+            "description": body.description,
+            "tags": body.tags,
+        })
+        .execute()
+    )
+    rows = result.data or []
+    if not rows:
+        raise HTTPException(status_code=500, detail="Failed to create prompt")
+    return {"id": rows[0]["id"]}
+
+
+@router.patch("/prompts/{prompt_id}")
+async def sdk_update_prompt(
+    prompt_id: str,
+    body: UpdatePromptBody,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    _require_write(ctx)
+    db = _service_client()
+    check = (
+        db.schema("private").from_("prompts")
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .maybe_single().execute()
+    )
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    updates: dict[str, Any] = {}
+    if body.name is not None:
+        updates["name"] = body.name
+    if body.description is not None:
+        updates["description"] = body.description
+    if body.tags is not None:
+        updates["tags"] = body.tags
+    if updates:
+        db.schema("private").from_("prompts").update(updates).eq("id", prompt_id).execute()
+    return {"updated": True}
+
+
+@router.delete("/prompts/{prompt_id}")
+async def sdk_delete_prompt(
+    prompt_id: str,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    _require_write(ctx)
+    db = _service_client()
+    check = (
+        db.schema("private").from_("prompts")
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .maybe_single().execute()
+    )
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    db.schema("private").from_("prompts").update({"deleted_at": "now()"}).eq("id", prompt_id).execute()
+    return {"deleted": True}
+
+
+@router.get("/prompts/{prompt_id}/versions")
+async def sdk_list_versions(
+    prompt_id: str,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    db = _service_client()
+    check = (
+        db.schema("private").from_("prompts")
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .maybe_single().execute()
+    )
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    result = (
+        db.schema("private")
+        .from_("prompt_versions_with_template")
+        .select("id, version_number, label, is_stable, created_at")
+        .eq("prompt_id", prompt_id)
+        .order("version_number", desc=True)
+        .execute()
+    )
+    return {"data": result.data or []}
+
+
+@router.post("/prompts/{prompt_id}/versions", status_code=201)
+async def sdk_create_version(
+    prompt_id: str,
+    body: CreateVersionBody,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    _require_write(ctx)
+    db = _service_client()
+    check = (
+        db.schema("private").from_("prompts")
+        .select("id").eq("id", prompt_id).eq("organisation_id", str(ctx.org_id))
+        .maybe_single().execute()
+    )
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    count_res = (
+        db.schema("private").from_("prompt_versions")
+        .select("id", count="exact").eq("prompt_id", prompt_id).execute()
+    )
+    next_version = (count_res.count or 0) + 1
+    result = db.schema("private").rpc("create_prompt_version_with_vault", {
+        "p_prompt_id": prompt_id,
+        "p_version_number": next_version,
+        "p_label": body.label,
+        "p_template_text": body.template,
+        "p_variable_schema": body.variable_schema or {},
+    }).execute()
+    rows = result.data or []
+    version_id = rows[0]["id"] if rows else None
+    return {"id": version_id}
+
+
+@router.patch("/prompts/{prompt_id}/versions/{version_id}")
+async def sdk_update_version(
+    prompt_id: str,
+    version_id: str,
+    body: UpdateVersionBody,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    _require_write(ctx)
+    db = _service_client()
+    check = (
+        db.schema("private").from_("prompt_versions")
+        .select("id").eq("id", version_id).eq("prompt_id", prompt_id)
+        .maybe_single().execute()
+    )
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Version not found")
+    db.schema("private").from_("prompt_versions").update({"label": body.label}).eq("id", version_id).execute()
+    return {"updated": True}
+
+
+@router.delete("/prompts/{prompt_id}/versions/{version_id}")
+async def sdk_delete_version(
+    prompt_id: str,
+    version_id: str,
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+):
+    _require_write(ctx)
+    db = _service_client()
+    check = (
+        db.schema("private").from_("prompt_versions")
+        .select("id").eq("id", version_id).eq("prompt_id", prompt_id)
+        .maybe_single().execute()
+    )
+    if not check.data:
+        raise HTTPException(status_code=404, detail="Version not found")
+    db.schema("private").from_("prompt_versions").delete().eq("id", version_id).execute()
+    return {"deleted": True}
