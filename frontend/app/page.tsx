@@ -46,6 +46,15 @@ const CODE = [
   { t: "plain", v: ",\n});" },
 ];
 
+const BG = "var(--background)";
+const CARD = "var(--layer-low)";
+const BORDER = "var(--panel-border)";
+const TEAL = "var(--primary)";
+const VIOLET = "var(--violet, #7c6fde)";
+const TEXT = "var(--foreground)";
+const MUTED = "var(--text-soft)";
+const SUBTLE = "var(--text-subtle)";
+
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [formState, setFormState] = useState<"idle" | "loading" | "success" | "error">("idle");
@@ -97,235 +106,251 @@ export default function LandingPage() {
     }
   };
 
+  const inputStyle: React.CSSProperties = {
+    width: "100%",
+    background: "#0d0d18",
+    border: `1px solid ${BORDER}`,
+    borderRadius: 8,
+    padding: "11px 14px",
+    fontSize: 14,
+    color: TEXT,
+    outline: "none",
+    boxSizing: "border-box",
+    fontFamily: "inherit",
+  };
+
   return (
-    <div style={{ background: "#111111", minHeight: "100vh", color: "#FAFAFA", fontFamily: "var(--font-sans, Inter, system-ui, sans-serif)" }}>
-      {/* Nav */}
-      <nav
+    <div
+      style={{
+        background: BG,
+        minHeight: "100vh",
+        color: TEXT,
+        fontFamily: "Inter, system-ui, sans-serif",
+        position: "relative",
+        overflow: "hidden",
+      }}
+    >
+      {/* Background orbs */}
+      <div
+        aria-hidden
         style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 50,
-          background: "#111111",
-          borderBottom: scrolled ? "1px solid #27272A" : "1px solid transparent",
-          transition: "border-color 0.2s",
+          position: "fixed",
+          inset: 0,
+          pointerEvents: "none",
+          zIndex: 0,
+          backgroundImage: `
+            radial-gradient(ellipse 60% 50% at 80% 10%, rgba(0,212,168,0.06) 0%, transparent 70%),
+            radial-gradient(ellipse 50% 50% at 10% 90%, rgba(124,111,222,0.06) 0%, transparent 70%),
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='1' cy='1' r='1' fill='rgba(255,255,255,0.03)'/%3E%3C/svg%3E")
+          `,
         }}
-      >
-        <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px", height: 60, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <LexioLogo size="md" />
-          <button
-            onClick={scrollToSignup}
-            style={{ background: "#F59E0B", color: "#000", fontWeight: 700, fontSize: 14, padding: "8px 20px", borderRadius: 8, border: "none", cursor: "pointer" }}
-          >
-            Request early access
-          </button>
-        </div>
-      </nav>
+      />
 
-      {/* Hero */}
-      <section style={{ minHeight: "calc(100vh - 60px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "80px 24px" }}>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(245,158,11,0.08)", border: "1px solid #F59E0B", borderRadius: 999, padding: "5px 14px", marginBottom: 36 }}>
-          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", display: "inline-block" }} />
-          <span style={{ color: "#F59E0B", fontSize: 11, fontWeight: 700, letterSpacing: "0.14em" }}>EARLY ACCESS</span>
-        </div>
-
-        <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.02em", margin: "0 0 24px" }}>
-          The prompt registry<br />
-          built for{" "}
-          <span style={{ color: "#F59E0B" }}>production.</span>
-        </h1>
-
-        <p style={{ color: "#A1A1AA", fontSize: 18, lineHeight: 1.65, maxWidth: 540, margin: "0 0 40px" }}>
-          Version, evaluate, and ship prompts with confidence. Lexio gives your team a single
-          controlled layer between your code and your LLMs.
-        </p>
-
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center", marginBottom: 48 }}>
-          <button
-            onClick={scrollToSignup}
-            style={{ background: "#F59E0B", color: "#000", fontWeight: 700, fontSize: 15, padding: "13px 28px", borderRadius: 8, border: "none", cursor: "pointer" }}
-          >
-            Request access →
-          </button>
-          <a
-            href="/docs"
-            style={{ background: "transparent", color: "#FAFAFA", fontWeight: 600, fontSize: 15, padding: "13px 28px", borderRadius: 8, border: "1px solid #27272A", textDecoration: "none", display: "inline-flex", alignItems: "center" }}
-          >
-            View docs
-          </a>
-        </div>
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-          {["Version control", "LLM evaluation", "Usage analytics"].map((label) => (
-            <span
-              key={label}
-              style={{ border: "1px solid #27272A", borderRadius: 999, padding: "5px 14px", fontSize: 12, color: "#A1A1AA" }}
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* Features */}
-      <section style={{ borderTop: "1px solid #27272A", padding: "80px 24px" }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: 16,
-            }}
-          >
-            {features.map(({ icon: Icon, title, body }) => (
-              <div
-                key={title}
-                style={{ background: "#18181B", border: "1px solid #27272A", borderRadius: 12, padding: "28px 24px" }}
-              >
-                <div style={{ width: 40, height: 40, borderRadius: 8, background: "rgba(245,158,11,0.08)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18 }}>
-                  <Icon size={20} color="#F59E0B" />
-                </div>
-                <h3 style={{ fontWeight: 700, fontSize: 16, margin: "0 0 10px" }}>{title}</h3>
-                <p style={{ color: "#A1A1AA", fontSize: 14, lineHeight: 1.6, margin: 0 }}>{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Code snippet */}
-      <section style={{ padding: "80px 24px", borderTop: "1px solid #27272A" }}>
-        <div
+      <div style={{ position: "relative", zIndex: 1 }}>
+        {/* Nav */}
+        <nav
           style={{
-            maxWidth: 1100,
-            margin: "0 auto",
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-            gap: 48,
-            alignItems: "center",
+            position: "sticky",
+            top: 0,
+            zIndex: 50,
+            background: scrolled ? "rgba(10,10,15,0.92)" : "transparent",
+            backdropFilter: scrolled ? "blur(12px)" : "none",
+            borderBottom: scrolled ? `1px solid ${BORDER}` : "1px solid transparent",
+            transition: "background 0.2s, border-color 0.2s",
           }}
         >
-          <div>
-            <span style={{ color: "#F59E0B", fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", display: "block", marginBottom: 16 }}>SDK</span>
-            <h2 style={{ fontSize: "clamp(1.6rem, 3vw, 2.2rem)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em", margin: "0 0 16px" }}>
-              Fetch live prompts<br />in one line.
-            </h2>
-            <p style={{ color: "#A1A1AA", fontSize: 15, lineHeight: 1.65, margin: 0 }}>
-              Integrate in seconds. The SDK handles caching, retries, and variable interpolation automatically.
-            </p>
+          <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 24px", height: 60, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <LexioLogo size="md" />
+            <button
+              onClick={scrollToSignup}
+              style={{ background: TEAL, color: "#0a0a0f", fontWeight: 700, fontSize: 13, padding: "8px 18px", borderRadius: 8, border: "none", cursor: "pointer", letterSpacing: "0.01em" }}
+            >
+              Request access
+            </button>
+          </div>
+        </nav>
+
+        {/* Hero */}
+        <section style={{ minHeight: "calc(100vh - 60px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "80px 24px" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `rgba(0,212,168,0.06)`, border: `1px solid rgba(0,212,168,0.3)`, borderRadius: 999, padding: "5px 14px", marginBottom: 36 }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: TEAL, display: "inline-block" }} />
+            <span style={{ color: TEAL, fontSize: 11, fontWeight: 700, letterSpacing: "0.14em" }}>EARLY ACCESS</span>
           </div>
 
-          <pre
-            style={{
-              background: "#0D0D0D",
-              border: "1px solid #27272A",
-              borderRadius: 12,
-              padding: "28px 24px",
-              margin: 0,
-              overflowX: "auto",
-              fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-              fontSize: 13,
-              lineHeight: 1.75,
-              color: "#FAFAFA",
-            }}
-          >
-            <code>
-              {CODE.map((tok, i) => (
-                <span
-                  key={i}
-                  style={{
-                    color: tok.t === "keyword" ? "#A78BFA" : tok.t === "str" ? "#F59E0B" : "#FAFAFA",
-                    whiteSpace: "pre",
-                  }}
-                >
-                  {tok.v}
-                </span>
-              ))}
-            </code>
-          </pre>
-        </div>
-      </section>
+          <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.02em", margin: "0 0 24px", color: TEXT }}>
+            The prompt registry<br />
+            built for{" "}
+            <span style={{ color: TEAL }}>production.</span>
+          </h1>
 
-      {/* Early access signup */}
-      <section id="signup" style={{ borderTop: "1px solid #27272A", padding: "100px 24px" }}>
-        <div style={{ maxWidth: 520, margin: "0 auto" }}>
-          <h2 style={{ fontSize: "clamp(2rem, 4vw, 2.8rem)", fontWeight: 800, letterSpacing: "-0.02em", margin: "0 0 12px", textAlign: "center" }}>
-            Get early access.
-          </h2>
-          <p style={{ color: "#A1A1AA", fontSize: 15, lineHeight: 1.65, textAlign: "center", margin: "0 0 40px" }}>
-            We&apos;re onboarding a limited number of teams. Leave your details and we&apos;ll be in touch.
+          <p style={{ color: MUTED, fontSize: 18, lineHeight: 1.65, maxWidth: 540, margin: "0 0 40px" }}>
+            Version, evaluate, and ship prompts with confidence. Lexio gives your team a single
+            controlled layer between your code and your LLMs.
           </p>
 
-          {formState === "success" ? (
-            <div style={{ background: "#18181B", border: "1px solid #27272A", borderRadius: 12, padding: "48px 32px", textAlign: "center" }}>
-              <div style={{ width: 52, height: 52, borderRadius: "50%", background: "rgba(245,158,11,0.1)", border: "1px solid #F59E0B", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
-                <Check size={24} color="#F59E0B" />
-              </div>
-              <h3 style={{ fontWeight: 800, fontSize: 20, margin: "0 0 10px" }}>You&apos;re on the list.</h3>
-              <p style={{ color: "#A1A1AA", fontSize: 14, margin: 0 }}>We&apos;ll reach out as soon as your spot opens up.</p>
-            </div>
-          ) : (
-            <form ref={formRef} onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#FAFAFA" }}>Full name</label>
-                <input
-                  name="name"
-                  type="text"
-                  required
-                  placeholder="Ada Lovelace"
-                  style={{ width: "100%", background: "#18181B", border: "1px solid #27272A", borderRadius: 8, padding: "11px 14px", fontSize: 14, color: "#FAFAFA", outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#FAFAFA" }}>Work email</label>
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  placeholder="ada@example.com"
-                  style={{ width: "100%", background: "#18181B", border: "1px solid #27272A", borderRadius: 8, padding: "11px 14px", fontSize: 14, color: "#FAFAFA", outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#FAFAFA" }}>
-                  Company <span style={{ color: "#71717A", fontWeight: 400 }}>(optional)</span>
-                </label>
-                <input
-                  name="company"
-                  type="text"
-                  placeholder="Acme Corp"
-                  style={{ width: "100%", background: "#18181B", border: "1px solid #27272A", borderRadius: 8, padding: "11px 14px", fontSize: 14, color: "#FAFAFA", outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: "#FAFAFA" }}>
-                  What are you building? <span style={{ color: "#71717A", fontWeight: 400 }}>(optional)</span>
-                </label>
-                <textarea
-                  name="use_case"
-                  rows={3}
-                  placeholder="What are you building with LLMs?"
-                  style={{ width: "100%", background: "#18181B", border: "1px solid #27272A", borderRadius: 8, padding: "11px 14px", fontSize: 14, color: "#FAFAFA", outline: "none", resize: "vertical", boxSizing: "border-box", fontFamily: "inherit" }}
-                />
-              </div>
-              {formState === "error" && (
-                <p style={{ color: "#F87171", fontSize: 13, margin: 0 }}>{errorMsg}</p>
-              )}
-              <button
-                type="submit"
-                disabled={formState === "loading"}
-                style={{ background: "#F59E0B", color: "#000", fontWeight: 700, fontSize: 16, height: 50, borderRadius: 8, border: "none", cursor: formState === "loading" ? "not-allowed" : "pointer", opacity: formState === "loading" ? 0.7 : 1, marginTop: 4 }}
-              >
-                {formState === "loading" ? "Submitting…" : "Request access →"}
-              </button>
-            </form>
-          )}
-        </div>
-      </section>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center", marginBottom: 48 }}>
+            <button
+              onClick={scrollToSignup}
+              style={{ background: TEAL, color: "#0a0a0f", fontWeight: 700, fontSize: 15, padding: "13px 28px", borderRadius: 8, border: "none", cursor: "pointer" }}
+            >
+              Request access →
+            </button>
+            <a
+              href="/docs"
+              style={{ background: "transparent", color: TEXT, fontWeight: 600, fontSize: 15, padding: "13px 28px", borderRadius: 8, border: `1px solid ${BORDER}`, textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+            >
+              View docs
+            </a>
+          </div>
 
-      {/* Footer */}
-      <footer style={{ borderTop: "1px solid #27272A", padding: "32px 24px", textAlign: "center" }}>
-        <p style={{ color: "#71717A", fontSize: 13, margin: 0 }}>© 2026 Lexio. All rights reserved.</p>
-      </footer>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+            {["Version control", "LLM evaluation", "Usage analytics"].map((label) => (
+              <span
+                key={label}
+                style={{ border: `1px solid ${BORDER}`, borderRadius: 999, padding: "5px 14px", fontSize: 12, color: SUBTLE }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        {/* Features */}
+        <section style={{ borderTop: `1px solid ${BORDER}`, padding: "80px 24px" }}>
+          <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+              {features.map(({ icon: Icon, title, body }) => (
+                <div
+                  key={title}
+                  style={{
+                    background: CARD,
+                    border: `1px solid ${BORDER}`,
+                    borderLeft: `3px solid ${TEAL}`,
+                    borderRadius: 12,
+                    padding: "28px 24px",
+                  }}
+                >
+                  <div style={{ width: 40, height: 40, borderRadius: 8, background: `rgba(0,212,168,0.08)`, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18 }}>
+                    <Icon size={20} color={TEAL} />
+                  </div>
+                  <h3 style={{ fontWeight: 700, fontSize: 16, margin: "0 0 10px", color: TEXT }}>{title}</h3>
+                  <p style={{ color: MUTED, fontSize: 14, lineHeight: 1.6, margin: 0 }}>{body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Code snippet */}
+        <section style={{ padding: "80px 24px", borderTop: `1px solid ${BORDER}` }}>
+          <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 48, alignItems: "center" }}>
+            <div>
+              <span style={{ color: TEAL, fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", display: "block", marginBottom: 16 }}>SDK</span>
+              <h2 style={{ fontSize: "clamp(1.6rem, 3vw, 2.2rem)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em", margin: "0 0 16px", color: TEXT }}>
+                Fetch live prompts<br />in one line.
+              </h2>
+              <p style={{ color: MUTED, fontSize: 15, lineHeight: 1.65, margin: 0 }}>
+                Integrate in seconds. The SDK handles caching, retries, and variable interpolation automatically.
+              </p>
+            </div>
+
+            <pre
+              style={{
+                background: "#070710",
+                border: `1px solid ${BORDER}`,
+                boxShadow: `0 0 32px rgba(0,212,168,0.06)`,
+                borderRadius: 12,
+                padding: "28px 24px",
+                margin: 0,
+                overflowX: "auto",
+                fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+                fontSize: 13,
+                lineHeight: 1.75,
+                color: TEXT,
+              }}
+            >
+              <code>
+                {CODE.map((tok, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      color: tok.t === "keyword" ? VIOLET : tok.t === "str" ? TEAL : TEXT,
+                      whiteSpace: "pre",
+                    }}
+                  >
+                    {tok.v}
+                  </span>
+                ))}
+              </code>
+            </pre>
+          </div>
+        </section>
+
+        {/* Early access signup */}
+        <section id="signup" style={{ borderTop: `1px solid ${BORDER}`, padding: "100px 24px" }}>
+          <div style={{ maxWidth: 520, margin: "0 auto" }}>
+            <h2 style={{ fontSize: "clamp(2rem, 4vw, 2.8rem)", fontWeight: 800, letterSpacing: "-0.02em", margin: "0 0 12px", textAlign: "center", color: TEXT }}>
+              Get early access.
+            </h2>
+            <p style={{ color: MUTED, fontSize: 15, lineHeight: 1.65, textAlign: "center", margin: "0 0 40px" }}>
+              We&apos;re onboarding a limited number of teams. Leave your details and we&apos;ll be in touch.
+            </p>
+
+            {formState === "success" ? (
+              <div style={{ background: CARD, border: `1px solid rgba(0,212,168,0.2)`, borderRadius: 12, padding: "48px 32px", textAlign: "center", boxShadow: `0 0 32px rgba(0,212,168,0.08)` }}>
+                <div style={{ width: 52, height: 52, borderRadius: "50%", background: `rgba(0,212,168,0.1)`, border: `1px solid rgba(0,212,168,0.3)`, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
+                  <Check size={24} color={TEAL} />
+                </div>
+                <h3 style={{ fontWeight: 800, fontSize: 20, margin: "0 0 10px", color: TEXT }}>You&apos;re on the list.</h3>
+                <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>We&apos;ll reach out as soon as your spot opens up.</p>
+              </div>
+            ) : (
+              <form ref={formRef} onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: TEXT }}>Full name</label>
+                  <input name="name" type="text" required placeholder="Ada Lovelace" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: TEXT }}>Work email</label>
+                  <input name="email" type="email" required placeholder="ada@example.com" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: TEXT }}>
+                    Company <span style={{ color: SUBTLE, fontWeight: 400 }}>(optional)</span>
+                  </label>
+                  <input name="company" type="text" placeholder="Acme Corp" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, marginBottom: 6, color: TEXT }}>
+                    What are you building? <span style={{ color: SUBTLE, fontWeight: 400 }}>(optional)</span>
+                  </label>
+                  <textarea
+                    name="use_case"
+                    rows={3}
+                    placeholder="What are you building with LLMs?"
+                    style={{ ...inputStyle, resize: "vertical" }}
+                  />
+                </div>
+                {formState === "error" && (
+                  <p style={{ color: "#f87171", fontSize: 13, margin: 0 }}>{errorMsg}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={formState === "loading"}
+                  style={{ background: TEAL, color: "#0a0a0f", fontWeight: 700, fontSize: 16, height: 50, borderRadius: 8, border: "none", cursor: formState === "loading" ? "not-allowed" : "pointer", opacity: formState === "loading" ? 0.7 : 1, marginTop: 4 }}
+                >
+                  {formState === "loading" ? "Submitting…" : "Request access →"}
+                </button>
+              </form>
+            )}
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer style={{ borderTop: `1px solid ${BORDER}`, padding: "32px 24px", textAlign: "center" }}>
+          <p style={{ color: SUBTLE, fontSize: 13, margin: 0 }}>© 2026 Lexio. All rights reserved.</p>
+        </footer>
+      </div>
     </div>
   );
 }
