@@ -1,19 +1,46 @@
 """SDK route: list prompts or fetch single prompt by slug."""
 from __future__ import annotations
 
+import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
-from app.auth.dependencies import get_any_context
+from app.auth.dependencies import get_any_context, _service_client
 from app.models.auth import ApiKeyContext, UserContext
-from app.auth.dependencies import _service_client
 
 router = APIRouter()
 
 
+async def _log_invocation(
+    org_id: str,
+    prompt_id: str | None,
+    version_id: str | None,
+    api_key_id: str | None,
+    slug: str | None,
+    label: str | None,
+    latency_ms: int,
+    status_code: int,
+) -> None:
+    try:
+        db = _service_client()
+        db.schema("private").from_("sdk_invocations").insert({
+            "org_id": str(org_id),
+            "prompt_id": str(prompt_id) if prompt_id else None,
+            "version_id": str(version_id) if version_id else None,
+            "api_key_id": str(api_key_id) if api_key_id else None,
+            "slug": slug,
+            "label": label,
+            "latency_ms": latency_ms,
+            "status_code": status_code,
+        }).execute()
+    except Exception:
+        pass
+
+
 @router.get("/prompts")
 async def list_prompts(
+    background: BackgroundTasks,
     ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
     slug: str | None = Query(default=None),
     label: str | None = Query(default=None),
@@ -21,8 +48,10 @@ async def list_prompts(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
 ):
+    t0 = time.monotonic()
     org_id = ctx.org_id
     db = _service_client()
+    api_key_id = ctx.api_key_id if isinstance(ctx, ApiKeyContext) else None
 
     if slug is not None:
         effective_label = label or "stable"
@@ -53,6 +82,12 @@ async def list_prompts(
             raise HTTPException(status_code=404, detail="Prompt not found")
 
         v = versions[0]
+        background.add_task(
+            _log_invocation,
+            org_id, p["id"], v["id"], api_key_id,
+            slug, effective_label,
+            int((time.monotonic() - t0) * 1000), 200,
+        )
         return {
             "prompt_id": p["id"],
             "slug": p["slug"],
@@ -106,4 +141,10 @@ async def list_prompts(
             "created_at": p["created_at"],
         })
 
+    background.add_task(
+        _log_invocation,
+        org_id, None, None, api_key_id,
+        None, None,
+        int((time.monotonic() - t0) * 1000), 200,
+    )
     return {"data": data, "total": total, "page": page, "page_size": page_size}

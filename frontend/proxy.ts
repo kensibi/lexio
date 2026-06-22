@@ -35,11 +35,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/app/dashboard", request.url));
   }
 
-  if (pathname === "/") {
-    if (user) {
-      return NextResponse.redirect(new URL("/app/dashboard", request.url));
-    }
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (pathname === "/" && user) {
+    return NextResponse.redirect(new URL("/app/dashboard", request.url));
   }
 
   return supabaseResponse;
