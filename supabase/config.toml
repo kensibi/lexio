@@ -55,6 +55,24 @@ verify_jwt = false
 [functions.send-notification]
 verify_jwt = false
 
+[auth]
+site_url = "https://lexio.studio"
+additional_redirect_urls = ["https://app.lexio.studio/**", "https://lexio.studio/**"]
+enable_signup = true
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_length = 8
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [auth.email.template.confirmation]
 subject = "Confirm your Lexio account"
 content_path = "./supabase/templates/confirmation.html"
