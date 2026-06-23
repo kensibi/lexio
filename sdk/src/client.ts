@@ -198,7 +198,7 @@ export class LexioClient {
     }
 
     const data = (await res.json()) as {
-      prompts: Array<{
+      data: Array<{
         id: string;
         slug: string;
         name: string;
@@ -208,7 +208,7 @@ export class LexioClient {
       }>;
     };
 
-    return data.prompts.map(p => ({
+    return data.data.map(p => ({
       promptId: p.id,
       slug: p.slug,
       name: p.name,
@@ -236,7 +236,7 @@ export class LexioClient {
     }
 
     const data = (await res.json()) as {
-      comparisons: Array<{
+      data: Array<{
         id: string;
         prompt_version_id: string | null;
         status: string;
@@ -244,30 +244,17 @@ export class LexioClient {
         created_at: string;
         completed_at: string | null;
         prompt_slug: string | null;
-        comparison_results: Array<{
-          model_id: string;
-          output_text: string;
-          composite_score: number | null;
-          latency_ms: number | null;
-          cost_usd: number | null;
-        }>;
       }>;
     };
 
-    return data.comparisons.map(c => ({
+    return data.data.map(c => ({
       comparisonId: c.id,
       promptVersionId: c.prompt_version_id,
       status: c.status,
       modelIds: c.model_ids,
       createdAt: c.created_at,
       completedAt: c.completed_at,
-      results: (c.comparison_results ?? []).map(r => ({
-        modelId: r.model_id,
-        outputText: r.output_text,
-        compositeScore: r.composite_score,
-        latencyMs: r.latency_ms,
-        costUsd: r.cost_usd,
-      })),
+      results: [],
     }));
   }
 
@@ -402,22 +389,19 @@ export class LexioClient {
 
     const data = (await res.json()) as {
       plan: string;
-      tokens_used_this_month: number;
-      monthly_token_limit: number;
-      tokens_remaining: number;
-      requests_remaining_this_minute: number | null;
-      request_limit_per_minute: number | null;
-      reset_at: string | null;
+      used_tokens: number;
+      limit_tokens: number;
+      remaining_tokens: number;
     };
 
     return {
       plan: data.plan,
-      tokensUsedThisMonth: data.tokens_used_this_month,
-      monthlyTokenLimit: data.monthly_token_limit,
-      tokensRemaining: data.tokens_remaining,
-      requestsRemainingThisMinute: data.requests_remaining_this_minute,
-      requestLimitPerMinute: data.request_limit_per_minute,
-      resetAt: data.reset_at,
+      tokensUsedThisMonth: data.used_tokens,
+      monthlyTokenLimit: data.limit_tokens,
+      tokensRemaining: data.remaining_tokens,
+      requestsRemainingThisMinute: null,
+      requestLimitPerMinute: null,
+      resetAt: null,
     };
   }
 }
