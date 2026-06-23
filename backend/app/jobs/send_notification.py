@@ -58,10 +58,11 @@ async def send_notification(ctx: dict) -> dict:
             )
             .eq("id", notification_id)
             .eq("status", "pending")
+            .select("id")
             .execute()
         )
-        # If no rows were updated another worker claimed it; skip
-        if not (claim_res.data):
+        # If no rows returned another worker claimed it; skip
+        if not claim_res.data:
             continue
 
         processed += 1
