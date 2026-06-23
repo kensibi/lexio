@@ -3,8 +3,8 @@
 Lexio uses two email paths:
 
 1. Supabase Auth emails for token-based auth flows.
-2. Product notification emails queued in `private.notifications` and sent through
-   Resend by the `send-notification` Edge Function.
+2. Product notification emails queued in `private.notifications` and delivered
+   by the Python ARQ worker via SMTP.
 
 ## Supabase Auth Templates
 
@@ -31,9 +31,9 @@ For production delivery, configure Supabase Auth custom SMTP with Resend:
 Product notifications are stored in `private.notifications` with status tracking
 and provider delivery metadata. Initial notification types:
 
-- `registration.successful`
-- `password.reset`
-- `evaluation.result`
+- `registration_successful`
+- `password_reset`
+- `evaluation_result`
 
 The first implemented senders are:
 
@@ -41,19 +41,31 @@ The first implemented senders are:
 - Evaluation result: queued by `run-comparison`
 
 Password reset currently uses the Supabase Auth recovery template. The
-`password.reset` notification type is reserved for a future Send Email Auth Hook
+`password_reset` notification type is reserved for a future Send Email Auth Hook
 or additional security audit notification.
 
-## Required Supabase Edge Function Secrets
+### Delivery mechanism
 
-Set these in Supabase:
+Product notifications are delivered by the Python ARQ background worker
+(`backend/app/jobs/send_notification.py`). A cron job runs every minute, polling
+`private.notifications` for rows with `status = 'pending'` and `channel = 'email'`
+where `scheduled_at <= now()`. It claims each row by atomically flipping its
+status to `'sending'`, renders the HTML via `email_templates.py`, and delivers
+via SMTP (Resend). On success the row is marked `'sent'`; on failure it is
+retried up to `MAX_NOTIFICATION_ATTEMPTS` times before being marked `'failed'`.
 
-```bash
-supabase secrets set RESEND_API_KEY=...
-supabase secrets set NOTIFICATION_EMAIL_FROM="Lexio <notifications@lexio.studio>"
-supabase secrets set APP_URL="https://lexio.studio"
+Email templates (`backend/app/jobs/email_templates.py`) are a Python port of the
+TypeScript templates in `supabase/functions/_shared/notification-email-templates.ts`.
+
+### Required environment variables (backend)
+
+Set these in the backend environment (OCI Vault / local `.env`):
+
 ```
-
-`QSTASH_TOKEN` and `QSTASH_INTERNAL_SECRET` must already be configured for async
-delivery. If QStash is unavailable, notification rows remain `pending` and can
-be processed later by invoking `send-notification` without a `notification_id`.
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=587
+SMTP_USER=resend
+SMTP_PASSWORD=<Resend API key>
+SMTP_FROM=Lexio <notifications@lexio.studio>
+MAX_NOTIFICATION_ATTEMPTS=3
+```
