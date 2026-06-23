@@ -439,7 +439,7 @@ class AsyncLexioClient:
             and (time.monotonic() - self._entitlement_cached_at) < self._entitlement_ttl
         ):
             return self._cached_entitlement
-        raw = await self._request("GET", "/dashboard/billing/entitlement")
+        raw = await self._request("GET", "/sdk/quotas")
         result = _parse_entitlement(raw)
         self._cached_entitlement = result
         self._entitlement_cached_at = time.monotonic()

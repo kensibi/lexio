@@ -377,9 +377,7 @@ class TestAsyncLexioClientListComparisons:
 class TestAsyncLexioClientGetQuotaStatus:
     @respx.mock
     async def test_returns_entitlement_status(self):
-        # AsyncLexioClient.get_quota_status -> check_entitlement(force=True)
-        # -> GET /dashboard/billing/entitlement
-        respx.get(f"{BASE}/dashboard/billing/entitlement").mock(
+        respx.get(f"{BASE}/sdk/quotas").mock(
             return_value=httpx.Response(200, json=QUOTA_RESPONSE)
         )
         async with AsyncLexioClient(api_key="lx_test") as client:
