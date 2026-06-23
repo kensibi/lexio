@@ -127,7 +127,7 @@ export default function LandingPage() {
         color: TEXT,
         fontFamily: "Inter, system-ui, sans-serif",
         position: "relative",
-        overflow: "hidden",
+        overflowX: "hidden",
       }}
     >
       {/* Background orbs */}
