@@ -55,12 +55,9 @@ LIST_COMPARISONS_RESPONSE = {
 
 QUOTA_RESPONSE = {
     "plan": "pro",
-    "org_id": "org_1",
-    "team_id": None,
-    "byok_enabled": False,
+    "used_tokens": 100000,
+    "limit_tokens": 5000000,
     "remaining_tokens": 4900000,
-    "reset_at": "2026-07-01T00:00:00Z",
-    "concurrent_comparisons_allowed": 5,
 }
 
 COMPARISON_RESPONSE = {"comparison_id": "cmp_abc", "status": "pending"}
@@ -218,12 +215,7 @@ class TestLexioClientGetQuotaStatus:
         result = client.get_quota_status()
         assert isinstance(result, EntitlementStatus)
         assert result.plan == "pro"
-        assert result.org_id == "org_1"
-        assert result.team_id is None
-        assert result.byok_enabled is False
         assert result.remaining_tokens == 4900000
-        assert result.reset_at == "2026-07-01T00:00:00Z"
-        assert result.concurrent_comparisons_allowed == 5
         client.close()
 
 
@@ -384,9 +376,7 @@ class TestAsyncLexioClientGetQuotaStatus:
             result = await client.get_quota_status()
         assert isinstance(result, EntitlementStatus)
         assert result.plan == "pro"
-        assert result.org_id == "org_1"
         assert result.remaining_tokens == 4900000
-        assert result.concurrent_comparisons_allowed == 5
 
 
 class TestAsyncLexioClientSubmitComparison:
