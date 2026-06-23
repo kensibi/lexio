@@ -36,9 +36,9 @@ Lexio lets you store, version, and evaluate LLM prompts. The SDK gives you progr
 ### TypeScript / Node.js
 
 ```bash
-npm install @kenlexio/sdk
+npm install @lexio/sdk
 # or
-pnpm add @kenlexio/sdk
+pnpm add @lexio/sdk
 ```
 
 Requires Node.js ≥ 18. The package ships as ESM with a CommonJS fallback and full TypeScript types.
@@ -83,7 +83,7 @@ The core client handles prompt retrieval, A/B comparisons, and usage tracking.
 
 ```ts
 // TypeScript
-import { LexioClient } from '@kenlexio/sdk';
+import { LexioClient } from '@lexio/sdk';
 const client = new LexioClient();
 ```
 
@@ -317,7 +317,7 @@ Run one or more prompts against one or more models and get results back immediat
 
 **TypeScript**
 ```ts
-import { LexioClient } from '@kenlexio/sdk';
+import { LexioClient } from '@lexio/sdk';
 
 const client = new LexioClient();
 const result = await client.runTests({
@@ -471,7 +471,7 @@ The regression client is a separate, self-contained layer for CI/CD quality gate
 
 ```ts
 // TypeScript
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 const client = new LexioRegressionClient();
 ```
 
@@ -491,7 +491,7 @@ The fundamental building block. Provide a prompt slug, a way to identify the can
 
 **TypeScript**
 ```ts
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 
 const client = new LexioRegressionClient();
 
@@ -624,7 +624,7 @@ Returns `statusLine` — a single string you can print to logs, post to Slack, o
 
 **TypeScript**
 ```ts
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 
 const client = new LexioRegressionClient();
 const prNumber = parseInt(process.env.PR_NUMBER!, 10);
@@ -687,7 +687,7 @@ if not result.passed:
 
 ```js
 // scripts/check-regression.js
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 
 const client = new LexioRegressionClient();
 const result = await client.checkPRCommit({
@@ -712,7 +712,7 @@ Defaults to `threshold: 0` — zero regression tolerance for production deployme
 
 **TypeScript**
 ```ts
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 
 const client = new LexioRegressionClient();
 
@@ -837,7 +837,7 @@ import {
   LexioPromptNotFoundError,
   LexioRateLimitError,
   LexioQuotaExceededError,
-} from '@kenlexio/sdk';
+} from '@lexio/sdk';
 
 const client = new LexioClient();
 
@@ -931,7 +931,7 @@ Tag your prompt version with `pr-<number>` when you push changes to Lexio, then 
 
 ```js
 // scripts/check-prompt-regression.mjs
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 
 const TEST_CASES = [
   { inputs: { customer_name: 'Alice', issue: 'Late delivery' },
@@ -1046,7 +1046,7 @@ Embed the regression check directly in your test suite so it runs with `npm test
 
 ```ts
 // test/prompt-regression.test.ts
-import { LexioRegressionClient } from '@kenlexio/sdk';
+import { LexioRegressionClient } from '@lexio/sdk';
 
 const client = new LexioRegressionClient();
 
