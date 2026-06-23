@@ -1,5 +1,5 @@
 {
-  "name": "@lexio/sdk",
+  "name": "@kenlexio/sdk",
   "version": "0.1.0",
   "description": "Official TypeScript SDK for the Lexio prompt management platform",
   "type": "module",
