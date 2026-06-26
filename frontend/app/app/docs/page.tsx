@@ -335,7 +335,7 @@ pinned = client.get_prompt("customer-support", version=5)`}
 const prompts = await client.listPrompts();
 
 // Filter by tags + paginate
-const page2 = await client.listPrompts({ tags: ['support'], limit: 20, offset: 20 });
+const page2 = await client.listPrompts({ tags: ['support'], page: 2, pageSize: 20 });
 prompts.forEach(p => console.log(p.slug, p.name));`}
           py={`# All prompts
 result = client.list_prompts()
@@ -426,7 +426,7 @@ const cmp = await client.submitComparison({
 console.log(cmp.comparisonId); // "cmp_xyz"
 
 // List recent comparisons
-const history = await client.listComparisons({ promptSlug: 'customer-support', limit: 10 });
+const history = await client.listComparisons({ promptSlug: 'customer-support', pageSize: 10 });
 history.forEach(c => {
   c.results.forEach(r => console.log(\`\${r.modelId}: score=\${r.compositeScore}\`));
 });`}

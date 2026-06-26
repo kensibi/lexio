@@ -167,7 +167,7 @@ const prompts = await client.listPrompts();
 const support = await client.listPrompts({ tags: ['support', 'v2'] });
 
 // paginate
-const page2 = await client.listPrompts({ limit: 20, offset: 20 });
+const page2 = await client.listPrompts({ page: 2, pageSize: 20 });
 ```
 
 ```python
@@ -423,7 +423,7 @@ Retrieve recent comparisons and their scored results — useful for observabilit
 
 **TypeScript**
 ```ts
-const comparisons = await client.listComparisons({ promptSlug: 'customer-support', limit: 10 });
+const comparisons = await client.listComparisons({ promptSlug: 'customer-support', pageSize: 10 });
 
 for (const c of comparisons) {
   console.log(c.comparisonId, c.status, c.completedAt);
