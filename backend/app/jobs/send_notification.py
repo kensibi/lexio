@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
@@ -12,11 +13,63 @@ from app.config import get_settings
 from app.jobs.email_templates import render_notification_email
 
 logger = logging.getLogger(__name__)
+_FINALIZE_RETRIES = 3
+_FINALIZE_RETRY_DELAY_SECONDS = 0.5
 
 
 def _supabase():
     s = get_settings()
     return create_client(s.SUPABASE_URL, s.SUPABASE_SERVICE_ROLE_KEY)
+
+
+async def _update_notification(db, notification_id: str, payload: dict) -> bool:
+    for attempt in range(1, _FINALIZE_RETRIES + 1):
+        try:
+            db.schema("private").from_("notifications").update(payload).eq(
+                "id", notification_id
+            ).execute()
+            return True
+        except Exception:
+            if attempt == _FINALIZE_RETRIES:
+                return False
+            await asyncio.sleep(_FINALIZE_RETRY_DELAY_SECONDS)
+
+
+async def _finalize_sent(db, notification_id: str) -> bool:
+    return await _update_notification(
+        db,
+        notification_id,
+        {
+            "status": "sent",
+            "sent_at": datetime.now(timezone.utc).isoformat(),
+            "provider": "smtp",
+        },
+    )
+
+
+async def _deliver_notification(settings, db, row: dict) -> bool:
+    rendered = render_notification_email(row["template_key"], row.get("payload") or {})
+    subject = row.get("subject") or rendered["subject"]
+
+    msg = MIMEMultipart("alternative")
+    msg["From"] = settings.SMTP_FROM
+    msg["To"] = row["recipient_email"]
+    msg["Subject"] = subject
+    msg.attach(MIMEText(rendered["html"], "html"))
+
+    smtp_kwargs: dict = {
+        "hostname": settings.SMTP_HOST,
+        "port": settings.SMTP_PORT,
+        "use_tls": False,
+        "start_tls": True,
+    }
+    if settings.SMTP_USER:
+        smtp_kwargs["username"] = settings.SMTP_USER
+    if settings.SMTP_PASSWORD:
+        smtp_kwargs["password"] = settings.SMTP_PASSWORD
+
+    await aiosmtplib.send(msg, **smtp_kwargs)
+    return await _finalize_sent(db, row["id"])
 
 
 async def send_notification(ctx: dict) -> dict:
@@ -68,36 +121,16 @@ async def send_notification(ctx: dict) -> dict:
         processed += 1
 
         try:
-            rendered = render_notification_email(row["template_key"], row.get("payload") or {})
-            subject = row.get("subject") or rendered["subject"]
-
-            msg = MIMEMultipart("alternative")
-            msg["From"] = settings.SMTP_FROM
-            msg["To"] = row["recipient_email"]
-            msg["Subject"] = subject
-            msg.attach(MIMEText(rendered["html"], "html"))
-
-            smtp_kwargs: dict = {
-                "hostname": settings.SMTP_HOST,
-                "port": settings.SMTP_PORT,
-                "use_tls": False,
-                "start_tls": True,
-            }
-            if settings.SMTP_USER:
-                smtp_kwargs["username"] = settings.SMTP_USER
-            if settings.SMTP_PASSWORD:
-                smtp_kwargs["password"] = settings.SMTP_PASSWORD
-
-            await aiosmtplib.send(msg, **smtp_kwargs)
-
-            db.schema("private").from_("notifications").update(
-                {
-                    "status": "sent",
-                    "sent_at": datetime.now(timezone.utc).isoformat(),
-                    "provider": "smtp",
-                }
-            ).eq("id", notification_id).execute()
-            sent += 1
+            # Keep the send/finalize sequence shielded so ARQ shutdown or timeout
+            # does not interrupt it after the row has been claimed.
+            finalized = await asyncio.shield(_deliver_notification(settings, db, row))
+            if finalized:
+                sent += 1
+            else:
+                logger.error(
+                    "Notification %s was delivered but could not be marked sent after retries",
+                    notification_id,
+                )
 
         except Exception as exc:
             logger.exception("Failed to send notification %s: %s", notification_id, exc)
@@ -112,8 +145,11 @@ async def send_notification(ctx: dict) -> dict:
             else:
                 update_payload["status"] = "pending"
 
-            db.schema("private").from_("notifications").update(update_payload).eq(
-                "id", notification_id
-            ).execute()
+            updated = await _update_notification(db, notification_id, update_payload)
+            if not updated:
+                logger.error(
+                    "Notification %s failed but could not be updated after retries",
+                    notification_id,
+                )
 
     return {"processed": processed, "sent": sent, "failed": failed}
