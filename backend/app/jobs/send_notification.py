@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -75,7 +75,21 @@ async def _deliver_notification(settings, db, row: dict) -> bool:
 async def send_notification(ctx: dict) -> dict:
     settings = get_settings()
     db = _supabase()
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+
+    stale_threshold = (now - timedelta(minutes=10)).isoformat()
+    recover_res = (
+        db.schema("private")
+        .from_("notifications")
+        .update({"status": "pending"})
+        .eq("status", "sending")
+        .lt("last_attempt_at", stale_threshold)
+        .select("id")
+        .execute()
+    )
+    recovered = len(recover_res.data or [])
+    if recovered:
+        logger.info("Recovered %d stale sending notification(s) back to pending", recovered)
 
     rows_res = (
         db.schema("private")
@@ -83,7 +97,7 @@ async def send_notification(ctx: dict) -> dict:
         .select("*")
         .eq("status", "pending")
         .eq("channel", "email")
-        .lte("scheduled_at", now)
+        .lte("scheduled_at", now.isoformat())
         .order("scheduled_at", desc=False)
         .limit(50)
         .execute()
