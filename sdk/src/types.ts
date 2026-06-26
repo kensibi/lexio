@@ -62,8 +62,8 @@ export interface PromptSummary {
 
 export interface ListPromptsOptions {
   tags?: string[];
-  limit?: number;
-  offset?: number;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface ComparisonResultSummary {
@@ -86,7 +86,8 @@ export interface ComparisonSummary {
 
 export interface ListComparisonsOptions {
   promptSlug?: string;
-  limit?: number;
+  page?: number;
+  pageSize?: number;
 }
 
 // Prompt management

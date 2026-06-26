@@ -183,8 +183,8 @@ export class LexioClient {
   async listPrompts(options: ListPromptsOptions = {}): Promise<PromptSummary[]> {
     const params = new URLSearchParams();
     options.tags?.forEach(t => params.append('tags', t));
-    if (options.limit != null) params.set('limit', String(options.limit));
-    if (options.offset != null) params.set('offset', String(options.offset));
+    if (options.page != null) params.set('page', String(options.page));
+    if (options.pageSize != null) params.set('page_size', String(options.pageSize));
 
     const query = params.toString();
     const res = await this.fetchWithRetry(`/sdk/prompts${query ? `?${query}` : ''}`);
@@ -222,7 +222,8 @@ export class LexioClient {
   async listComparisons(options: ListComparisonsOptions = {}): Promise<ComparisonSummary[]> {
     const params = new URLSearchParams();
     if (options.promptSlug) params.set('prompt_slug', options.promptSlug);
-    if (options.limit != null) params.set('limit', String(options.limit));
+    if (options.page != null) params.set('page', String(options.page));
+    if (options.pageSize != null) params.set('page_size', String(options.pageSize));
 
     const query = params.toString();
     const res = await this.fetchWithRetry(`/sdk/comparisons${query ? `?${query}` : ''}`);
