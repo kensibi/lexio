@@ -149,4 +149,73 @@ def render_notification_email(template_key: str, payload: dict) -> dict[str, str
             ),
         }
 
+    if template_key == "health_check_report":
+        results = payload.get("results", [])
+        summary = payload.get("summary", {})
+        checked_at = _text(payload.get("checked_at", ""), "unknown")
+        total = summary.get("total", len(results))
+        healthy = summary.get("healthy", 0)
+        failed_count = summary.get("failed", 0)
+        all_ok = failed_count == 0
+
+        rows_html = ""
+        for r in results:
+            status_icon = "✅" if r.get("ok") else "❌"
+            status_color = "#15803d" if r.get("ok") else "#dc2626"
+            rows_html += (
+                f'<tr>'
+                f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+                f'font-family:monospace;color:#171723;">{html.escape(str(r.get("endpoint","")))}' f'</td>'
+                f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+                f'font-weight:700;color:{status_color};">{status_icon} {r.get("actual_status","")}</td>'
+                f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+                f'color:#687084;">{r.get("latency_ms","")} ms</td>'
+                f'</tr>'
+            )
+
+        body = (
+            f'<p style="margin:0 0 16px 0;font-size:15px;color:#171723;">'
+            f'{"All endpoints are healthy." if all_ok else f"{failed_count} endpoint(s) failed."}'
+            f'</p>'
+            f'<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"'
+            f' style="border-collapse:collapse;margin:0 0 20px 0;">'
+            f'<thead><tr>'
+            f'<th style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:12px;text-align:left;color:#687084;">Endpoint</th>'
+            f'<th style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:12px;text-align:left;color:#687084;">Status</th>'
+            f'<th style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:12px;text-align:left;color:#687084;">Latency</th>'
+            f'</tr></thead><tbody>{rows_html}</tbody></table>'
+            f'<table role="presentation" cellspacing="0" cellpadding="0" border="0"'
+            f' style="border-collapse:collapse;">'
+            f'<tr><td style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:13px;color:#687084;">Total</td>'
+            f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+            f'font-weight:700;color:#171723;">{total}</td></tr>'
+            f'<tr><td style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:13px;color:#687084;">Healthy</td>'
+            f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+            f'font-weight:700;color:#15803d;">{healthy}</td></tr>'
+            f'<tr><td style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:13px;color:#687084;">Failed</td>'
+            f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+            f'font-weight:700;color:#dc2626;">{failed_count}</td></tr>'
+            f'<tr><td style="padding:10px 12px;background:#f7f8fb;border:1px solid #e7eaf2;'
+            f'font-size:13px;color:#687084;">Checked at</td>'
+            f'<td style="padding:10px 12px;border:1px solid #e7eaf2;font-size:13px;'
+            f'color:#171723;">{html.escape(checked_at)}</td></tr>'
+            f'</table>'
+        )
+
+        subject_line = "Lexio API — All Systems Healthy" if all_ok else "Lexio API — Health Check Failed"
+        return {
+            "subject": subject_line,
+            "html": _layout(
+                preheader=f"Health check: {healthy}/{total} endpoints healthy as of {checked_at}",
+                title=subject_line,
+                body=body,
+            ),
+        }
+
     raise ValueError(f"Unknown notification template: {template_key}")
