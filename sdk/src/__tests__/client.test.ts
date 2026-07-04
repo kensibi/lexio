@@ -240,7 +240,7 @@ describe('LexioClient', () => {
 
   describe('listPrompts', () => {
     const PROMPTS_RESPONSE = {
-      prompts: [
+      data: [
         {
           id: 'p1',
           slug: 'welcome',
@@ -250,6 +250,9 @@ describe('LexioClient', () => {
           created_at: '2026-01-01T00:00:00Z',
         },
       ],
+      total: 1,
+      page: 1,
+      page_size: 20,
     };
 
     test('returns mapped prompt summaries', async () => {
@@ -274,7 +277,7 @@ describe('LexioClient', () => {
 
   describe('listComparisons', () => {
     const COMPARISONS_RESPONSE = {
-      comparisons: [
+      data: [
         {
           id: 'cmp_1',
           prompt_version_id: 'v1',
@@ -282,17 +285,12 @@ describe('LexioClient', () => {
           model_ids: ['gpt-4o'],
           created_at: '2026-01-01T00:00:00Z',
           completed_at: '2026-01-01T00:00:05Z',
-          comparison_results: [
-            {
-              model_id: 'gpt-4o',
-              output_text: 'Hello',
-              composite_score: 0.9,
-              latency_ms: 800,
-              cost_usd: 0.001,
-            },
-          ],
+          prompt_slug: null,
         },
       ],
+      total: 1,
+      page: 1,
+      page_size: 20,
     };
 
     test('returns mapped comparison summaries', async () => {
@@ -300,7 +298,7 @@ describe('LexioClient', () => {
       const comps = await client.listComparisons();
       expect(comps).toHaveLength(1);
       expect(comps[0]?.comparisonId).toBe('cmp_1');
-      expect(comps[0]?.results[0]?.compositeScore).toBe(0.9);
+      expect(comps[0]?.results).toEqual([]);
     });
 
     test('appends promptSlug filter to query string', async () => {
@@ -318,19 +316,16 @@ describe('LexioClient', () => {
       mockFetch.mockReturnValueOnce(
         makeRes({
           plan: 'pro',
-          tokens_used_this_month: 100_000,
-          monthly_token_limit: 5_000_000,
-          tokens_remaining: 4_900_000,
-          requests_remaining_this_minute: 55,
-          request_limit_per_minute: 60,
-          reset_at: '2026-06-08T12:01:00.000Z',
+          used_tokens: 100_000,
+          limit_tokens: 5_000_000,
+          remaining_tokens: 4_900_000,
         }),
       );
       const quota = await client.getQuotaStatus();
       expect(quota.plan).toBe('pro');
       expect(quota.tokensUsedThisMonth).toBe(100_000);
       expect(quota.tokensRemaining).toBe(4_900_000);
-      expect(quota.requestLimitPerMinute).toBe(60);
+      expect(quota.requestLimitPerMinute).toBeNull();
     });
   });
 

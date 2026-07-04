@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     GROQ_JUDGE_MODEL: str = "llama-3.1-8b-instant"
     GROQ_BASE_URL: str = "https://api.groq.com/openai"
 
+    SMTP_HOST: str = "smtp.resend.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = "resend"
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "Lexio <notifications@lexio.studio>"
+    MAX_NOTIFICATION_ATTEMPTS: int = 3
+
 
 @lru_cache
 def get_settings() -> Settings:
