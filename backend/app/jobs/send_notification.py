@@ -57,11 +57,16 @@ async def _deliver_notification(settings, db, row: dict) -> bool:
     msg["Subject"] = subject
     msg.attach(MIMEText(rendered["html"], "html"))
 
+    if settings.SMTP_PORT == 465:
+        use_tls, start_tls = True, False
+    else:
+        use_tls, start_tls = False, True
+
     smtp_kwargs: dict = {
         "hostname": settings.SMTP_HOST,
         "port": settings.SMTP_PORT,
-        "use_tls": False,
-        "start_tls": True,
+        "use_tls": use_tls,
+        "start_tls": start_tls,
     }
     if settings.SMTP_USER:
         smtp_kwargs["username"] = settings.SMTP_USER
