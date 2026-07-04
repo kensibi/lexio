@@ -145,6 +145,24 @@ async def send_notification(ctx: dict) -> dict:
                     "Notification %s was delivered but could not be marked sent after retries",
                     notification_id,
                 )
+                forced_failed = await _update_notification(
+                    db,
+                    notification_id,
+                    {
+                        "status": "failed",
+                        "failed_at": datetime.now(timezone.utc).isoformat(),
+                        "error_message": (
+                            "Delivered via SMTP but could not mark as sent after "
+                            "retries; not retrying to avoid duplicate send"
+                        ),
+                    },
+                )
+                if not forced_failed:
+                    logger.error(
+                        "Notification %s could not be forced to failed status after "
+                        "delivery ambiguity; it may be re-sent by stale recovery",
+                        notification_id,
+                    )
 
         except Exception as exc:
             logger.exception("Failed to send notification %s: %s", notification_id, exc)

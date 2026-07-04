@@ -62,6 +62,7 @@ Deno.serve(async (_req) => {
     .from("notifications")
     .insert({
       recipient_email: "sibimenon@icloud.com",
+      type: "health_check.report",
       channel: "email",
       status: "pending",
       scheduled_at: checked_at,
