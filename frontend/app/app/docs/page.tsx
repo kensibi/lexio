@@ -248,7 +248,7 @@ export default function DocsPage() {
 
         <SubHeading id="installation">Installation</SubHeading>
         <DualCode lang={lang}
-          ts={`npm install @lexio/sdk\n# or\npnpm add @lexio/sdk`}
+          ts={`npm install @kenlexio/sdk\n# or\npnpm add @kenlexio/sdk`}
           py={`pip install lexio-sdk`}
         />
         <Prose>Requires {lang === "ts" ? "Node.js ≥ 18. Ships as ESM with CJS fallback and full TypeScript types." : "Python ≥ 3.11. The only runtime dependency is httpx."}</Prose>
@@ -274,7 +274,7 @@ export default function DocsPage() {
           A/B comparisons, and usage tracking. Available as sync and async in Python.
         </Prose>
         <DualCode lang={lang}
-          ts={`import { LexioClient } from '@lexio/sdk';\nconst client = new LexioClient();`}
+          ts={`import { LexioClient } from '@kenlexio/sdk';\nconst client = new LexioClient();`}
           py={`from lexio import LexioClient, AsyncLexioClient\nclient = LexioClient()`}
         />
 
@@ -361,7 +361,7 @@ print(result.total)  # total count across all pages`}
           return a <code className="font-mono text-primary text-[12px]">run_id</code> for polling.
         </Prose>
         <DualCode lang={lang}
-          ts={`import { LexioClient } from '@lexio/sdk';
+          ts={`import { LexioClient } from '@kenlexio/sdk';
 const client = new LexioClient();
 
 // Sync (≤ 4 total calls) — results returned immediately
@@ -474,7 +474,7 @@ print(status.byok_enabled)      # True`}
           is always <em>candidate − baseline</em> — negative means regression.
         </Prose>
         <DualCode lang={lang}
-          ts={`import { LexioRegressionClient } from '@lexio/sdk';\nconst client = new LexioRegressionClient();`}
+          ts={`import { LexioRegressionClient } from '@kenlexio/sdk';\nconst client = new LexioRegressionClient();`}
           py={`from lexio import LexioRegressionClient, AsyncLexioRegressionClient\nclient = LexioRegressionClient()`}
         />
 
@@ -499,7 +499,7 @@ print(status.byok_enabled)      # True`}
           { name: "threshold", type: "number", required: false, description: "Min allowed delta. Default 0 (candidate must match or beat baseline). Use -0.05 for 5% slack" },
         ]} />
         <DualCode lang={lang}
-          ts={`import { LexioRegressionClient } from '@lexio/sdk';
+          ts={`import { LexioRegressionClient } from '@kenlexio/sdk';
 
 const client = new LexioRegressionClient();
 
@@ -606,7 +606,7 @@ if not result.passed:
         </Prose>
         <DualCode lang={lang}
           ts={`// scripts/check-regression.mjs
-import { LexioRegressionClient } from '@lexio/sdk';
+import { LexioRegressionClient } from '@kenlexio/sdk';
 
 const client = new LexioRegressionClient();
 const result = await client.checkPRCommit({
@@ -677,7 +677,7 @@ jobs:
           Use <code className="font-mono text-primary/80 text-[12px]">result.summary</code> as a log message.
         </Prose>
         <DualCode lang={lang}
-          ts={`import { LexioRegressionClient } from '@lexio/sdk';
+          ts={`import { LexioRegressionClient } from '@kenlexio/sdk';
 
 const client = new LexioRegressionClient();
 
@@ -803,7 +803,7 @@ if not gate.passed:
   LexioPromptNotFoundError,
   LexioRateLimitError,
   LexioQuotaExceededError,
-} from '@lexio/sdk';
+} from '@kenlexio/sdk';
 
 try {
   const prompt = await client.getPrompt('customer-support', { customer_name: 'Alice' });
