@@ -58,11 +58,9 @@ async function cmdLogin(): Promise<void> {
 async function cmdStatus(): Promise<void> {
   const e = await client().checkEntitlement();
   console.log(`Plan:         ${e.plan}`);
-  console.log(`Org:          ${e.orgId}`);
-  console.log(`Team:         ${e.teamId ?? 'n/a'}`);
-  console.log(`BYOK:         ${e.byokEnabled ? 'enabled' : 'disabled'}`);
+  console.log(`Used:         ${e.usedTokens.toLocaleString()} tokens`);
+  console.log(`Limit:        ${e.limitTokens.toLocaleString()} tokens`);
   console.log(`Remaining:    ${e.remainingTokens.toLocaleString()} tokens`);
-  console.log(`Resets:       ${e.resetAt}`);
 }
 
 async function cmdGetPrompt(args: string[]): Promise<void> {
