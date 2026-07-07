@@ -1,15 +1,4 @@
 from .client import LexioClient, AsyncLexioClient
-from .regression import (
-    LexioRegressionClient,
-    AsyncLexioRegressionClient,
-    RegressionTestCase,
-    RegressionResult,
-    RegressionCaseResult,
-    TollgatePromptSpec,
-    TollgateResult,
-    TollgatePromptResult,
-    PRCommitResult,
-)
 from .models import (
     EntitlementStatus,
     PromptResult,
@@ -54,13 +43,4 @@ __all__ = [
     "LexioVariableInterpolationError",
     "LexioNetworkError",
     "LexioEntitlementError",
-    "LexioRegressionClient",
-    "AsyncLexioRegressionClient",
-    "RegressionTestCase",
-    "RegressionResult",
-    "RegressionCaseResult",
-    "TollgatePromptSpec",
-    "TollgateResult",
-    "TollgatePromptResult",
-    "PRCommitResult",
 ]

@@ -7,12 +7,11 @@ import { LexioLogo } from "@/components/layout/LexioLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GitBranch, Zap, Shield, GitCompare, ChevronRight, Mail } from "lucide-react";
+import { Zap, GitCompare, ChevronRight, Mail } from "lucide-react";
 
 const leftFeatures = [
   { icon: GitCompare, text: "Compare any LLM side-by-side" },
   { icon: Zap, text: "LLM-as-judge quality scoring" },
-  { icon: Shield, text: "Regression gates for CI/CD" },
 ];
 
 export default function SignupPage() {

@@ -28,7 +28,7 @@ jobs:
         working-directory: sdk/typescript
         run: |
           LOCAL=$(node -p "require('./package.json').version")
-          PUBLISHED=$(npm view @lexio/sdk version 2>/dev/null || echo "0.0.0")
+          PUBLISHED=$(npm view @kenlexio/sdk version 2>/dev/null || echo "0.0.0")
           echo "local=$LOCAL" >> "$GITHUB_OUTPUT"
           echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
           if [ "$(printf '%s\n' "$PUBLISHED" "$LOCAL" | sort -V | tail -1)" = "$LOCAL" ] && [ "$LOCAL" != "$PUBLISHED" ]; then
@@ -128,6 +128,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "sdk-ts-${{ steps.versions.outputs.ts }}" \
-            --title "SDK Release: @lexio/sdk ${{ steps.versions.outputs.ts }} / lexio-sdk ${{ steps.versions.outputs.py }}" \
+            --title "SDK Release: @kenlexio/sdk ${{ steps.versions.outputs.ts }} / lexio-sdk ${{ steps.versions.outputs.py }}" \
             --notes "${{ steps.changelog.outputs.log }}" \
             --latest

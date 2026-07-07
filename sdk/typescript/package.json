@@ -1,5 +1,5 @@
 {
-  "name": "@lexio/sdk",
+  "name": "@kenlexio/sdk",
   "version": "1.0.0",
   "description": "Official Lexio SDK for Node.js and Edge runtimes",
   "type": "module",

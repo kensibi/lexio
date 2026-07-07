@@ -7,7 +7,6 @@ Lexio is a SaaS LLM prompt management platform. Core features:
 - **Prompt versioning** — immutable history, stable/draft promotion
 - **Multi-model comparison** — A/B test any LLMs side-by-side in one API call
 - **LLM-as-judge scoring** — composite quality scores via AI evaluator
-- **Regression gates** — CI/CD SDK blocks deploys when quality drops
 - **Team workspaces** — billing, API keys, BYOK provider keys, invite/remove members
 
 ## Stack

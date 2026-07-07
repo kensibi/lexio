@@ -14,7 +14,6 @@ import {
   ChevronRight,
   FlaskConical,
   Gauge,
-  GitBranch,
   GitCompare,
   Rocket,
   Shield,
@@ -25,7 +24,6 @@ const leftFeatures = [
   { icon: Shield, text: "Prompts encrypted in Supabase Vault (AES-256)" },
   { icon: GitCompare, text: "Compare any LLM side-by-side" },
   { icon: Zap, text: "LLM-as-judge quality scoring" },
-  { icon: GitBranch, text: "Regression gates for CI/CD" },
 ];
 
 const workflowNodes = [
@@ -46,12 +44,6 @@ const workflowNodes = [
     title: "Judge score",
     detail: "Quality and cost",
     metric: "92%",
-  },
-  {
-    icon: Shield,
-    title: "CI gate",
-    detail: "Block regressions",
-    metric: "pass",
   },
 ] as const;
 
@@ -120,7 +112,7 @@ function WorkflowCanvas() {
       <div className="relative z-10 mt-4 flex items-center justify-between rounded-xl border p-2.5" style={{ borderColor: "rgba(52,211,153,0.22)", background: "rgba(52,211,153,0.08)" }}>
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          <span className="text-[12px] font-semibold text-foreground">Regression check passed</span>
+          <span className="text-[12px] font-semibold text-foreground">Workflow complete</span>
         </div>
         <Rocket className="h-4 w-4 text-emerald-400" />
       </div>
