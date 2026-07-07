@@ -30,9 +30,9 @@ Lexio lets you store, version, and evaluate LLM prompts. The SDK gives you progr
 ### TypeScript / Node.js
 
 ```bash
-npm install @kenlexio/sdk
+npm install @kenlexio-sdk/sdk
 # or
-pnpm add @kenlexio/sdk
+pnpm add @kenlexio-sdk/sdk
 ```
 
 Requires Node.js ≥ 18. The package ships as ESM with a CommonJS fallback and full TypeScript types.
@@ -77,7 +77,7 @@ The core client handles prompt retrieval, A/B comparisons, and usage tracking.
 
 ```ts
 // TypeScript
-import { LexioClient } from '@kenlexio/sdk';
+import { LexioClient } from '@kenlexio-sdk/sdk';
 const client = new LexioClient();
 ```
 
@@ -311,7 +311,7 @@ Run one or more prompts against one or more models and get results back immediat
 
 **TypeScript**
 ```ts
-import { LexioClient } from '@kenlexio/sdk';
+import { LexioClient } from '@kenlexio-sdk/sdk';
 
 const client = new LexioClient();
 const result = await client.runTests({
@@ -481,7 +481,7 @@ import {
   LexioPromptNotFoundError,
   LexioRateLimitError,
   LexioQuotaExceededError,
-} from '@kenlexio/sdk';
+} from '@kenlexio-sdk/sdk';
 
 const client = new LexioClient();
 

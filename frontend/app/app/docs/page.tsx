@@ -239,7 +239,7 @@ export default function DocsPage() {
 
         <SubHeading id="installation">Installation</SubHeading>
         <DualCode lang={lang}
-          ts={`npm install @kenlexio/sdk\n# or\npnpm add @kenlexio/sdk`}
+          ts={`npm install @kenlexio-sdk/sdk\n# or\npnpm add @kenlexio-sdk/sdk`}
           py={`pip install lexio-sdk`}
         />
         <Prose>Requires {lang === "ts" ? "Node.js ≥ 18. Ships as ESM with CJS fallback and full TypeScript types." : "Python ≥ 3.11. The only runtime dependency is httpx."}</Prose>
@@ -265,7 +265,7 @@ export default function DocsPage() {
           A/B comparisons, and usage tracking. Available as sync and async in Python.
         </Prose>
         <DualCode lang={lang}
-          ts={`import { LexioClient } from '@kenlexio/sdk';\nconst client = new LexioClient();`}
+          ts={`import { LexioClient } from '@kenlexio-sdk/sdk';\nconst client = new LexioClient();`}
           py={`from lexio import LexioClient, AsyncLexioClient\nclient = LexioClient()`}
         />
 
@@ -352,7 +352,7 @@ print(result.total)  # total count across all pages`}
           return a <code className="font-mono text-primary text-[12px]">run_id</code> for polling.
         </Prose>
         <DualCode lang={lang}
-          ts={`import { LexioClient } from '@kenlexio/sdk';
+          ts={`import { LexioClient } from '@kenlexio-sdk/sdk';
 const client = new LexioClient();
 
 // Sync (≤ 4 total calls) — results returned immediately
@@ -493,7 +493,7 @@ print(status.byok_enabled)      # True`}
   LexioPromptNotFoundError,
   LexioRateLimitError,
   LexioQuotaExceededError,
-} from '@kenlexio/sdk';
+} from '@kenlexio-sdk/sdk';
 
 try {
   const prompt = await client.getPrompt('customer-support', { customer_name: 'Alice' });
