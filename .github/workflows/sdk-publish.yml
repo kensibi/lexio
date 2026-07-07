@@ -20,7 +20,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           registry-url: https://registry.npmjs.org
 
       - name: Check if version bump required
@@ -43,16 +43,18 @@ jobs:
         working-directory: sdk/typescript
         run: npm ci
 
+      - name: Update npm CLI for OIDC trusted publishing
+        if: steps.ts-version-check.outputs.should_publish == 'true'
+        run: npm install -g npm@latest
+
       - name: Build
         if: steps.ts-version-check.outputs.should_publish == 'true'
         working-directory: sdk/typescript
         run: npm run build
 
-      - name: Publish to npm with provenance
+      - name: Publish to npm via Trusted Publisher
         if: steps.ts-version-check.outputs.should_publish == 'true'
         working-directory: sdk/typescript
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --provenance --access public
 
   publish-python:
