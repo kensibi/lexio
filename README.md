@@ -16,7 +16,6 @@ Lexio is a prompt management platform for teams building with LLMs. Version prom
 | **Invocation analytics** | Every `getPrompt` call is logged. Query your invocation history with pagination, slug filtering, and date ranges. |
 | **Multi-model comparison** | Run a prompt across Claude, GPT-4o, DeepSeek, Gemini, or Ollama in a single API call. |
 | **LLM-as-judge scoring** | Score outputs per criterion with a cost-efficient judge model. Consensus check flags divergent scores. |
-| **Prompt regression CI** | Block a PR or deploy if a candidate prompt scores below the stable baseline. |
 | **Encrypted storage** | All prompt templates stored with AES-256 Vault encryption. Scoped API keys. Never logged in plaintext. |
 
 ---
