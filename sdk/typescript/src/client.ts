@@ -138,6 +138,10 @@ export class LexioClient {
       used_tokens: number;
       limit_tokens: number;
       remaining_tokens: number;
+      org_id?: string;
+      byok_enabled?: boolean;
+      concurrent_comparisons_allowed?: number;
+      reset_at?: string;
     }>('GET', '/sdk/quotas');
 
     const result: EntitlementStatus = {
@@ -145,6 +149,10 @@ export class LexioClient {
       usedTokens: raw.used_tokens ?? 0,
       limitTokens: raw.limit_tokens ?? 0,
       remainingTokens: raw.remaining_tokens ?? 0,
+      orgId: raw.org_id,
+      byokEnabled: raw.byok_enabled ?? false,
+      concurrentComparisonsAllowed: raw.concurrent_comparisons_allowed,
+      resetAt: raw.reset_at,
     };
 
     this.cachedEntitlement = result;

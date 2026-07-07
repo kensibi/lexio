@@ -13,6 +13,10 @@ export interface EntitlementStatus {
   usedTokens: number;
   limitTokens: number;
   remainingTokens: number;
+  orgId?: string;
+  byokEnabled?: boolean;
+  concurrentComparisonsAllowed?: number;
+  resetAt?: string;
 }
 
 export interface PromptResult {
