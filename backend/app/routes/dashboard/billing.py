@@ -7,15 +7,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from app.auth.dependencies import _service_client, get_user_context
 from app.models.auth import UserContext
+from app.models.common import PLAN_DEFAULTS
 
 router = APIRouter()
-
-PLAN_DEFAULTS = {
-    "free": {"concurrentComparisons": 2},
-    "pro": {"concurrentComparisons": 10},
-    "team": {"concurrentComparisons": 50},
-    "enterprise": {"concurrentComparisons": 200},
-}
 
 
 @router.get("/billing/entitlement")

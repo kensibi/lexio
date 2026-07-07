@@ -191,3 +191,70 @@ def test_quotas_returns_usage():
     assert "used_tokens" in body
     assert body["used_tokens"] == 500  # 100+200+50+150
     assert body["limit_tokens"] == 500000
+
+
+def _run_quotas_with_org(org_data, usage_data=None):
+    from app.auth.dependencies import get_any_context
+
+    usage_data = usage_data if usage_data is not None else []
+
+    mock_db = MagicMock()
+    org_exec = MagicMock()
+    org_exec.data = org_data
+    usage_exec = MagicMock()
+    usage_exec.data = usage_data
+
+    call_count = [0]
+
+    def execute_side_effect():
+        call_count[0] += 1
+        if call_count[0] == 1:
+            return org_exec
+        return usage_exec
+
+    mock_db.schema.return_value = mock_db
+    mock_db.from_.return_value = mock_db
+    mock_db.select.return_value = mock_db
+    mock_db.eq.return_value = mock_db
+    mock_db.single.return_value = mock_db
+    mock_db.gte.return_value = mock_db
+    mock_db.execute.side_effect = execute_side_effect
+
+    app.dependency_overrides[get_any_context] = override_any_ctx
+    with patch("app.routes.sdk.quotas._service_client", return_value=mock_db):
+        client = TestClient(app)
+        resp = client.get("/sdk/quotas")
+
+    app.dependency_overrides.clear()
+    return resp
+
+
+def test_quotas_reflects_byok_enabled_column():
+    org_data = {"plan": "free", "monthly_token_limit": 500000, "byok_enabled": True}
+    resp = _run_quotas_with_org(org_data)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["byok_enabled"] is True
+
+    org_data_false = {"plan": "free", "monthly_token_limit": 500000, "byok_enabled": False}
+    resp2 = _run_quotas_with_org(org_data_false)
+    assert resp2.status_code == 200
+    assert resp2.json()["byok_enabled"] is False
+
+
+@pytest.mark.parametrize(
+    "plan,expected_concurrency",
+    [
+        ("free", 2),
+        ("pro", 10),
+        ("team", 50),
+        ("enterprise", 200),
+    ],
+)
+def test_quotas_concurrent_comparisons_allowed_varies_by_plan(plan, expected_concurrency):
+    org_data = {"plan": plan, "monthly_token_limit": 500000, "byok_enabled": False}
+    resp = _run_quotas_with_org(org_data)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["plan"] == plan
+    assert body["concurrent_comparisons_allowed"] == expected_concurrency
