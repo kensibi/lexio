@@ -27,16 +27,3 @@ export type {
   ListInvocationsOptions,
   InvocationsPage,
 } from './types.js';
-export { LexioRegressionClient } from './regression.js';
-export type {
-  RegressionOptions,
-  RegressionResult,
-  RegressionTestCase,
-  RegressionCaseResult,
-  TollgateOptions,
-  TollgatePromptSpec,
-  TollgateResult,
-  TollgatePromptResult,
-  PRCommitOptions,
-  PRCommitResult,
-} from './regression.js';
