@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "lexio-sdk"
 version = "1.0.0"
-description = "Official Lexio SDK for Python"
+description = "Official Python SDK for Lexio — governed prompt delivery (versioned, approved, auditable prompts)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

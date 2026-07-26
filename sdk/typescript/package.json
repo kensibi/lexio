@@ -1,7 +1,7 @@
 {
   "name": "@kenlexio/sdk",
   "version": "1.0.0",
-  "description": "Official Lexio SDK for Node.js and Edge runtimes",
+  "description": "Official TypeScript SDK for Lexio — governed prompt delivery (versioned, approved, auditable prompts) for Node.js and Edge runtimes",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
