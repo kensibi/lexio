@@ -46,9 +46,8 @@ Requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NE
 
 ```bash
 cd sdk/typescript
-npm run build       # tsup → dist/
+npm run build       # tsc → dist/
 npm run typecheck
-npm test            # jest
 ```
 
 ### Python SDK
