@@ -7,18 +7,18 @@ import { LexioLogo } from "@/components/layout/LexioLogo";
 const features = [
   {
     icon: GitBranch,
-    title: "Version every prompt",
-    body: "Track stable and draft revisions. Roll back instantly. Never ship a broken prompt again.",
+    title: "Versioned and approved",
+    body: "Every prompt change creates an immutable version. Promote to stable only when it's approved — and roll back instantly.",
   },
   {
     icon: BarChart2,
-    title: "Live invocation analytics",
-    body: "See which prompts are called, when, and how fast. Paginated API access included.",
+    title: "Auditable by default",
+    body: "Every fetch is logged. Know exactly which version was delivered, to which client, when — with paginated API access.",
   },
   {
     icon: ShieldCheck,
-    title: "Encrypted at rest",
-    body: "Prompt templates stored with Vault-backed AES-256 encryption and scoped API keys.",
+    title: "Governed and encrypted",
+    body: "Vault-backed AES-256 encryption, scoped API keys, and role-based control over who can change what ships.",
   },
 ];
 
@@ -178,14 +178,14 @@ export default function LandingPage() {
           </div>
 
           <h1 style={{ fontSize: "clamp(2.5rem, 6vw, 4.5rem)", fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.02em", margin: "0 0 24px", color: TEXT }}>
-            The prompt registry<br />
-            built for{" "}
+            Governed prompt delivery<br />
+            for{" "}
             <span style={{ color: TEAL }}>production.</span>
           </h1>
 
           <p style={{ color: MUTED, fontSize: 18, lineHeight: 1.65, maxWidth: 540, margin: "0 0 40px" }}>
-            Version, evaluate, and ship prompts with confidence. Lexio gives your team a single
-            controlled layer between your code and your LLMs.
+            Every prompt change versioned, approved, and auditable — delivered to every
+            environment and client through one controlled layer between your code and your LLMs.
           </p>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center", marginBottom: 48 }}>
@@ -204,7 +204,7 @@ export default function LandingPage() {
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-            {["Version control", "LLM evaluation", "Usage analytics"].map((label) => (
+            {["Versioned", "Approved", "Auditable", "Delivered"].map((label) => (
               <span
                 key={label}
                 style={{ border: `1px solid ${BORDER}`, borderRadius: 999, padding: "5px 14px", fontSize: 12, color: SUBTLE }}
@@ -247,10 +247,10 @@ export default function LandingPage() {
             <div>
               <span style={{ color: TEAL, fontSize: 12, fontWeight: 700, letterSpacing: "0.1em", display: "block", marginBottom: 16 }}>SDK</span>
               <h2 style={{ fontSize: "clamp(1.6rem, 3vw, 2.2rem)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.01em", margin: "0 0 16px", color: TEXT }}>
-                Fetch live prompts<br />in one line.
+                Deliver approved prompts<br />in one line.
               </h2>
               <p style={{ color: MUTED, fontSize: 15, lineHeight: 1.65, margin: 0 }}>
-                Integrate in seconds. The SDK handles caching, retries, and variable interpolation automatically.
+                Every client gets the approved version — the SDK handles caching, retries, and variable interpolation automatically.
               </p>
             </div>
 

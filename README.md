@@ -1,8 +1,8 @@
 # Lexio
 
-**Prompt registry for production AI — Early Access**
+**Governed prompt delivery for production AI — Early Access**
 
-Lexio is a prompt management platform for teams building with LLMs. Version prompts, manage them programmatically via SDK or REST API, and monitor every invocation — with the same discipline you apply to code.
+Lexio is a governed prompt delivery platform for teams building with LLMs. Every prompt change is versioned, approved, and auditable — and delivered to every environment and client via SDK or REST API, with the same discipline you apply to code.
 
 ---
 
@@ -10,10 +10,10 @@ Lexio is a prompt management platform for teams building with LLMs. Version prom
 
 | Capability | Description |
 |---|---|
-| **Prompt versioning** | Every change creates an immutable version. Stable, draft, and named labels (e.g. `v2-candidate`, `staging`). |
-| **SDK prompt management** | Create, update, and delete prompts and versions directly from your code or CI pipeline via API key. |
-| **Live prompt fetch** | Retrieve the active version of any prompt at runtime with in-memory caching and automatic retries. |
-| **Invocation analytics** | Every `getPrompt` call is logged. Query your invocation history with pagination, slug filtering, and date ranges. |
+| **Versioned changes** | Every change creates an immutable version. Stable, draft, and named labels (e.g. `v2-candidate`, `staging`). |
+| **Approved promotion** | Nothing ships until it's promoted to stable. Manage prompts and versions from code or CI via scoped API keys. |
+| **Governed delivery** | Clients fetch the approved version of any prompt at runtime, across environments, with caching and automatic retries. |
+| **Audit trail** | Every `getPrompt` call is logged. Query which version was delivered where, with pagination, slug filtering, and date ranges. |
 | **Multi-model comparison** | Run a prompt across Claude, GPT-4o, DeepSeek, Gemini, or Ollama in a single API call. |
 | **LLM-as-judge scoring** | Score outputs per criterion with a cost-efficient judge model. Consensus check flags divergent scores. |
 | **Encrypted storage** | All prompt templates stored with AES-256 Vault encryption. Scoped API keys. Never logged in plaintext. |
