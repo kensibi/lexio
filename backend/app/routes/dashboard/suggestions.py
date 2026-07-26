@@ -12,6 +12,7 @@ from app.auth.dependencies import _service_client, _user_client, get_any_context
 from app.config import get_settings
 from app.evaluator.judge import invoke_judge
 from app.models.auth import ApiKeyContext, UserContext
+from app.services.audit import record_audit_event
 
 router = APIRouter()
 
@@ -242,6 +243,10 @@ async def apply_suggestion(
         .execute()
     )
 
+    # Never log template text — version metadata only.
+    record_audit_event(ctx, "suggestion.apply", "prompt_version", new_version["id"],
+                       after={"suggestion_id": suggestion_id, "prompt_id": pv["prompt_id"],
+                              "version_number": version_number, "label": "draft"})
     return {"new_version_id": new_version["id"]}
 
 

@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.auth.dependencies import _service_client, _user_client, get_user_context, require_role
 from app.models.auth import UserContext
+from app.services.audit import record_audit_event
 
 router = APIRouter()
 
@@ -100,6 +101,8 @@ async def generate_api_key(
     if not data:
         raise HTTPException(status_code=500, detail="Failed to create API key")
 
+    record_audit_event(ctx, "api_key.create", "api_key", data["id"],
+                       after={"name": body.name, "key_prefix": prefix, "scopes": body.scopes})
     return {**data, "raw_key": raw_key}
 
 
@@ -129,6 +132,7 @@ async def revoke_key(
         except Exception:
             pass
 
+    record_audit_event(ctx, "api_key.revoke", "api_key", key_id)
     return {"revoked": True}
 
 
@@ -232,6 +236,8 @@ async def register_provider_key(
             .execute()
         )
 
+    record_audit_event(ctx, "provider_key.register", "provider_key", None,
+                       after={"provider": body.provider, "updated_existing": bool(existing)})
     return {"provider": body.provider, "registered": True}
 
 
@@ -267,4 +273,7 @@ async def revoke_provider_key(
         .like("name", "__byok__%")
         .execute()
     )
+    record_audit_event(ctx, "provider_key.revoke", "provider_key",
+                       existing["id"] if existing else None,
+                       after={"provider": provider})
     return {"provider": provider, "revoked": True}
