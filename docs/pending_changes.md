@@ -31,7 +31,7 @@
 ## Test & Tooling
 
 ### 6. SDK not yet published to npm / PyPI
-- TypeScript SDK dist is built (`sdk/typescript/dist/`). Requires `NPM_TOKEN` GitHub Actions secret before `sdk-publish.yml` can publish `@lexio/sdk` to npm.
+- TypeScript SDK dist is built (`sdk/typescript/dist/`). Requires `NPM_TOKEN` GitHub Actions secret before `sdk-publish.yml` can publish `@kenlexio/sdk` to npm.
 - Python SDK dist is built (`sdk/python/dist/`). Requires PyPI Trusted Publisher configured for `lexio-sdk`.
 - Both SDKs will publish automatically on next push to `main` touching `sdk/**` once prerequisites are in place.
 

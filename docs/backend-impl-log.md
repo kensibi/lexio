@@ -222,7 +222,7 @@ Frontend deployment to Vercel (separate pipeline).
 
 ## 7. SDK
 
-### TypeScript SDK (`sdk/typescript/`, package `@lexio/sdk` v1.0.0)
+### TypeScript SDK (`sdk/typescript/`, package `@kenlexio/sdk` v1.0.0)
 - **Runtime:** Node.js 18+, native `fetch`, NodeNext module resolution
 - **Modules:** `errors.ts` (8 error classes), `types.ts` (all interfaces), `cache.ts` (prompt cache, key = slug:tag:version), `retry.ts` (exponential backoff [250, 500, 1000]ms, Retry-After header aware), `client.ts` (LexioClient — 9 public methods), `cli.ts` (6 commands), `index.ts` (public exports)
 - **Methods:** `checkEntitlement`, `getPrompt`, `listPrompts`, `runTests`, `getResult`, `waitForResult` (polls with configurable interval/timeout), `createPrompt`, `createPromptVersion`, `promoteVersion`
@@ -238,7 +238,7 @@ Frontend deployment to Vercel (separate pipeline).
 - **Dist:** `lexio_sdk-1.0.0.tar.gz` and `lexio_sdk-1.0.0-py3-none-any.whl` built locally. **Not yet published to PyPI** — requires PyPI Trusted Publisher config for `lexio-sdk` project before `sdk-publish.yml` can succeed.
 
 ### SDK Publish Prerequisites (not yet done)
-- **npm (`@lexio/sdk`):** add `NPM_TOKEN` repository secret to GitHub; `sdk-publish.yml` uses OIDC provenance publish.
+- **npm (`@kenlexio/sdk`):** add `NPM_TOKEN` repository secret to GitHub; `sdk-publish.yml` uses OIDC provenance publish.
 - **PyPI (`lexio-sdk`):** configure Trusted Publisher in PyPI project settings (GitHub Actions, repo `lexio`, workflow `sdk-publish.yml`). No secret needed after that.
 
 ---
