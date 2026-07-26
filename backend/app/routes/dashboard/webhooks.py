@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.auth.dependencies import _service_client, get_user_context, require_role
 from app.models.auth import UserContext
+from app.services.audit import record_audit_event
 
 router = APIRouter()
 
@@ -57,6 +58,8 @@ async def create_webhook(
     if not rows:
         raise HTTPException(status_code=500, detail="Failed to create webhook")
     webhook = rows[0]
+    record_audit_event(ctx, "webhook.create", "webhook", webhook["id"],
+                       after={"url": body.url, "events": body.events})
     webhook["signing_secret"] = signing_secret
     return webhook
 
@@ -80,4 +83,5 @@ async def delete_webhook(
         raise HTTPException(status_code=404, detail="Webhook not found")
 
     db.schema("private").from_("webhooks").delete().eq("id", webhook_id).execute()
+    record_audit_event(ctx, "webhook.delete", "webhook", webhook_id)
     return {"deleted": webhook_id}

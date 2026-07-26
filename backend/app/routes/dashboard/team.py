@@ -10,6 +10,7 @@ from supabase import create_client
 from app.config import get_settings
 from app.auth.dependencies import _service_client, _user_client, get_user_context, require_role
 from app.models.auth import UserContext
+from app.services.audit import record_audit_event
 
 router = APIRouter()
 
@@ -58,6 +59,8 @@ async def invite_member(
         if "already been registered" in msg or "already registered" in msg:
             raise HTTPException(status_code=409, detail="A user with this email is already registered")
         raise HTTPException(status_code=500, detail=str(e))
+    record_audit_event(ctx, "team.member_invite", "user", None,
+                       after={"email": body.email, "role": body.role})
     return {"invited": True, "email": body.email}
 
 
@@ -72,6 +75,7 @@ async def update_member_role(
         "p_user_id": user_id,
         "p_role": body.role,
     }).execute()
+    record_audit_event(ctx, "team.member_update", "user", user_id, after={"role": body.role})
     return {"updated": True}
 
 
@@ -82,4 +86,5 @@ async def remove_member(
 ):
     db = _user_client(ctx.jwt_token)
     db.rpc("remove_member", {"p_user_id": user_id}).execute()
+    record_audit_event(ctx, "team.member_remove", "user", user_id)
     return {"removed": True}

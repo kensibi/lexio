@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.auth.dependencies import _service_client, _user_client, get_user_context
 from app.models.auth import UserContext
+from app.services.audit import record_audit_event
 
 router = APIRouter()
 
@@ -60,6 +61,8 @@ async def create_prompt(
         "p_name": body.name,
         "p_description": body.description,
     }).execute()
+    record_audit_event(ctx, "prompt.create", "prompt", result.data,
+                       after={"slug": body.slug, "name": body.name, "description": body.description})
     return {"id": result.data}
 
 
@@ -78,6 +81,7 @@ async def update_prompt(
     if body.tags is not None:
         updates["p_tags"] = body.tags
     result = db.schema("api").rpc("update_prompt", {"p_id": prompt_id, **updates}).execute()
+    record_audit_event(ctx, "prompt.update", "prompt", prompt_id, after=updates)
     return {"updated": True}
 
 
@@ -88,6 +92,7 @@ async def delete_prompt(
 ):
     db = _user_client(ctx.jwt_token)
     result = db.schema("api").rpc("delete_prompt", {"p_id": prompt_id}).execute()
+    record_audit_event(ctx, "prompt.delete", "prompt", prompt_id)
     return {"deleted": True}
 
 
@@ -98,6 +103,7 @@ async def restore_prompt(
 ):
     db = _user_client(ctx.jwt_token)
     db.schema("api").rpc("restore_prompt", {"p_id": prompt_id}).execute()
+    record_audit_event(ctx, "prompt.restore", "prompt", prompt_id)
     return {"restored": True}
 
 
@@ -169,6 +175,9 @@ async def create_version(
 
     rows = result.data or []
     version_id = rows[0]["id"] if rows else None
+    # Never log template text — version metadata only.
+    record_audit_event(ctx, "prompt_version.create", "prompt_version", version_id,
+                       after={"prompt_id": prompt_id, "version_number": next_version, "label": body.label or "stable"})
     return {"id": version_id}
 
 
@@ -180,4 +189,6 @@ async def promote_version(
 ):
     db = _user_client(ctx.jwt_token)
     result = db.schema("api").rpc("promote_version", {"p_version_id": version_id}).execute()
+    record_audit_event(ctx, "prompt_version.promote", "prompt_version", version_id,
+                       after={"prompt_id": prompt_id})
     return {"promoted": True, "prompt_version_id": version_id}

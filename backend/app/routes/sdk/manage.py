@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.auth.dependencies import _service_client, _user_client, get_any_context
 from app.models.auth import ApiKeyContext, UserContext
+from app.services.audit import record_audit_event
 
 router = APIRouter()
 
@@ -65,6 +66,8 @@ async def sdk_create_prompt(
     rows = result.data or []
     if not rows:
         raise HTTPException(status_code=500, detail="Failed to create prompt")
+    record_audit_event(ctx, "prompt.create", "prompt", rows[0]["id"],
+                       after={"slug": body.slug, "name": body.name, "description": body.description})
     return {"id": rows[0]["id"]}
 
 
@@ -92,6 +95,7 @@ async def sdk_update_prompt(
         updates["tags"] = body.tags
     if updates:
         db.schema("private").from_("prompts").update(updates).eq("id", prompt_id).execute()
+    record_audit_event(ctx, "prompt.update", "prompt", prompt_id, after=updates)
     return {"updated": True}
 
 
@@ -110,6 +114,7 @@ async def sdk_delete_prompt(
     if not check.data:
         raise HTTPException(status_code=404, detail="Prompt not found")
     db.schema("private").from_("prompts").update({"deleted_at": "now()"}).eq("id", prompt_id).execute()
+    record_audit_event(ctx, "prompt.delete", "prompt", prompt_id)
     return {"deleted": True}
 
 
@@ -181,6 +186,9 @@ async def sdk_create_version(
 
     rows = result.data or []
     version_id = rows[0]["id"] if rows else None
+    # Never log template text — version metadata only.
+    record_audit_event(ctx, "prompt_version.create", "prompt_version", version_id,
+                       after={"prompt_id": prompt_id, "version_number": next_version, "label": body.label})
     return {"id": version_id}
 
 
@@ -205,6 +213,8 @@ async def sdk_update_version(
     if not check.data:
         raise HTTPException(status_code=404, detail="Version not found")
     db.schema("private").from_("prompt_versions").update({"label": body.label}).eq("id", version_id).execute()
+    record_audit_event(ctx, "prompt_version.update", "prompt_version", version_id,
+                       after={"prompt_id": prompt_id, "label": body.label})
     return {"updated": True}
 
 
@@ -228,4 +238,6 @@ async def sdk_delete_version(
     if not check.data:
         raise HTTPException(status_code=404, detail="Version not found")
     db.schema("private").from_("prompt_versions").delete().eq("id", version_id).execute()
+    record_audit_event(ctx, "prompt_version.delete", "prompt_version", version_id,
+                       after={"prompt_id": prompt_id})
     return {"deleted": True}
