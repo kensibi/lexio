@@ -31,8 +31,8 @@ def _chain(data, count=0):
     execute_result.data = data
     execute_result.count = count
     for m in ("schema", "from_", "table", "select", "eq", "order", "range",
-              "is_", "not_", "like", "single", "maybe_single", "insert",
-              "update", "delete", "rpc"):
+              "limit", "is_", "not_", "like", "single", "maybe_single",
+              "insert", "update", "delete", "rpc"):
         getattr(mock, m).return_value = mock
     mock.not_.is_.return_value = mock
     mock.execute.return_value = execute_result
@@ -209,6 +209,30 @@ def test_delete_webhook_records_audit():
 
 
 # ---------------------------------------------------------------------------
+# Dashboard: suggestions
+# ---------------------------------------------------------------------------
+def test_apply_suggestion_records_audit():
+    from app.auth.dependencies import get_any_context
+    app.dependency_overrides[get_any_context] = lambda: ADMIN_CTX
+    service_db = _chain({
+        "id": "s1", "organisation_id": ADMIN_CTX.org_id,
+        "prompt_version_id": "pv1", "revised_prompt_text": "SECRET REVISED",
+        "revised_system_prompt": None, "prompt_id": "pr1", "version_number": 2,
+    })
+    user_db = _chain([{"id": "nv1"}])
+    with patch("app.routes.dashboard.suggestions._service_client", return_value=service_db), \
+         patch("app.routes.dashboard.suggestions._user_client", return_value=user_db), \
+         patch("app.routes.dashboard.suggestions.record_audit_event") as audit:
+        resp = _client().post("/dashboard/suggestions/s1/apply")
+    assert resp.status_code == 200
+    audit.assert_called_once()
+    assert audit.call_args.args[1] == "suggestion.apply"
+    assert audit.call_args.args[2] == "prompt_version"
+    assert audit.call_args.args[3] == "nv1"
+    assert "SECRET REVISED" not in str(audit.call_args)
+
+
+# ---------------------------------------------------------------------------
 # SDK manage routes (API-key context)
 # ---------------------------------------------------------------------------
 def _override_api_key():
@@ -236,6 +260,18 @@ def test_sdk_manage_mutations_record_audit(method, url, body, action):
     audit.assert_called_once()
     assert audit.call_args.args[1] == action
     assert "SECRET" not in str(audit.call_args)
+
+
+def test_sdk_empty_patch_skips_update_and_audit():
+    _override_api_key()
+    mock_db = _chain({"id": "p1"})
+    with patch("app.routes.sdk.manage._service_client", return_value=mock_db), \
+         patch("app.routes.sdk.manage.record_audit_event") as audit:
+        resp = _client().patch("/sdk/prompts/p1", json={})
+    assert resp.status_code == 200
+    assert resp.json() == {"updated": False}
+    audit.assert_not_called()
+    mock_db.update.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

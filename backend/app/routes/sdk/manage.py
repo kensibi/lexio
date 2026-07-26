@@ -93,8 +93,10 @@ async def sdk_update_prompt(
         updates["description"] = body.description
     if body.tags is not None:
         updates["tags"] = body.tags
-    if updates:
-        db.schema("private").from_("prompts").update(updates).eq("id", prompt_id).execute()
+    if not updates:
+        # Nothing to change — skip both the DB update and the audit event.
+        return {"updated": False}
+    db.schema("private").from_("prompts").update(updates).eq("id", prompt_id).execute()
     record_audit_event(ctx, "prompt.update", "prompt", prompt_id, after=updates)
     return {"updated": True}
 

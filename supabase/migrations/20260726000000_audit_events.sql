@@ -33,6 +33,11 @@ CREATE POLICY service_role_bypass ON private.audit_events
 
 -- ── api.my_audit_events view ──────────────────────────────────────────────────
 -- Exposes audit events scoped to the calling user's organisation.
+-- Restricted to owner/admin callers: audit payloads can contain privileged
+-- data (e.g. pending invite email addresses), so members/viewers must not
+-- read them. Role is resolved via private.users on auth.uid(), matching the
+-- pattern used by the SECURITY DEFINER functions in
+-- 20260616000200_roles_and_secdef_functions.sql.
 CREATE OR REPLACE VIEW api.my_audit_events
 WITH (security_invoker = false)  -- SECURITY DEFINER semantics via view owner
 AS
@@ -47,6 +52,13 @@ SELECT
   ae.created_at
 FROM private.audit_events ae
 WHERE ae.org_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::uuid
+  AND EXISTS (
+    SELECT 1 FROM private.users u
+    WHERE u.supabase_auth_id = auth.uid()
+      AND u.organisation_id = ae.org_id
+      AND u.deleted_at IS NULL
+      AND u.role IN ('owner', 'admin')
+  )
 ORDER BY ae.created_at DESC;
 
 GRANT SELECT ON api.my_audit_events TO authenticated;
