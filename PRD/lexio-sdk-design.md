@@ -222,14 +222,14 @@ interface PromptMetadata {
 
 ## 4. Runtime Implementations
 
-### 4.1. Node.js / TypeScript (`@lexio/sdk`)
+### 4.1. Node.js / TypeScript (`@kenlexio/sdk`)
 * **Environment:** Node.js 18+, Edge Runtime compatible (Cloudflare Workers, Vercel Edge).
 * **HTTP Client:** Native `fetch` API.
 * **Typing:** Fully typed with TypeScript. Generics can be used for variable shapes.
 * **CLI entry point:** `lexio` binary registered in `package.json#bin`.
 
 ```typescript
-import { LexioClient } from '@lexio/sdk';
+import { LexioClient } from '@kenlexio/sdk';
 
 const lexio = new LexioClient({ apiKey: process.env.LEXIO_API_KEY, cache: true });
 
@@ -634,7 +634,7 @@ All three methods available on both `LexioRegressionClient` (sync) and `AsyncLex
 ## 9. Repo Structure
 
 ```
-/sdk/typescript/          @lexio/sdk npm package
+/sdk/typescript/          @kenlexio/sdk npm package
   src/
     client.ts             LexioClient class
     cli.ts                CLI entry point (bin/lexio)

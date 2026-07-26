@@ -45,10 +45,9 @@ Requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NE
 ### TypeScript SDK
 
 ```bash
-cd sdk
-npm run build       # tsup → dist/
+cd sdk/typescript
+npm run build       # tsc → dist/
 npm run typecheck
-npm test            # jest
 ```
 
 ### Python SDK
@@ -168,6 +167,6 @@ Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch re
 
 - BYOK inline keys are not forwarded to async ARQ jobs — only registered vault keys work for async runs
 - Billing/subscription UI is intentionally disabled (Day 2 feature)
-- SDK not yet published to npm/PyPI — requires `NPM_TOKEN` and PyPI Trusted Publisher
+- SDKs published: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI (OIDC trusted publishing via `sdk-publish.yml`)
 - Backend test coverage ~51% (target 80%)
 - E2E Playwright tests exist but are not wired to CI

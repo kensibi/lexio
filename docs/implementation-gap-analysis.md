@@ -29,7 +29,7 @@ The highest-priority fixes are:
 A complete prompt regression and CI/CD quality gate layer has been added as a separate, conflict-free module:
 
 - **New edge function:** `supabase/functions/prompt-regression/index.ts` — stateless, synchronous, no DB writes, no migrations. Resolves stable + candidate versions, invokes the model against both in parallel, scores via the shared evaluator, returns `{ passed, delta, baselineScore, candidateScore, results[] }`.
-- **TypeScript SDK:** `sdk/src/regression.ts` — `LexioRegressionClient` with `checkRegression()`, `checkPRCommit()`, `checkPipelineTollgate()`. Exported from `@lexio/sdk`.
+- **TypeScript SDK:** `sdk/typescript/src/regression.ts` — `LexioRegressionClient` with `checkRegression()`, `checkPRCommit()`, `checkPipelineTollgate()`. Exported from `@kenlexio/sdk`.
 - **Python SDK:** `sdk/python/lexio/regression.py` — `LexioRegressionClient` (sync) and `AsyncLexioRegressionClient` (async). Both exported from `lexio`.
 - **Docs:** `sdk/README.md` — full SDK reference with examples for all methods across TypeScript and Python.
 - **Root README:** Updated to reflect full project scope and SDK capabilities.
