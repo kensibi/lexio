@@ -13,12 +13,12 @@ const features = [
   {
     icon: BarChart2,
     title: "Auditable by default",
-    body: "Every fetch is logged. Know exactly which version was delivered, to which client, when — with paginated API access.",
+    body: "Every fetch is logged. Query invocation history per prompt and version with pagination, slug filtering, and date ranges.",
   },
   {
     icon: ShieldCheck,
     title: "Governed and encrypted",
-    body: "Vault-backed AES-256 encryption, scoped API keys, and role-based control over who can change what ships.",
+    body: "Vault-backed AES-256 encryption, scoped API keys, and an audit trail of every versioned, label-promoted change.",
   },
 ];
 
