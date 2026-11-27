@@ -1,3 +1,8 @@
+> **Status (2026-11-27):** the production backend now runs on the Vercel project
+> `lexio-backend` (Root Directory `backend/`), served at https://api.lexio.studio
+> and deployed by the `deploy-backend` job in `.github/workflows/deploy-production.yml`.
+> The Oracle VM instructions below are historical.
+
 # Lexio Backend — Oracle VM Deployment Guide
 
 **VM**: `ubuntu@79.72.81.249` | **Region**: `uk-london-1`
