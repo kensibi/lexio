@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,14 @@ class Settings(BaseSettings):
     SUPABASE_JWKS_URL: str = ""
 
     REDIS_URL: str = "redis://localhost:6379/0"
+    # Injected by the Vercel Marketplace Upstash integration (rediss:// TCP/TLS URL).
+    # Used only when REDIS_URL is not set at all; explicit REDIS_URL=none still disables Redis.
+    KV_URL: str = ""
+    # Redis client tuning (serverless-safe defaults; see app/redis_client.py)
+    REDIS_SOCKET_TIMEOUT: float = 2.0
+    REDIS_CONNECT_TIMEOUT: float = 2.0
+    REDIS_HEALTH_CHECK_INTERVAL: int = 30
+    REDIS_MAX_CONNECTIONS: int | None = None  # default: 5 on Vercel, unbounded on VM
 
     # asyncpg connection string for lexio_worker role (background jobs)
     DATABASE_URL: str = ""
@@ -30,6 +39,12 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = "Lexio <notifications@lexio.studio>"
     MAX_NOTIFICATION_ATTEMPTS: int = 3
+
+    @model_validator(mode="after")
+    def _redis_url_fallback(self):
+        if "REDIS_URL" not in self.model_fields_set and self.KV_URL.strip():
+            self.REDIS_URL = self.KV_URL.strip()
+        return self
 
 
 @lru_cache
