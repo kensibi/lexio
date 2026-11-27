@@ -307,15 +307,19 @@ revoke_ssh() { # state-entry
 # ---------- manual secrets ----------
 gh_issue() { GH_TOKEN="${GH_ISSUE_TOKEN:-${GH_TOKEN:-}}" gh "$@"; }
 check_manual() { # name
-  local name="$1" max age title body num
+  local name="$1" max age title body num requested=false
+  [[ -n "$ONLY" && "$ONLY" == "$name" ]] && requested=true
   max="$(sget '.max_age_days')"
   title="Secret rotation due: $name"
   if age="$(oci_age_days "$name" 2>/dev/null)"; then
-    if ((age <= max)); then record "$name" age-check Done "age ${age}d <= ${max}d"; return 0; fi
-    body="Secret \`$name\` is ${age} days old (max ${max}). Rotate it manually at the provider, then store the new value in OCI Vault \`Alexia\` (and any other destination)."
+    if ((age <= max)) && ! $requested; then record "$name" age-check Done "age ${age}d <= ${max}d"; return 0; fi
+    body="Secret \`$name\` is ${age} days old (max ${max})."
+    if $requested; then body="$body Rotation was requested manually (--only)."; fi
+    body="$body Rotate it manually at the provider, then store the new value in OCI Vault \`Alexia\` (and any other destination)."
   else
     age="unknown"
     body="Secret \`$name\` has no readable version in OCI Vault, so its age cannot be checked (max ${max}d). Store it in the vault after the next manual rotation."
+    if $requested; then body="$body Rotation was requested manually (--only)."; fi
   fi
   num="$(gh_issue issue list --repo "$GH_REPO" --state open --search "\"$title\" in:title" --json number,title |
     jq -r --arg t "$title" '[.[]|select(.title==$t)][0].number // empty')" || num=""
@@ -324,7 +328,11 @@ check_manual() { # name
   else
     gh_issue issue create --repo "$GH_REPO" --title "$title" --body "$body" >/dev/null || { record "$name" age-check "Not done" "issue create failed"; return 1; }
   fi
-  record "$name" age-check "Not done" "due (age ${age}), issue opened/updated"
+  if $requested; then
+    record "$name" age-check "Not done" "due (requested manually, age ${age}), issue opened/updated"
+  else
+    record "$name" age-check "Not done" "due (age ${age}), issue opened/updated"
+  fi
 }
 
 # ---------- dry-run ----------
@@ -333,7 +341,7 @@ plan_one() {
   gen="$(sget '.generator')"; max="$(sget '.max_age_days')"
   printf '[dry-run] %s (generator=%s, max_age_days=%s)\n' "$name" "$gen" "$max"
   case "$gen" in
-    manual) printf '  - check age of OCI secret; open/update issue "Secret rotation due: %s" if older than %sd\n' "$name" "$max"
+    manual) printf '  - check age of OCI secret; open/update issue "Secret rotation due: %s" if older than %sd (always, when selected with --only)\n' "$name" "$max"
       record "$name" age-check Planned ;;
     supabase-api-key)
       printf '  - list existing %s* keys (old), create new secret key via POST /v1/projects/<ref>/api-keys\n' "$SB_PREFIX"
