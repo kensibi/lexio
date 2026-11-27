@@ -31,9 +31,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             window_bucket = int(time.time() // 60)
             key = f"lx:{environment}:rl:{rate_key}:{window_bucket}"
 
-            count = await redis.incr(key)
-            if count == 1:
-                await redis.expire(key, 120)
+            # MULTI/EXEC: INCR + EXPIRE applied atomically in one round trip, so a
+            # dropped connection can never leave a counter without a TTL.
+            async with redis.pipeline(transaction=True) as pipe:
+                pipe.incr(key)
+                pipe.expire(key, 120)
+                count, _ = await pipe.execute()
 
             if count > self.limit:
                 return JSONResponse(

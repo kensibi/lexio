@@ -2,9 +2,9 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-import redis.asyncio as aioredis
 
-from app.config import get_settings, redis_enabled
+from app.config import get_settings
+from app.redis_client import get_redis_client
 from app.db.worker import init_worker_pool, close_worker_pool
 from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
@@ -17,11 +17,7 @@ from app.routes.public_api import router as public_router
 async def lifespan(app: FastAPI):
     settings = get_settings()
     # Redis is optional (e.g. Vercel without a worker): routes/middleware handle None.
-    app.state.redis = (
-        aioredis.from_url(settings.REDIS_URL, decode_responses=True)
-        if redis_enabled(settings.REDIS_URL)
-        else None
-    )
+    app.state.redis = get_redis_client(settings)
     app.state.settings = settings
     # Nothing in the API path uses the pool; avoid idle DB connections per serverless instance.
     if settings.DATABASE_URL and not os.environ.get("VERCEL"):
