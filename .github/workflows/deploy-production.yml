@@ -97,7 +97,7 @@ jobs:
             20260616212803 20260616212936 \
             20260617205316 20260619181138 20260619182330 20260619182843 \
             20260622211829 20260622211840 20260626054208 \
-            --linked 2>/dev/null || true
+            --linked --yes || true
           # Mark local migrations already applied directly to the DB as applied in history
           # 2026-06: 20260617000100..20260622000200 are local twins of the prod-only
           # timestamps reverted above (same names); already applied in prod, must not re-run
@@ -112,8 +112,8 @@ jobs:
             20260614000300 20260615000100 20260616000100 20260616000200 \
             20260616000300 20260616000400 20260616000500 20260617000100 \
             20260619000100 20260619000200 20260622000100 20260622000200 \
-            --linked 2>/dev/null || true
-          echo "y" | supabase db push --linked --include-all
+            --linked --yes || true
+          supabase db push --linked --include-all --yes
 
       - name: Verify migrations recorded
         env:
@@ -148,7 +148,7 @@ jobs:
           for fn in $FUNCS; do
             echo "Deploying $fn..."
             supabase functions deploy "$fn" \
-              --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+              --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }} --yes
           done
 
   deploy-email-templates-production:
@@ -274,7 +274,7 @@ jobs:
           echo "Rolling back Edge Functions to $PREV_TAG"
           git checkout "$PREV_TAG" -- supabase/functions/
           supabase functions deploy \
-            --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
+            --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }} --yes
 
       - name: Notify rollback occurred
         run: |
