@@ -88,13 +88,19 @@ jobs:
         run: |
           supabase link --project-ref ${{ vars.SUPABASE_PRODUCTION_PROJECT_ID }}
           # Remove remote-only history entries (applied directly, not via CLI)
+          # 2026-06: includes prod-only timestamps (20260617205316..20260626054208) whose
+          # effects already exist in prod; local twins with different timestamps are listed below
           supabase migration repair --status reverted \
             20260612174320 20260612174350 20260613155137 20260613155143 \
             20260613155421 20260613185800 20260613191322 20260615222835 \
             20260615222913 20260615222935 20260615222944 20260616192236 \
             20260616212803 20260616212936 \
+            20260617205316 20260619181138 20260619182330 20260619182843 \
+            20260622211829 20260622211840 20260626054208 \
             --linked 2>/dev/null || true
           # Mark local migrations already applied directly to the DB as applied in history
+          # 2026-06: 20260617000100..20260622000200 are local twins of the prod-only
+          # timestamps reverted above (same names); already applied in prod, must not re-run
           supabase migration repair --status applied \
             20260606000100 20260606000200 20260606000300 20260606000400 \
             20260606000500 20260606000600 20260606000700 20260606000800 \
@@ -104,7 +110,8 @@ jobs:
             20260612000100 20260613000100 20260613000200 20260613000300 \
             20260613000400 20260613000500 20260614000100 20260614000200 \
             20260614000300 20260615000100 20260616000100 20260616000200 \
-            20260616000300 20260616000400 20260616000500 \
+            20260616000300 20260616000400 20260616000500 20260617000100 \
+            20260619000100 20260619000200 20260622000100 20260622000200 \
             --linked 2>/dev/null || true
           echo "y" | supabase db push --linked --include-all
 
