@@ -1,41 +1,45 @@
 #!/usr/bin/env bash
-# Automated secret rotation driven by ops/secrets.yaml.
+# Zero-downtime rotation of INTERNAL_JOB_SECRET + age alerts, driven by ops/secrets.yaml.
 #
 #   rotate-secrets.sh [--dry-run] [--only NAME] [--phase rotate|revoke]
 #
-# Phase rotate: for each due secret (older than max_age_days in OCI Vault, or
-#   selected with --only), generate a new value into a shell variable, write it
-#   to every destination while the OLD key stays valid, verify the new one, and
-#   record non-secret state in $STATE_FILE (default rotation-state.json).
-# Phase revoke: re-verify the new key, then revoke the old key(s) recorded in the
-#   state file - only for entries whose destinations all succeeded.
-# Manual secrets (generator: manual) are only age-checked; a GitHub issue
-#   "Secret rotation due: <name>" is opened/updated when they are too old.
+# Phase rotate (overlap sequence; the OLD value stays valid until the revoke phase):
+#   a. read OLD from Supabase Vault (lexio_cron_secret); generate NEW (openssl rand -hex 32)
+#   b. Vercel (production, sensitive): upsert CRON_SECRET=OLD and INTERNAL_JOB_SECRET=NEW
+#      (the backend accepts either env var)
+#   c. redeploy production; wait for NEW => HTTP 200 on the cron route; assert OLD still 200
+#   d. update the Vault secret to NEW; run net.http_get from Supabase using the Vault secret and
+#      check net._http_response for 200 (proves the pg_cron path)
+#   e. write non-secret state to $STATE_FILE (rotation-state.json)
+#   Any failure: non-zero exit, CRON_SECRET is NOT deleted, the old value stays valid.
+#   Also (always): age alerts for manual secrets and for a stale temporary CRON_SECRET.
+# Phase revoke (only if state all_ok): delete the temporary CRON_SECRET, redeploy, verify.
 #
-# Secret values live only in shell variables / stdin pipes; they are never
-# echoed. In GitHub Actions each value is registered with ::add-mask:: first.
+# Secret values live only in shell variables, 0600 temp files (removed immediately) and
+# curl config files; they never appear on a command line and are never printed. In GitHub
+# Actions each value is registered with ::add-mask:: first.
 #
-# Supabase API shape verified against the official OpenAPI spec
-# (https://api.supabase.com/api/v1-json, fetched 2026-11-27):
-#   POST   /v1/projects/{ref}/api-keys?reveal=true  body {type:"secret", name, description}
-#          -> {id, api_key, name, type, ...}
-#   GET    /v1/projects/{ref}/api-keys               -> [{id, name, type, ...}]
-#   DELETE /v1/projects/{ref}/api-keys/{id}?reason=  (also accepts was_compromised)
-# Auth: Authorization: Bearer $SUPABASE_ACCESS_TOKEN. Key name must match
-# ^[a-z_][a-z0-9_]+$ (4-64 chars).
+# vault.update_secret(secret_id uuid, new_secret text, new_name text, new_description text):
+#   https://supabase.com/docs/guides/database/vault (fetched 2026-11-27; the page shows the
+#   4-argument call, we pass only the first two and rely on the trailing args defaulting to null
+#   - NOT verified against a live project).
 #
-# Required env (non-dry-run): OCI_VAULT_OCID OCI_COMPARTMENT_OCID OCI_KEY_OCID
-#   SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF VM_SSH_PRIVATE_KEY VERCEL_TOKEN
-#   VERCEL_ORG_ID VERCEL_PROJECT_ID, and GH_SECRETS_TOKEN (PAT, Secrets:write)
-#   for `gh secret set`; GH_TOKEN (default token) is used for issues.
+# Required env (non-dry-run): VERCEL_TOKEN VERCEL_ORG_ID VERCEL_BACKEND_PROJECT_ID
+#   SUPABASE_ACCESS_TOKEN SUPABASE_PRODUCTION_PROJECT_ID GH_TOKEN (issues) [GH_REPO]
 set -euo pipefail
 umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MANIFEST="${MANIFEST:-$SCRIPT_DIR/secrets.yaml}"
+DATES_FILE="${DATES_FILE:-$SCRIPT_DIR/secret-dates.yaml}"
 STATE_FILE="${STATE_FILE:-rotation-state.json}"
-SB_API="${SB_API:-https://api.supabase.com}"
+VERCEL_API="${VERCEL_API:-https://api.vercel.com}"
+VERIFY_TRIES="${VERIFY_TRIES:-12}"
+VERIFY_SLEEP="${VERIFY_SLEEP:-10}"
+STALE_CRON_DAYS=7
+VAULT_NAME="lexio_cron_secret"
+SELF="INTERNAL_JOB_SECRET"
 
 DRY_RUN=false
 ONLY=""
@@ -47,7 +51,6 @@ while (($#)); do
     --dry-run) DRY_RUN=true ;;
     --only) [[ $# -ge 2 ]] || usage; ONLY="$2"; shift ;;
     --phase) [[ $# -ge 2 ]] || usage; PHASE="$2"; shift ;;
-    -h | --help) usage ;;
     *) usage ;;
   esac
   shift
@@ -57,381 +60,396 @@ done
 log() { printf '%s\n' "$*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
-# ---------- results table ----------
-K_LIST=(); R_LIST=(); N_LIST=()   # parallel arrays (bash 3.2 compatible)
-record() { # name dest result [note]
-  local k="$1|$2" i
-  for i in "${!K_LIST[@]}"; do
-    if [[ "${K_LIST[$i]}" == "$k" ]]; then R_LIST[i]="$3"; N_LIST[i]="${4:-}"; return 0; fi
-  done
-  K_LIST+=("$k"); R_LIST+=("$3"); N_LIST+=("${4:-}")
+TMPD=""
+# shellcheck disable=SC2329  # invoked via trap
+cleanup() { if [[ -n "$TMPD" ]]; then rm -rf "$TMPD"; fi; }
+trap cleanup EXIT
+if [[ "$DRY_RUN" != true ]]; then TMPD="$(mktemp -d)"; fi
+
+# ---------- result table: lines "secret|step|status|detail" ----------
+STEPS=""
+add_step() { STEPS="${STEPS}$1|$2|$3|${4:-}"$'\n'; }
+set_step() { # secret step status [detail]
+  local out="" s st stat det
+  while IFS='|' read -r s st stat det; do
+    [[ -n "$s" ]] || continue
+    if [[ "$s" == "$1" && "$st" == "$2" ]]; then stat="$3"; det="${4:-$det}"; fi
+    out="${out}$s|$st|$stat|$det"$'\n'
+  done <<EOF
+$STEPS
+EOF
+  STEPS="$out"
 }
 print_table() {
-  printf '\n%-28s %-22s %-10s %s\n' KEY DESTINATION RESULT NOTE
-  local i
-  for i in "${!K_LIST[@]}"; do
-    printf '%-28s %-22s %-10s %s\n' "${K_LIST[$i]%%|*}" "${K_LIST[$i]#*|}" "${R_LIST[$i]}" "${N_LIST[$i]}"
-  done
+  printf '\n%-28s %-34s %-9s %s\n' SECRET STEP STATUS DETAIL
+  local s st stat det
+  while IFS='|' read -r s st stat det; do
+    [[ -n "$s" ]] || continue
+    printf '%-28s %-34s %-9s %s\n' "$s" "$st" "$stat" "$det"
+  done <<EOF
+$STEPS
+EOF
 }
+mask() { if [[ -n "${GITHUB_ACTIONS:-}" ]]; then printf '::add-mask::%s\n' "$1"; fi; }
 
-mask() { # register a (possibly multi-line) value with the Actions log masker
-  [[ "${GITHUB_ACTIONS:-}" == true ]] || return 0
-  local line
-  while IFS= read -r line; do
-    [[ -z "$line" ]] || printf '::add-mask::%s\n' "$line"
-  done <<<"$1"
-}
+ROTATE_STEPS="read-old-from-vault generate-new vercel-upsert-cron-secret-old vercel-upsert-internal-new redeploy-production verify-new-200 verify-old-still-200 vault-update pg-cron-http-check write-state"
+REVOKE_STEPS="read-new-from-vault verify-new-200-before delete-temp-cron-secret redeploy-production verify-new-200-after verify-bogus-403 confirm-cron-secret-gone"
 
 # ---------- manifest ----------
-command -v yq >/dev/null || die "yq not found"
-command -v jq >/dev/null || die "jq not found"
-MJSON="$(yq -o=json '.' "$MANIFEST")"
-mget() { jq -r "$1" <<<"$MJSON"; }
-GH_REPO="$(mget '.repo')"
-SB_PREFIX="$(mget '.supabase.key_name_prefix')"
-VM_HOST="${VM_HOST:-$(mget '.vm.host')}"
-VM_USER="${VM_USER:-$(mget '.vm.user')}"
+[[ -f "$MANIFEST" ]] || die "manifest not found: $MANIFEST"
+command -v yq >/dev/null || die "yq (mikefarah v4) is required"
+command -v jq >/dev/null || die "jq is required"
+API_BASE="$(yq '.api_base_url' "$MANIFEST")"
+CRON_ROUTE="$(yq '.cron_route' "$MANIFEST")"
+CRON_URL="${API_BASE}${CRON_ROUTE}"
+REPO_SLUG="${GH_REPO:-${GITHUB_REPOSITORY:-$(yq '.repo' "$MANIFEST")}}"
+MAX_AGE_AUTO="$(N="$SELF" yq '.secrets[] | select(.name == env(N)) | .max_age_days' "$MANIFEST")"
+GENERATOR="$(N="$SELF" yq '.secrets[] | select(.name == env(N)) | .generator' "$MANIFEST")"
+[[ "$GENERATOR" == random-hex-32 ]] || die "unsupported generator for $SELF: $GENERATOR"
+MANUAL_NAMES="$(yq '.secrets[] | select(.mode == "manual") | .name' "$MANIFEST")"
 
-NAMES=()
-while IFS= read -r _n; do NAMES+=("$_n"); done < <(mget '.secrets[].name')
-if [[ -n "$ONLY" ]]; then
-  printf '%s\n' "${NAMES[@]}" | grep -qx -- "$ONLY" || die "unknown secret: $ONLY"
-  NAMES=("$ONLY")
+if [[ -n "$ONLY" && "$ONLY" != "$SELF" ]]; then
+  if printf '%s\n' "$MANUAL_NAMES" | grep -Fxq "$ONLY"; then
+    die "$ONLY is a manual secret; the script never rotates it"
+  fi
+  die "unknown secret: $ONLY"
 fi
-sget() { jq -r --arg n "$name" ".secrets[] | select(.name==\$n) | $1" <<<"$MJSON"; }  # uses caller's $name
 
-# ---------- prerequisites ----------
-need_env() { local v; for v in "$@"; do [[ -n "${!v:-}" ]] || die "missing env var: $v"; done; }
-need_cmd() { local c; for c in "$@"; do command -v "$c" >/dev/null || die "missing command: $c"; done; }
-
-TMPD=""
-cleanup() { [[ -z "$TMPD" ]] || rm -rf "$TMPD"; }
-trap cleanup EXIT
-if [[ -d /dev/shm && -w /dev/shm ]]; then TMPD="$(mktemp -d -p /dev/shm lexio-rot.XXXXXX)"; else TMPD="$(mktemp -d)"; fi
-
-# ---------- OCI helpers ----------
-oci_secret_id() { # name -> id (empty if absent)
-  local id
-  id="$(oci vault secret list --compartment-id "$OCI_COMPARTMENT_OCID" --vault-id "$OCI_VAULT_OCID" \
-    --name "$1" --lifecycle-state ACTIVE --all --query 'data[0].id' --raw-output 2>/dev/null)" || return 1
-  [[ "$id" == null ]] && id=""
-  printf '%s' "$id"
-}
-oci_put() { # name value
-  local name="$1" b64 id
-  b64="$(printf '%s' "$2" | base64 | tr -d '\n')"
-  id="$(oci_secret_id "$name")" || return 1
-  if [[ -n "$id" ]]; then
-    oci vault secret update-base64 --secret-id "$id" --secret-content-content "$b64" >/dev/null || return 1
-  else
-    oci vault secret create-base64 --compartment-id "$OCI_COMPARTMENT_OCID" --vault-id "$OCI_VAULT_OCID" \
-      --key-id "$OCI_KEY_OCID" --secret-name "$name" --secret-content-content "$b64" >/dev/null || return 1
-  fi
-}
-oci_bundle_field() { # name jmespath-query
-  oci secrets secret-bundle get-secret-bundle-by-name --secret-name "$1" --vault-id "$OCI_VAULT_OCID" \
-    --query "$2" --raw-output
-}
-oci_version() { oci_bundle_field "$1" 'data."version-number"'; }
-oci_age_days() { # name -> integer days since current version created
-  local ts
-  ts="$(oci_bundle_field "$1" 'data."time-created"')" || return 1
-  jq -nr --arg t "$ts" 'now - ($t | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601) | . / 86400 | floor'
-}
-oci_get_value() { oci_bundle_field "$1" 'data."secret-bundle-content".content' | base64 -d; }
-
-# ---------- destination writers (value via stdin/arg var, never printed) ----------
-dest_github_secret() { # name value
-  printf '%s' "$2" | GH_TOKEN="${GH_SECRETS_TOKEN:-${GH_TOKEN:-}}" gh secret set "$1" --repo "$GH_REPO" >/dev/null
-}
-dest_vercel_env() { # name value project_dir environment
-  (cd "$REPO_ROOT/$3" && printf '%s' "$2" | vercel env add "$1" "$4" --force >/dev/null)
+# ---------- helpers ----------
+require_env() {
+  local v
+  for v in "$@"; do [[ -n "${!v:-}" ]] || die "missing required env: $v"; done
 }
 
-publish_to() { # name value  -> writes to every manifest destination; returns 1 if any failed
-  local name="$1" value="$2" fail=0 i n type
-  n="$(sget '.destinations | length')"
-  for ((i = 0; i < n; i++)); do
-    type="$(sget ".destinations[$i].type")"
-    local ok=0
-    case "$type" in
-      oci-vault) oci_put "$name" "$value" && ok=1 ;;
-      github-secret) dest_github_secret "$name" "$value" && ok=1 ;;
-      vercel-env)
-        dest_vercel_env "$name" "$value" "$(sget ".destinations[$i].project_dir")" \
-          "$(sget ".destinations[$i].environment")" && ok=1 ;;
-      *) log "unknown destination type: $type" ;;
-    esac
-    if ((ok)); then record "$name" "$type" Done; else record "$name" "$type" "Not done" "write failed"; fail=1; fi
+to_epoch() { date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%d' "$1" +%s; }
+days_since_epoch() { echo $(($(date -u +%s) - $1)) | awk '{printf "%d", $1/86400}'; }
+
+# vapi METHOD PATH [BODYFILE] -> response body on stdout; non-2xx => return 1.
+vapi() {
+  local method="$1" path="$2" body="${3:-}" sep='?' cfg="$TMPD/vapi.cfg" out="$TMPD/vapi.out" code
+  case "$path" in *\?*) sep='&' ;; esac
+  printf 'header = "Authorization: Bearer %s"\n' "$VERCEL_TOKEN" >"$cfg"
+  local args=(-sS -m 60 -o "$out" -w '%{http_code}' -X "$method" -K "$cfg")
+  if [[ -n "$body" ]]; then args+=(-H 'Content-Type: application/json' --data-binary "@$body"); fi
+  args+=("${VERCEL_API}${path}${sep}teamId=${VERCEL_ORG_ID}")
+  code="$(curl "${args[@]}" || true)"
+  rm -f "$cfg"
+  if [[ ! "$code" =~ ^2 ]]; then log "Vercel API $method ${path%%\?*} -> HTTP ${code:-000}"; return 1; fi
+  cat "$out"
+}
+
+PROJ_ENV_PATH=""
+list_envs() { vapi GET "$PROJ_ENV_PATH"; }
+
+env_field() { # json key field -> value of the production env var, or empty
+  printf '%s' "$1" | jq -r --arg k "$2" --arg f "$3" \
+    '[.envs[]? | select(.key == $k) | select((.target | tostring) | contains("production"))][0][$f] // empty'
+}
+
+upsert_env() { # key value (sensitive, production)
+  local body="$TMPD/env-body.json"
+  K="$1" V="$2" jq -n '{key: $ENV.K, value: $ENV.V, type: "sensitive", target: ["production"]}' >"$body"
+  local rc=0
+  vapi POST "${PROJ_ENV_PATH}?upsert=true" "$body" >/dev/null || rc=1
+  rm -f "$body"
+  return "$rc"
+}
+
+http_code() { # url token -> status code
+  local cfg="$TMPD/curl.cfg" code
+  printf 'header = "Authorization: Bearer %s"\n' "$2" >"$cfg"
+  code="$(curl -sS -m 30 -o /dev/null -w '%{http_code}' -K "$cfg" "$1" || true)"
+  rm -f "$cfg"
+  printf '%s' "${code:-000}"
+}
+
+wait_for_code() { # url token expected
+  local i code=""
+  for ((i = 1; i <= VERIFY_TRIES; i++)); do
+    code="$(http_code "$1" "$2")"
+    if [[ "$code" == "$3" ]]; then return 0; fi
+    log "  attempt $i/$VERIFY_TRIES: HTTP $code (want $3)"
+    if ((i < VERIFY_TRIES)); then sleep "$VERIFY_SLEEP"; fi
   done
-  return "$fail"
+  return 1
 }
 
-# ---------- state ----------
-STATE_JSON='[]'
-add_state() { STATE_JSON="$(jq -c --argjson e "$1" '. + [$e]' <<<"$STATE_JSON")"; }
-
-# ---------- Supabase ----------
-sb_curl() { curl -sS -f -K <(printf 'header = "Authorization: Bearer %s"\n' "$SUPABASE_ACCESS_TOKEN") "$@"; }
-sb_verify() { # apikey -> 0 if REST root accepts it (not 401/403, not 5xx, not network error)
-  local code
-  code="$(curl -sS -o /dev/null -w '%{http_code}' -K <(printf 'header = "apikey: %s"\n' "$1") \
-    "https://${SUPABASE_PROJECT_REF}.supabase.co/rest/v1/")" || return 1
-  [[ "$code" != 401 && "$code" != 403 && "$code" != 000 && "$code" -lt 500 ]]
-}
-
-rotate_supabase() { # name
-  local name="$1" ref="$SUPABASE_PROJECT_REF" old_ids new_name resp new_val new_id fail=0
-  old_ids="$(sb_curl "$SB_API/v1/projects/$ref/api-keys" |
-    jq -c --arg p "$SB_PREFIX" '[.[] | select(.type=="secret" and (.name|startswith($p))) | .id]')" ||
-    { record "$name" generate "Not done" "list keys failed"; return 1; }
-  new_name="${SB_PREFIX}$(date -u +%Y%m%d_%H%M%S)"
-  resp="$(sb_curl -X POST -H 'Content-Type: application/json' \
-    -d "$(jq -nc --arg n "$new_name" '{type:"secret",name:$n,description:"rotated by ops/rotate-secrets.sh"}')" \
-    "$SB_API/v1/projects/$ref/api-keys?reveal=true")" ||
-    { record "$name" generate "Not done" "create key failed"; return 1; }
-  new_val="$(jq -r '.api_key // empty' <<<"$resp")"
-  new_id="$(jq -r '.id // empty' <<<"$resp")"
-  resp=""
-  [[ -n "$new_val" && -n "$new_id" ]] || { record "$name" generate "Not done" "unexpected response"; return 1; }
-  mask "$new_val"
-  record "$name" generate Done "new key id $new_id"
-  publish_to "$name" "$new_val" || fail=1
-  if sb_verify "$new_val"; then record "$name" verify-rest Done; else record "$name" verify-rest "Not done" "REST check failed"; fail=1; fi
-  local ver=""
-  ver="$(oci_version "$name" 2>/dev/null || true)"
-  add_state "$(jq -nc --arg n "$name" --arg id "$new_id" --argjson old "$old_ids" --arg v "$ver" \
-    --arg ts "$(date -u +%FT%TZ)" --argjson ok "$([[ $fail == 0 ]] && echo true || echo false)" \
-    '{name:$n,generator:"supabase-api-key",new_key_id:$id,old_key_ids:$old,new_version:$v,rotated_at:$ts,all_ok:$ok}')"
-  new_val=""
-  return "$fail"
-}
-
-revoke_supabase() { # state-entry
-  local e="$1" name id fail=0 cur new_val
-  name="$(jq -r .name <<<"$e")"
-  cur="$(oci_version "$name")" || { record "$name" revoke-old-key "Not done" "OCI read failed"; return 1; }
-  [[ "$cur" == "$(jq -r .new_version <<<"$e")" ]] ||
-    { record "$name" revoke-old-key "Not done" "vault version changed since rotate"; return 1; }
-  new_val="$(oci_get_value "$name")" || { record "$name" revoke-old-key "Not done" "OCI read failed"; return 1; }
-  mask "$new_val"
-  sb_verify "$new_val" || { record "$name" revoke-old-key "Not done" "new key failed re-verify"; return 1; }
-  new_val=""
-  if [[ "$(jq '.old_key_ids|length' <<<"$e")" == 0 ]]; then
-    record "$name" revoke-old-key Done "no managed old key (revoke legacy key manually once)"
-    return 0
-  fi
-  for id in $(jq -r '.old_key_ids[]' <<<"$e"); do
-    [[ "$id" != "$(jq -r .new_key_id <<<"$e")" ]] || continue
-    sb_curl -X DELETE "$SB_API/v1/projects/$SUPABASE_PROJECT_REF/api-keys/$id?reason=rotated" >/dev/null || fail=1
-  done
-  if ((fail)); then record "$name" revoke-old-key "Not done" "DELETE failed"; else record "$name" revoke-old-key Done; fi
-  return "$fail"
-}
-
-# ---------- SSH ----------
-KH="$TMPD/known_hosts"
-ssh_cmd() { # keyfile remote-command...
-  local key="$1"; shift
-  ssh -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
-    -o UserKnownHostsFile="$KH" -o ConnectTimeout=15 "$VM_USER@$VM_HOST" "$@"
-}
-write_key() { printf '%s\n' "$2" >"$1"; chmod 600 "$1"; }
-
-rotate_ssh() { # name
-  local name="$1" tagp tag old_pub old_blob old_tag new_pub new_blob new_val fail=0 ver=""
-  tagp="$(sget '.tag_prefix')"
-  tag="${tagp}$(date -u +%Y%m%d)"
-  write_key "$TMPD/old" "$VM_SSH_PRIVATE_KEY"
-  old_pub="$(ssh-keygen -y -f "$TMPD/old")" || { record "$name" generate "Not done" "cannot read current key"; return 1; }
-  old_blob="$(awk '{print $2}' <<<"$old_pub")"
-  ssh-keygen -q -t ed25519 -N '' -C "$tag" -f "$TMPD/new" || { record "$name" generate "Not done" "ssh-keygen failed"; return 1; }
-  new_pub="$(cat "$TMPD/new.pub")"
-  new_blob="$(awk '{print $2}' <<<"$new_pub")"
-  new_val="$(cat "$TMPD/new")"
-  mask "$new_val"
-  record "$name" generate Done "tag $tag"
-  old_tag="$(ssh_cmd "$TMPD/old" "grep -F -- '$old_blob' ~/.ssh/authorized_keys | awk '{print \$3}' | head -1" 2>/dev/null || true)"
-  # 1. authorize new key via the OLD key
-  if printf '%s\n' "$new_pub" | ssh_cmd "$TMPD/old" 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'; then
-    record "$name" vm-authorized-keys Done
-  else
-    record "$name" vm-authorized-keys "Not done" "append failed"; return 1
-  fi
-  # 2. verify login with the NEW key before publishing it anywhere
-  if ssh_cmd "$TMPD/new" true; then record "$name" verify-ssh-login Done
-  else
-    record "$name" verify-ssh-login "Not done" "new key rejected"
-    # best-effort orphan cleanup: remove the new pubkey again via the OLD key
-    if ssh_cmd "$TMPD/old" "set -e; f=\$HOME/.ssh/authorized_keys; t=\$(mktemp); grep -vF -- '$new_blob' \"\$f\" >\"\$t\" || true; grep -qF -- '$old_blob' \"\$t\"; cat \"\$t\" >\"\$f\"; rm -f \"\$t\"" 2>/dev/null; then
-      record "$name" cleanup-new-pubkey Done "orphan removed"
-    else
-      record "$name" cleanup-new-pubkey "Not done" "remove tag $tag from authorized_keys manually"
-    fi
+DEPLOY_URL=""
+deploy_prod() {
+  # Mirrors the deploy-backend job of deploy-production.yml; VERCEL_TOKEN is read from env.
+  if ! (cd "$REPO_ROOT/backend" &&
+    VERCEL_ORG_ID="$VERCEL_ORG_ID" VERCEL_PROJECT_ID="$VERCEL_BACKEND_PROJECT_ID" \
+      vercel deploy --prod --yes >"$TMPD/deploy.out" 2>"$TMPD/deploy.err"); then
+    tail -n 20 "$TMPD/deploy.err" >&2 || true
     return 1
   fi
-  # 3. publish
-  publish_to "$name" "$new_val" || fail=1
-  ver="$(oci_version "$name" 2>/dev/null || true)"
-  add_state "$(jq -nc --arg n "$name" --arg ot "$old_tag" --arg ob "$old_blob" --arg nt "$tag" --arg nb "$new_blob" \
-    --arg v "$ver" --arg ts "$(date -u +%FT%TZ)" --argjson ok "$([[ $fail == 0 ]] && echo true || echo false)" \
-    '{name:$n,generator:"ssh-keygen-ed25519",old_tag:$ot,old_pubkey_blob:$ob,new_tag:$nt,new_pubkey_blob:$nb,new_version:$v,rotated_at:$ts,all_ok:$ok}')"
-  new_val=""
-  return "$fail"
+  DEPLOY_URL="$(tail -n 1 "$TMPD/deploy.out")"
 }
 
-revoke_ssh() { # state-entry
-  local e="$1" name old_blob new_blob cur
-  name="$(jq -r .name <<<"$e")"
-  old_blob="$(jq -r .old_pubkey_blob <<<"$e")"
-  new_blob="$(jq -r .new_pubkey_blob <<<"$e")"
-  [[ -n "$old_blob" && "$old_blob" != "$new_blob" ]] || { record "$name" revoke-old-key "Not done" "bad state"; return 1; }
-  cur="$(oci_version "$name")" || { record "$name" revoke-old-key "Not done" "OCI read failed"; return 1; }
-  [[ "$cur" == "$(jq -r .new_version <<<"$e")" ]] ||
-    { record "$name" revoke-old-key "Not done" "vault version changed since rotate"; return 1; }
-  local val
-  val="$(oci_get_value "$name")" || { record "$name" revoke-old-key "Not done" "OCI read failed"; return 1; }
-  mask "$val"
-  write_key "$TMPD/cur" "$val"
-  val=""
-  ssh_cmd "$TMPD/cur" true || { record "$name" revoke-old-key "Not done" "new key failed re-verify"; return 1; }
-  # Remove the old key line (matched by key blob, which also covers its lexio-deploy-<date> tag);
-  # refuse to write if the new key would disappear.
-  if ssh_cmd "$TMPD/cur" "set -e; f=\$HOME/.ssh/authorized_keys; t=\$(mktemp); grep -vF -- '$old_blob' \"\$f\" >\"\$t\" || true; grep -qF -- '$new_blob' \"\$t\"; cat \"\$t\" >\"\$f\"; rm -f \"\$t\""; then
-    if ssh_cmd "$TMPD/cur" true; then record "$name" revoke-old-key Done; else record "$name" revoke-old-key "Not done" "login failed after revoke"; return 1; fi
-  else
-    record "$name" revoke-old-key "Not done" "authorized_keys edit failed"; return 1
-  fi
+sb_ro() { supabase db query --remote="$SUPABASE_PRODUCTION_PROJECT_ID" --read-only --output-format json "$1"; }
+sb_file() { supabase db query --remote="$SUPABASE_PRODUCTION_PROJECT_ID" --yes --output-format json --file "$1"; }
+
+vault_read() { # prints the current Vault value (callers capture it; never echo it)
+  local out
+  out="$(sb_ro "select decrypted_secret from vault.decrypted_secrets where name = '${VAULT_NAME}'")" || return 1
+  # Result shape of the CLI is not pinned; find the field wherever it is.
+  printf '%s' "$out" | jq -r '[.. | .decrypted_secret? // empty][0] // empty'
 }
 
-# ---------- manual secrets ----------
-gh_issue() { GH_TOKEN="${GH_ISSUE_TOKEN:-${GH_TOKEN:-}}" gh "$@"; }
-check_manual() { # name
-  local name="$1" max age title body num requested=false
-  [[ -n "$ONLY" && "$ONLY" == "$name" ]] && requested=true
-  max="$(sget '.max_age_days')"
-  title="Secret rotation due: $name"
-  if age="$(oci_age_days "$name" 2>/dev/null)"; then
-    if ((age <= max)) && ! $requested; then record "$name" age-check Done "age ${age}d <= ${max}d"; return 0; fi
-    body="Secret \`$name\` is ${age} days old (max ${max})."
-    if $requested; then body="$body Rotation was requested manually (--only)."; fi
-    body="$body Rotate it manually at the provider, then store the new value in OCI Vault \`Alexia\` (and any other destination)."
-  else
-    age="unknown"
-    body="Secret \`$name\` has no readable version in OCI Vault, so its age cannot be checked (max ${max}d). Store it in the vault after the next manual rotation."
-    if $requested; then body="$body Rotation was requested manually (--only)."; fi
-  fi
-  num="$(gh_issue issue list --repo "$GH_REPO" --state open --search "\"$title\" in:title" --json number,title |
-    jq -r --arg t "$title" '[.[]|select(.title==$t)][0].number // empty')" || num=""
+# ---------- GitHub issues ----------
+upsert_issue() { # title body
+  local title="$1" body="$2" num
+  num="$(gh issue list --repo "$REPO_SLUG" --state open --search "\"$title\" in:title" \
+    --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")" || return 1
   if [[ -n "$num" ]]; then
-    gh_issue issue comment "$num" --repo "$GH_REPO" --body "$body (checked $(date -u +%F))" >/dev/null || { record "$name" age-check "Not done" "issue update failed"; return 1; }
+    gh issue comment "$num" --repo "$REPO_SLUG" --body "$body" >/dev/null
   else
-    gh_issue issue create --repo "$GH_REPO" --title "$title" --body "$body" >/dev/null || { record "$name" age-check "Not done" "issue create failed"; return 1; }
-  fi
-  if $requested; then
-    record "$name" age-check "Not done" "due (requested manually, age ${age}), issue opened/updated"
-  else
-    record "$name" age-check "Not done" "due (age ${age}), issue opened/updated"
+    gh issue create --repo "$REPO_SLUG" --title "$title" --body "$body" >/dev/null
   fi
 }
 
-# ---------- dry-run ----------
-plan_one() {
-  local name="$1" gen max n i
-  gen="$(sget '.generator')"; max="$(sget '.max_age_days')"
-  printf '[dry-run] %s (generator=%s, max_age_days=%s)\n' "$name" "$gen" "$max"
-  case "$gen" in
-    manual) printf '  - check age of OCI secret; open/update issue "Secret rotation due: %s" if older than %sd (always, when selected with --only)\n' "$name" "$max"
-      record "$name" age-check Planned ;;
-    supabase-api-key)
-      printf '  - list existing %s* keys (old), create new secret key via POST /v1/projects/<ref>/api-keys\n' "$SB_PREFIX"
-      record "$name" generate Planned ;;
-    ssh-keygen-ed25519)
-      printf '  - ssh-keygen ed25519 in tmpdir; append pubkey to %s@%s authorized_keys via OLD key; verify login with NEW key\n' "$VM_USER" "$VM_HOST"
-      record "$name" vm-authorized-keys Planned; record "$name" verify-ssh-login Planned ;;
-  esac
-  if [[ "$gen" != manual ]]; then
-    n="$(jq -r --arg n "$name" '.secrets[]|select(.name==$n)|.destinations|length' <<<"$MJSON")"
-    for ((i = 0; i < n; i++)); do
-      printf '  - write to %s\n' "$(sget ".destinations[$i].type")"
-      record "$name" "$(sget ".destinations[$i].type")" Planned
-    done
-    printf '  - verify new key; write state to %s; old key revoked only in phase revoke (revoke=%s)\n' "$STATE_FILE" "$(sget '.revoke')"
+# ---------- rotate phase ----------
+STATE_ENV_ID=""
+ROT_ERR=0
+
+rotate_internal() {
+  local old="" new="" s="$SELF" id_json cron_id
+
+  old="$(vault_read)" && [[ -n "$old" ]] || { log "could not read $VAULT_NAME from Vault"; return 1; }
+  mask "$old"
+  set_step "$s" read-old-from-vault Done
+  new="$(openssl rand -hex 32)" && [[ ${#new} -eq 64 ]] || { log "openssl rand failed"; return 1; }
+  mask "$new"
+  set_step "$s" generate-new Done
+
+  upsert_env CRON_SECRET "$old" || return 1
+  set_step "$s" vercel-upsert-cron-secret-old Done
+  upsert_env "$SELF" "$new" || return 1
+  set_step "$s" vercel-upsert-internal-new Done
+  id_json="$(list_envs)" || return 1
+  cron_id="$(env_field "$id_json" CRON_SECRET id)"
+  STATE_ENV_ID="$cron_id"
+
+  deploy_prod || return 1
+  set_step "$s" redeploy-production Done "$DEPLOY_URL"
+
+  wait_for_code "$CRON_URL" "$new" 200 || { log "new value never returned 200"; return 1; }
+  set_step "$s" verify-new-200 Done
+  [[ "$(http_code "$CRON_URL" "$old")" == 200 ]] || { log "old value no longer returns 200 (overlap broken)"; return 1; }
+  set_step "$s" verify-old-still-200 Done
+
+  local sqlf="$TMPD/vault-update.sql"
+  printf "select vault.update_secret(id, '%s') from vault.secrets where name = '%s';\n" "$new" "$VAULT_NAME" >"$sqlf"
+  local rc=0
+  sb_file "$sqlf" >/dev/null || rc=1
+  rm -f "$sqlf"
+  ((rc == 0)) || { log "Vault update failed"; return 1; }
+  set_step "$s" vault-update Done
+
+  local req_out req_id i code=""
+  req_out="$(sb_file_sql "select net.http_get(url := '${CRON_URL}', headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = '${VAULT_NAME}'))) as request_id;")" || return 1
+  req_id="$(printf '%s' "$req_out" | jq -r '[.. | .request_id? // empty][0] // empty')"
+  [[ "$req_id" =~ ^[0-9]+$ ]] || { log "no net.http_get request id returned"; return 1; }
+  for ((i = 1; i <= 6; i++)); do
+    sleep "$((VERIFY_SLEEP / 2))"
+    code="$(sb_ro "select status_code from net._http_response where id = ${req_id}" |
+      jq -r '[.. | .status_code? // empty][0] // empty')" || code=""
+    [[ "$code" == 200 ]] && break
+    log "  pg_net attempt $i/6: status '${code:-none}'"
+  done
+  [[ "$code" == 200 ]] || { log "pg_cron path check failed (status '${code:-none}')"; return 1; }
+  set_step "$s" pg-cron-http-check Done
+  return 0
+}
+
+sb_file_sql() { # run non-secret SQL via a temp file (--yes: hosted mutation)
+  local f="$TMPD/q.sql" rc=0
+  printf '%s\n' "$1" >"$f"
+  sb_file "$f" || rc=1
+  rm -f "$f"
+  return "$rc"
+}
+
+write_state() { # ok-flag
+  jq -n --arg name "$SELF" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg id "$STATE_ENV_ID" \
+    --arg url "$DEPLOY_URL" --argjson ok "$1" \
+    '{name: $name, rotated_at: $at, cron_secret_env_id: $id, deployment_url: $url, all_ok: $ok}' >"$STATE_FILE"
+}
+
+# ---------- age alerts ----------
+check_manual_ages() {
+  local name max src age="" det d ms epoch
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    max="$(N="$name" yq '.secrets[] | select(.name == env(N)) | .max_age_days' "$MANIFEST")"
+    src="$(N="$name" yq '.secrets[] | select(.name == env(N)) | .age_source' "$MANIFEST")"
+    age=""
+    if [[ "$src" == vercel-env ]]; then
+      ms="$(env_field "$ENVS_JSON" "$name" updatedAt)"
+      if [[ -n "$ms" ]]; then age="$(days_since_epoch "$((ms / 1000))")"; fi
+    else
+      d="$(N="$name" yq '.[env(N)].last_rotated // ""' "$DATES_FILE" 2>/dev/null || true)"
+      if [[ -n "$d" && "$d" != null ]] && epoch="$(to_epoch "$d")"; then age="$(days_since_epoch "$epoch")"; fi
+    fi
+    if [[ -z "$age" ]]; then
+      log "WARNING: age of $name unknown (source: $src)"
+      set_step "$name" age-check "Not done" "age unknown ($src)"
+      continue
+    fi
+    if ((age > max)); then
+      det="${age}d old, limit ${max}d - issue"
+      if upsert_issue "Secret rotation due: $name" "$name is ${age} days old (limit ${max} days, source: ${src}). Rotate it manually; for GitHub-hosted secrets then update ops/secret-dates.yaml."; then
+        set_step "$name" age-check Done "$det"
+      else
+        set_step "$name" age-check "Not done" "issue creation failed"
+        ROT_ERR=1
+      fi
+    else
+      set_step "$name" age-check Done "${age}d old, limit ${max}d - ok"
+    fi
+  done <<EOF
+$MANUAL_NAMES
+EOF
+}
+
+check_stale_cron_secret() {
+  local ms age
+  ms="$(env_field "$ENVS_JSON" CRON_SECRET updatedAt)"
+  if [[ -z "$ms" ]]; then
+    set_step "$SELF" stale-cron-secret-check Done "no temporary CRON_SECRET"
+    return 0
   fi
+  age="$(days_since_epoch "$((ms / 1000))")"
+  if ((age > STALE_CRON_DAYS)); then
+    if upsert_issue "Secret revoke pending: $SELF" "A temporary CRON_SECRET has existed on Vercel for ${age} days: a rotation was never revoked. Run Actions > Revoke Secrets > Run workflow with the run_id of the rotate run."; then
+      set_step "$SELF" stale-cron-secret-check Done "CRON_SECRET ${age}d old - issue"
+    else
+      set_step "$SELF" stale-cron-secret-check "Not done" "issue creation failed"
+      ROT_ERR=1
+    fi
+  else
+    set_step "$SELF" stale-cron-secret-check Done "CRON_SECRET ${age}d old - ok"
+  fi
+}
+
+# ---------- revoke phase ----------
+revoke_internal() {
+  local s="$SELF" ok env_id new envs key bogus
+  [[ -f "$STATE_FILE" ]] || { log "state file not found: $STATE_FILE"; return 1; }
+  ok="$(jq -r '.all_ok' "$STATE_FILE")"
+  [[ "$ok" == true ]] || { log "state all_ok is not true; refusing to revoke"; return 1; }
+  env_id="$(jq -r '.cron_secret_env_id // empty' "$STATE_FILE")"
+  [[ -n "$env_id" ]] || { log "state has no cron_secret_env_id"; return 1; }
+
+  new="$(vault_read)" && [[ -n "$new" ]] || { log "could not read $VAULT_NAME from Vault"; return 1; }
+  mask "$new"
+  set_step "$s" read-new-from-vault Done
+  [[ "$(http_code "$CRON_URL" "$new")" == 200 ]] || { log "new value does not return 200; not revoking"; return 1; }
+  set_step "$s" verify-new-200-before Done
+
+  # Safety: the id must really be the temporary CRON_SECRET before deleting it.
+  envs="$(list_envs)" || return 1
+  key="$(printf '%s' "$envs" | jq -r --arg id "$env_id" '[.envs[]? | select(.id == $id)][0].key // empty')"
+  if [[ "$key" == "" ]]; then
+    log "env $env_id not found (already deleted?); continuing"
+  elif [[ "$key" != CRON_SECRET ]]; then
+    log "env $env_id is '$key', not CRON_SECRET; refusing to delete"
+    return 1
+  else
+    vapi DELETE "/v9/projects/${VERCEL_BACKEND_PROJECT_ID}/env/${env_id}" >/dev/null || return 1
+  fi
+  set_step "$s" delete-temp-cron-secret Done
+
+  deploy_prod || return 1
+  set_step "$s" redeploy-production Done "$DEPLOY_URL"
+  wait_for_code "$CRON_URL" "$new" 200 || { log "new value does not return 200 after revoke"; return 1; }
+  set_step "$s" verify-new-200-after Done
+  # The old value is unknown here (it exists nowhere any more), so use a random token as a
+  # proxy: it proves auth is still enforced. Removal of CRON_SECRET is confirmed below.
+  bogus="$(openssl rand -hex 32)"
+  mask "$bogus"
+  [[ "$(http_code "$CRON_URL" "$bogus")" == 403 ]] || { log "bogus token did not get 403"; return 1; }
+  set_step "$s" verify-bogus-403 Done
+  envs="$(list_envs)" || return 1
+  [[ -z "$(env_field "$envs" CRON_SECRET id)" ]] || { log "CRON_SECRET still present"; return 1; }
+  set_step "$s" confirm-cron-secret-gone Done
 }
 
 # ---------- main ----------
-if $DRY_RUN; then
-  printf '[dry-run] phase=%s repo=%s only=%s\n' "$PHASE" "$GH_REPO" "${ONLY:-<all>}"
-  for name in "${NAMES[@]}"; do
-    if [[ "$PHASE" == revoke ]]; then
-      [[ "$(sget '.revoke // false')" == true ]] || continue
-      printf '[dry-run] %s: would revoke old key(s) listed in %s if all destinations were verified\n' "$name" "$STATE_FILE"
-      record "$name" revoke-old-key Planned
-    else
-      plan_one "$name"
-    fi
-  done
+PROJ_ENV_PATH="/v10/projects/${VERCEL_BACKEND_PROJECT_ID:-PROJECT}/env"
+
+if [[ "$DRY_RUN" == true ]]; then
+  log "DRY RUN: no external calls will be made. Phase: $PHASE"
+  steps="$ROTATE_STEPS"
+  [[ "$PHASE" == revoke ]] && steps="$REVOKE_STEPS"
+  for st in $steps; do add_step "$SELF" "$st" Planned; done
+  if [[ "$PHASE" == rotate ]]; then
+    add_step "$SELF" stale-cron-secret-check Planned ">${STALE_CRON_DAYS}d -> issue"
+    while IFS= read -r n; do
+      [[ -n "$n" ]] && add_step "$n" age-check Planned "alert if > $(N="$n" yq '.secrets[] | select(.name == env(N)) | .max_age_days' "$MANIFEST")d"
+    done <<EOF
+$MANUAL_NAMES
+EOF
+    log "Rotation of $SELF would run when older than ${MAX_AGE_AUTO}d${ONLY:+ (forced by --only)}."
+  fi
   print_table
-  printf '\nDry run: no external calls made, nothing changed.\n'
   exit 0
 fi
 
-need_cmd oci gh curl jq
-need_env OCI_VAULT_OCID OCI_COMPARTMENT_OCID OCI_KEY_OCID
+require_env VERCEL_TOKEN VERCEL_ORG_ID VERCEL_BACKEND_PROJECT_ID SUPABASE_ACCESS_TOKEN SUPABASE_PRODUCTION_PROJECT_ID
 
-FAILED=0
-if [[ "$PHASE" == rotate ]]; then
-  for name in "${NAMES[@]}"; do
-    gen="$(sget '.generator')"
-    if [[ "$gen" == manual ]]; then
-      check_manual "$name" || FAILED=1
-      continue
-    fi
-    # Rotate only when due (or explicitly selected with --only)
-    if [[ -z "$ONLY" ]]; then
-      max="$(sget '.max_age_days')"
-      if age="$(oci_age_days "$name" 2>/dev/null)" && ((age <= max)); then
-        record "$name" age-check Done "age ${age}d <= ${max}d, not due"
-        continue
-      fi
-    fi
-    case "$gen" in
-      supabase-api-key)
-        need_env SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF GH_SECRETS_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID
-        need_cmd vercel
-        rotate_supabase "$name" || FAILED=1 ;;
-      ssh-keygen-ed25519)
-        need_env VM_SSH_PRIVATE_KEY GH_SECRETS_TOKEN
-        need_cmd ssh ssh-keygen
-        mask "$VM_SSH_PRIVATE_KEY"
-        rotate_ssh "$name" || FAILED=1 ;;
-      *) die "unknown generator: $gen" ;;
-    esac
-  done
-  printf '%s\n' "$STATE_JSON" | jq '.' >"$STATE_FILE"
-  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
-    printf 'rotated=%s\n' "$(jq -r 'any(.[]; .all_ok) | tostring' <<<"$STATE_JSON")" >>"$GITHUB_OUTPUT"
+if [[ "$PHASE" == revoke ]]; then
+  for st in $REVOKE_STEPS; do add_step "$SELF" "$st" "Not done"; done
+  rc=0
+  revoke_internal || rc=1
+  print_table
+  if ((rc == 0)); then log "Revoke complete: temporary CRON_SECRET removed, new value verified."; else log "Revoke FAILED; CRON_SECRET (if present) was left in place."; fi
+  exit "$rc"
+fi
+
+# phase rotate
+require_env GH_TOKEN
+for st in $ROTATE_STEPS; do add_step "$SELF" "$st" "Not done"; done
+add_step "$SELF" stale-cron-secret-check "Not done"
+while IFS= read -r n; do [[ -n "$n" ]] && add_step "$n" age-check "Not done"; done <<EOF
+$MANUAL_NAMES
+EOF
+
+ENVS_JSON="$(list_envs)" || die "cannot list Vercel env vars"
+due=false
+if [[ -n "$ONLY" ]]; then
+  due=true
+else
+  ms="$(env_field "$ENVS_JSON" "$SELF" updatedAt)"
+  if [[ -z "$ms" ]]; then
+    log "WARNING: $SELF not found on Vercel; treating as due"
+    due=true
+  else
+    age="$(days_since_epoch "$((ms / 1000))")"
+    log "$SELF is ${age}d old (limit ${MAX_AGE_AUTO}d)"
+    if ((age >= MAX_AGE_AUTO)); then due=true; fi
+  fi
+fi
+
+rotated=false
+if [[ "$due" == true ]]; then
+  if rotate_internal; then
+    if write_state true; then set_step "$SELF" write-state Done; rotated=true; else ROT_ERR=1; fi
+  else
+    ROT_ERR=1
+    write_state false || true
+    log "Rotation FAILED. Old value remains valid; temporary CRON_SECRET (if created) was NOT deleted."
   fi
 else
-  [[ -f "$STATE_FILE" ]] || die "state file not found: $STATE_FILE"
-  need_env SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF
-  need_cmd ssh
-  for name in "${NAMES[@]}"; do
-    e="$(jq -c --arg n "$name" '[.[]|select(.name==$n)][0] // empty' "$STATE_FILE")"
-    [[ -n "$e" ]] || continue
-    if [[ "$(jq -r .all_ok <<<"$e")" != true ]]; then
-      record "$name" revoke-old-key "Not done" "rotation not fully verified"; FAILED=1; continue
-    fi
-    case "$(jq -r .generator <<<"$e")" in
-      supabase-api-key) revoke_supabase "$e" || FAILED=1 ;;
-      ssh-keygen-ed25519) revoke_ssh "$e" || FAILED=1 ;;
-    esac
-  done
+  log "$SELF not due; skipping rotation."
+  for st in $ROTATE_STEPS; do set_step "$SELF" "$st" "Not done" "not due"; done
 fi
 
+# Alerts use the env list fetched at start (CRON_SECRET age is meaningful only from before this run).
+check_manual_ages
+check_stale_cron_secret
 print_table
-if ((FAILED)); then
-  log "One or more steps failed. Old keys were NOT revoked by this run unless listed as Done above."
-  exit 1
+if [[ "$rotated" == true ]]; then
+  log "Rotation done. Old value still valid. Finalize with Actions > Revoke Secrets > Run workflow (run_id of this run)."
 fi
+exit "$ROT_ERR"
