@@ -30,7 +30,10 @@ async def handle_job(message: Message[dict[str, Any]]) -> None:
         sorted(payload) if isinstance(payload, dict) else type(payload).__name__,
     )
     try:
-        result = await run_job(name, payload)
+        result = await run_job(
+            name, payload,
+            delivery={"count": message.metadata.delivery_count, "max": MAX_DELIVERIES},
+        )
         logger.info(
             "queue job succeeded: job=%s message_id=%s result=%.200s",
             name, message.message_id, repr(result),

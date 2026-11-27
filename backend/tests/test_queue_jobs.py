@@ -225,7 +225,9 @@ async def test_consumer_success():
 
     with patch.object(qc, "run_job", AsyncMock(return_value=1)) as rj:
         await qc.handle_job(_msg("run_comparison", {"comparison_id": "c"}))
-    rj.assert_awaited_once_with("run_comparison", {"comparison_id": "c"})
+    rj.assert_awaited_once_with(
+        "run_comparison", {"comparison_id": "c"}, delivery={"count": 1, "max": qc.MAX_DELIVERIES}
+    )
 
 
 # ---------------------------------------------------------------- idempotency
@@ -239,7 +241,7 @@ def _chain(data_by_table):
         state["table"] = t
         return db
 
-    for m in ("schema", "select", "eq", "in_", "single", "limit", "is_"):
+    for m in ("schema", "select", "eq", "neq", "in_", "single", "limit", "is_"):
         getattr(db, m).return_value = db
     db.schema.return_value = db
     db.from_.side_effect = from_
@@ -275,3 +277,119 @@ async def test_run_comparison_resumes_without_reinvoking_done_models():
     invoke.assert_not_awaited()
     assert out["status"] == "complete"
     assert not [i for i in calls["inserts"] if i[0] == "comparison_results"]
+
+
+# ---------------------------------------------------------------- at-least-once (Vercel delivery)
+def _cmp(status="pending", **kw):
+    base = {"id": "c", "status": status, "model_ids": ["m1"], "organisation_id": "o",
+            "raw_prompt_text": "hi", "prompt_version_id": None, "variable_values": {},
+            "eval_criteria": [{"name": "x"}]}
+    base.update(kw)
+    return base
+
+
+def _vercel_ctx(count=1, redis=None):
+    return {"redis": redis or AsyncMock(), "delivery": {"count": count, "max": 5}}
+
+
+async def test_duplicate_first_delivery_skipped_when_running():
+    from app.jobs import run_comparison as rc
+
+    db, calls = _chain({"comparisons": _cmp("running")})
+    invoke = AsyncMock()
+    with patch.object(rc, "_supabase", return_value=db), patch.object(rc, "_invoke_model", invoke):
+        out = await rc.run_comparison(_vercel_ctx(1), "c")
+    assert out["status"] == "skipped"
+    invoke.assert_not_awaited()
+    assert calls["updates"] == []
+
+
+async def test_lost_claim_on_first_delivery_skipped():
+    from app.jobs import run_comparison as rc
+
+    db, calls = _chain({"comparisons": _cmp("pending")})
+    original = db.execute.side_effect
+    # conditional UPDATE returns no rows -> another delivery claimed it
+    db.execute.side_effect = lambda: SimpleNamespace(data=[]) if calls["updates"] else original()
+    with patch.object(rc, "_supabase", return_value=db):
+        out = await rc.run_comparison(_vercel_ctx(1), "c")
+    assert out["status"] == "skipped"
+
+
+async def test_resume_enqueues_scoring_for_unscored_successes_only():
+    from app.jobs import run_comparison as rc
+
+    db, _ = _chain({
+        "comparisons": _cmp("running", model_ids=["m1", "m2", "m3"]),
+        "comparison_results": [
+            {"id": "r1", "model_id": "m1", "error_message": None, "scores": None},
+            {"id": "r2", "model_id": "m2", "error_message": None, "scores": {"eval_model_id": "j"}},
+            {"id": "r3", "model_id": "m3", "error_message": "boom", "scores": None},
+        ],
+        "model_configurations": [{"model_id": m, "provider": "p"} for m in ("m1", "m2", "m3")],
+    })
+    redis = AsyncMock()
+    with patch.object(rc, "_supabase", return_value=db), patch.object(rc, "_invoke_model", AsyncMock()):
+        out = await rc.run_comparison(_vercel_ctx(2, redis), "c")
+    assert out["status"] == "complete"
+    redis.enqueue_job.assert_awaited_once_with("score_outputs", result_id="r1", comparison_id="c")
+
+
+async def test_insert_conflict_reconciles_and_never_downgrades():
+    from app.jobs import run_comparison as rc
+
+    db, calls = _chain({
+        "comparisons": _cmp("running"),
+        "comparison_results": [],
+        "model_configurations": [{"model_id": "m1", "provider": "p", "input_cost_per_1k": 0, "output_cost_per_1k": 0}],
+    })
+    existing = {"id": "r9", "model_id": "m1", "error_message": None, "scores": None}
+    base = db.execute.side_effect
+    seen = {"insert_failed": False}
+
+    def execute():
+        if db.from_.call_args[0][0] == "comparison_results" and calls["inserts"]:
+            if not seen["insert_failed"]:
+                seen["insert_failed"] = True
+                raise RuntimeError("duplicate key")
+            return SimpleNamespace(data=[existing])
+        return base()
+
+    db.execute.side_effect = execute
+    invoke = AsyncMock(return_value={"output_text": "o", "input_tokens": 1, "output_tokens": 1, "latency_ms": 1})
+    with patch.object(rc, "_supabase", return_value=db), patch.object(rc, "_invoke_model", invoke):
+        out = await rc.run_comparison(_vercel_ctx(2), "c")
+    assert out["status"] == "complete"
+    assert out["results"] == [{"model_id": "m1", "status": "success", "resumed": True}]
+    assert not [i for i in calls["inserts"] if i[1].get("error_message")]  # no failure recorded
+    db.neq.assert_called_with("status", "complete")  # final write cannot downgrade `complete`
+
+
+async def test_transient_error_propagates_then_fails_on_final_delivery():
+    from app.jobs import run_comparison as rc
+
+    db, calls = _chain({"comparisons": _cmp("pending")})
+    boom = AsyncMock(side_effect=ConnectionError("db"))
+    with patch.object(rc, "_supabase", return_value=db), patch.object(rc, "_run_comparison_inner", boom):
+        with pytest.raises(ConnectionError):
+            await rc.run_comparison(_vercel_ctx(1), "c")
+        assert calls["updates"] == []  # not marked failed before the final delivery
+        out = await rc.run_comparison(_vercel_ctx(5), "c")
+        assert out["status"] == "failed"
+        assert calls["updates"] == [("comparisons", {"status": "failed"})]
+        # ARQ path (no delivery) unchanged: swallowed and marked failed
+        out = await rc.run_comparison({}, "c")
+        assert out["status"] == "failed"
+
+
+async def test_consumer_retries_run_comparison_transient_via_real_dispatch():
+    from vercel.queue import RetryAfter
+
+    from app import queue_consumer as qc
+    from app.jobs import run_comparison as rc
+
+    db, _ = _chain({"comparisons": _cmp("pending")})
+    boom = AsyncMock(side_effect=ConnectionError("db"))
+    with patch.object(rc, "_supabase", return_value=db), patch.object(rc, "_run_comparison_inner", boom):
+        with pytest.raises(RetryAfter):
+            await qc.handle_job(_msg("run_comparison", {"comparison_id": "c"}, 1))

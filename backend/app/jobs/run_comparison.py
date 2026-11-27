@@ -136,12 +136,43 @@ async def _invoke_model(
     }
 
 
+def _existing_result(private, comparison_id: str, model_id: str) -> dict | None:
+    try:
+        res = (
+            private.from_("comparison_results")
+            .select("id, model_id, error_message, scores")
+            .eq("comparison_id", comparison_id)
+            .eq("model_id", model_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        return None
+    rows = res.data or []
+    return rows[0] if rows else None
+
+
+async def _enqueue_scoring_if_unscored(ctx: dict, comparison: dict, row: dict) -> None:
+    """Resume path: a crash between the result insert and the score enqueue loses the enqueue."""
+    if not (comparison.get("eval_criteria") and ctx.get("redis") and row.get("id")):
+        return
+    if (row.get("scores") or {}).get("eval_model_id"):
+        return
+    await ctx["redis"].enqueue_job("score_outputs", result_id=row["id"], comparison_id=comparison["id"])
+
+
 async def run_comparison(ctx: dict, comparison_id: str, result_ids: list | None = None) -> dict:
     """Fetch a comparison, invoke each model, write results, enqueue scoring."""
     import traceback
+    delivery = ctx.get("delivery")  # set only by the Vercel queue consumer (at-least-once delivery)
     try:
         return await _run_comparison_inner(ctx, comparison_id)
     except Exception as exc:
+        if delivery and delivery.get("count", 1) < delivery.get("max", 1):
+            # Vercel path: transient error before the final delivery -> propagate so the
+            # consumer raises RetryAfter. Status stays `running`; the redelivery resumes.
+            print(f"[run_comparison] transient error for {comparison_id} (delivery {delivery.get('count')}): {exc!r}")
+            raise
         print(f"[run_comparison] unhandled exception for {comparison_id}: {exc}\n{traceback.format_exc()}")
         try:
             _supabase().schema("private").from_("comparisons").update({"status": "failed"}).eq("id", comparison_id).execute()
@@ -174,13 +205,30 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
     if comparison["status"] in ("complete", "failed"):
         return {"comparison_id": comparison_id, "status": comparison["status"]}
 
-    private.from_("comparisons").update({"status": "running"}).eq("id", comparison_id).execute()
+    delivery = ctx.get("delivery")  # Vercel queue only; None on ARQ/cron/internal paths
+    if delivery:
+        # Claim rule (no lease column needed): `pending` is claimed atomically via a conditional
+        # UPDATE (only the row-updating delivery proceeds). A `running` row means another delivery
+        # started it: on the first delivery (count == 1) that is a concurrent duplicate -> skip;
+        # on any redelivery (count > 1) the previous attempt crashed, timed out or asked for a
+        # retry, so resume. A resumed overlap is made safe by insert-conflict reconciliation below.
+        if comparison["status"] == "pending":
+            claim = (
+                private.from_("comparisons").update({"status": "running"})
+                .eq("id", comparison_id).eq("status", "pending").execute()
+            )
+            if not claim.data and delivery.get("count", 1) <= 1:
+                return {"comparison_id": comparison_id, "status": "skipped", "reason": "duplicate delivery"}
+        elif delivery.get("count", 1) <= 1:
+            return {"comparison_id": comparison_id, "status": "skipped", "reason": "duplicate delivery"}
+    else:
+        private.from_("comparisons").update({"status": "running"}).eq("id", comparison_id).execute()
 
     # A redelivery after a crash/timeout resumes: models that already have a result row
     # (success or recorded error) are not invoked or inserted again.
     prior_res = (
         private.from_("comparison_results")
-        .select("model_id, error_message")
+        .select("id, model_id, error_message, scores" if delivery else "model_id, error_message")
         .eq("comparison_id", comparison_id)
         .execute()
     )
@@ -225,6 +273,8 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
         if model_id in prior:
             ok = not prior[model_id].get("error_message")
             results.append({"model_id": model_id, "status": "success" if ok else "failed", "resumed": True})
+            if delivery and ok:
+                await _enqueue_scoring_if_unscored(ctx, comparison, prior[model_id])
             continue
         api_key = await _resolve_byok_key(comparison["organisation_id"], model["provider"]) or ""
         import sys
@@ -236,23 +286,30 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
                 invoke_res["input_tokens"] * model.get("input_cost_per_1k", 0) / 1000
                 + invoke_res["output_tokens"] * model.get("output_cost_per_1k", 0) / 1000
             )
-            insert_res = (
-                private.from_("comparison_results")
-                .insert(
-                    {
-                        "comparison_id": comparison_id,
-                        "model_id": model_id,
-                        "output_text": invoke_res["output_text"],
-                        "input_tokens": invoke_res["input_tokens"],
-                        "output_tokens": invoke_res["output_tokens"],
-                        "latency_ms": invoke_res["latency_ms"],
-                        "cost_usd": cost_usd,
-                        "invocation_source": "byok",
-                    }
-                )
-                .select("id")
-                .execute()
-            )
+            row = {
+                "comparison_id": comparison_id,
+                "model_id": model_id,
+                "output_text": invoke_res["output_text"],
+                "input_tokens": invoke_res["input_tokens"],
+                "output_tokens": invoke_res["output_tokens"],
+                "latency_ms": invoke_res["latency_ms"],
+                "cost_usd": cost_usd,
+                "invocation_source": "byok",
+            }
+            try:
+                insert_res = private.from_("comparison_results").insert(row).select("id").execute()
+            except Exception:
+                existing = _existing_result(private, comparison_id, model_id) if delivery else None
+                if not existing:
+                    raise
+                # Unique-constraint conflict: an overlapping delivery already stored this model's
+                # result. Reconcile with it instead of recording a failure.
+                results.append({
+                    "model_id": model_id,
+                    "status": "failed" if existing.get("error_message") else "success",
+                    "resumed": True,
+                })
+                continue
             result_id = (insert_res.data or [{}])[0].get("id")
             results.append({"model_id": model_id, "result_id": result_id, "status": "success"})
 
@@ -291,11 +348,18 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
                     "cost_usd": 0,
                 }).execute()
             except Exception:
-                pass
+                existing = _existing_result(private, comparison_id, model_id) if delivery else None
+                if existing and not existing.get("error_message"):
+                    # Another delivery already stored a successful result: do not count a failure.
+                    results.append({"model_id": model_id, "status": "success", "resumed": True})
+                    continue
             results.append({"model_id": model_id, "status": "failed", "error": friendly_msg})
 
     any_ok = any(r["status"] == "success" for r in results)
     final_status = "complete" if any_ok else "failed"
-    private.from_("comparisons").update({"status": final_status}).eq("id", comparison_id).execute()
+    upd = private.from_("comparisons").update({"status": final_status}).eq("id", comparison_id)
+    if delivery:
+        upd = upd.neq("status", "complete")  # never downgrade a comparison another delivery completed
+    upd.execute()
 
     return {"comparison_id": comparison_id, "status": final_status, "results": results}

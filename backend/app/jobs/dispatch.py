@@ -38,7 +38,8 @@ class InvalidPayload(Exception):
     """Payload does not match the job signature (permanent)."""
 
 
-async def run_job(name: str, payload: dict[str, Any] | None = None) -> Any:
+async def run_job(name: str, payload: dict[str, Any] | None = None, delivery: dict[str, Any] | None = None) -> Any:
+    """``delivery`` (Vercel queue consumer only): {"count": n, "max": N}, exposed as ctx["delivery"]."""
     func = JOBS.get(name) if isinstance(name, str) else None
     if func is None:
         raise UnknownJob(name)
@@ -54,4 +55,6 @@ async def run_job(name: str, payload: dict[str, Any] | None = None) -> Any:
         ctx: dict = {}  # these jobs create their own redis client
     else:
         ctx = {"redis": QueueRedisShim()}
+    if delivery:
+        ctx["delivery"] = delivery
     return await func(ctx, **payload)
