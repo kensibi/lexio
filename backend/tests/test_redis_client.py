@@ -10,7 +10,7 @@ BASE = dict(_env_file=None)
 
 
 def _clear(monkeypatch):
-    for k in ("REDIS_URL", "KV_URL", "VERCEL", "REDIS_MAX_CONNECTIONS", "REDIS_SOCKET_TIMEOUT"):
+    for k in ("REDIS_URL", "KV_URL", "REDIS_HOST_REDIS_URL", "REDIS_HOST_KV_URL", "VERCEL", "REDIS_MAX_CONNECTIONS", "REDIS_SOCKET_TIMEOUT"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -57,6 +57,19 @@ def test_env_precedence(monkeypatch):
     assert Settings(**BASE).REDIS_URL == "rediss://kv"
     monkeypatch.setenv("REDIS_URL", "rediss://explicit")
     assert Settings(**BASE).REDIS_URL == "rediss://explicit"
+    monkeypatch.setenv("REDIS_URL", "none")
+    s = Settings(**BASE)
+    assert s.REDIS_URL == "none" and get_redis_client(s) is None
+
+
+def test_prefixed_fallbacks_and_precedence(monkeypatch):
+    _clear(monkeypatch)
+    monkeypatch.setenv("REDIS_HOST_KV_URL", "  rediss://hkv  ")
+    assert Settings(**BASE).REDIS_URL == "rediss://hkv"
+    monkeypatch.setenv("REDIS_HOST_REDIS_URL", " rediss://hredis ")
+    assert Settings(**BASE).REDIS_URL == "rediss://hredis"
+    monkeypatch.setenv("KV_URL", " rediss://kv ")
+    assert Settings(**BASE).REDIS_URL == "rediss://kv"
     monkeypatch.setenv("REDIS_URL", "none")
     s = Settings(**BASE)
     assert s.REDIS_URL == "none" and get_redis_client(s) is None

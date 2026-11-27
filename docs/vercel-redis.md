@@ -10,8 +10,9 @@ GET, SET EX, DEL, INCR + EXPIRE inside MULTI/EXEC (rate limit, one round trip, a
 Upstash supports the Redis protocol up to 8.4 (https://upstash.com/docs/redis/overall/compatibility).
 
 ## Env vars
-- `REDIS_URL`: wins if set (`none` disables). Else falls back to `KV_URL` (rediss://).
-- Integration injects (names per Upstash/Vercel KV migration; confirm in project settings): `KV_URL`, `REDIS_URL`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`. Only the TCP URL is used; REST vars are ignored.
+- `REDIS_URL`: wins if set (`none` disables). Else falls back, in order, to `KV_URL`, `REDIS_HOST_REDIS_URL`, `REDIS_HOST_KV_URL` (rediss://).
+- If the integration is installed with the `REDIS_HOST_` prefix, it injects `REDIS_HOST_REDIS_URL`, `REDIS_HOST_KV_URL`, `REDIS_HOST_KV_REST_API_URL`, `REDIS_HOST_KV_REST_API_TOKEN`, `REDIS_HOST_KV_REST_API_READ_ONLY_TOKEN` (no plain `KV_URL`/`REDIS_URL`); only the two TCP URLs are used.
+- Unprefixed install (names per Upstash/Vercel KV migration; confirm in project settings): `KV_URL`, `REDIS_URL`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`. Only the TCP URL is used; REST vars are ignored.
 - Optional tuning: `REDIS_SOCKET_TIMEOUT` (2.0), `REDIS_CONNECT_TIMEOUT` (2.0), `REDIS_HEALTH_CHECK_INTERVAL` (30), `REDIS_MAX_CONNECTIONS` (5 on Vercel, 50 on VM), `REDIS_POOL_TIMEOUT` (2.0; blocking pool waits this long for a free connection, then fails open).
 
 ## Provisioning (human)

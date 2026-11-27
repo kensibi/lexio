@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Injected by the Vercel Marketplace Upstash integration (rediss:// TCP/TLS URL).
     # Used only when REDIS_URL is not set at all; explicit REDIS_URL=none still disables Redis.
     KV_URL: str = ""
+    # Same integration installed with the `REDIS_HOST_` prefix (TCP rediss:// URLs only; REST vars ignored).
+    REDIS_HOST_REDIS_URL: str = ""
+    REDIS_HOST_KV_URL: str = ""
     # Redis client tuning (serverless-safe defaults; see app/redis_client.py)
     REDIS_SOCKET_TIMEOUT: float = 2.0
     REDIS_CONNECT_TIMEOUT: float = 2.0
@@ -43,8 +46,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _redis_url_fallback(self):
-        if "REDIS_URL" not in self.model_fields_set and self.KV_URL.strip():
-            self.REDIS_URL = self.KV_URL.strip()
+        if "REDIS_URL" not in self.model_fields_set:
+            for candidate in (self.KV_URL, self.REDIS_HOST_REDIS_URL, self.REDIS_HOST_KV_URL):
+                if candidate.strip():
+                    self.REDIS_URL = candidate.strip()
+                    break
         return self
 
 

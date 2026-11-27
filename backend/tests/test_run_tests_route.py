@@ -209,3 +209,39 @@ def test_run_tests_sync_invokes_model():
     body = resp.json()
     assert body["status"] == "complete"
     assert body["comparisons"][0]["results"][0]["output"] == "Hello!"
+
+
+def _post_with_redis(redis):
+    from app.auth.dependencies import get_any_context
+
+    mock_db = _mock_db_chain(data=None)
+    mock_db.execute.return_value.data = []
+    app.dependency_overrides[get_any_context] = lambda: MOCK_CTX
+    try:
+        with patch("app.routes.sdk.tests._service_client", return_value=mock_db):
+            app.state.redis = redis
+            client = TestClient(app, raise_server_exceptions=False)
+            return client.post("/sdk/tests", json={
+                "prompts": [{"slug": "no-such-prompt"}],
+                "models": ["gpt-4"],
+            })
+    finally:
+        app.dependency_overrides.clear()
+        app.state.redis = None
+
+
+def test_run_tests_quota_redis_down_fails_open():
+    import redis.exceptions as rexc
+
+    r = MagicMock()
+    r.get = AsyncMock(side_effect=rexc.ConnectionError("down"))
+    resp = _post_with_redis(r)
+    assert resp.status_code == 404  # proceeded past quota check; no 500
+
+
+def test_run_tests_quota_exhausted_returns_429():
+    r = MagicMock()
+    r.get = AsyncMock(return_value="0")
+    resp = _post_with_redis(r)
+    assert resp.status_code == 429
+    assert resp.json() == {"detail": "Rate limit exceeded"}
