@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     REDIS_SOCKET_TIMEOUT: float = 2.0
     REDIS_CONNECT_TIMEOUT: float = 2.0
     REDIS_HEALTH_CHECK_INTERVAL: int = 30
+    REDIS_POOL_TIMEOUT: float = 2.0  # max wait for a free pooled connection
     REDIS_MAX_CONNECTIONS: int | None = None  # default: 5 on Vercel, unbounded on VM
 
     # asyncpg connection string for lexio_worker role (background jobs)

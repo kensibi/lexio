@@ -12,7 +12,7 @@ Upstash supports the Redis protocol up to 8.4 (https://upstash.com/docs/redis/ov
 ## Env vars
 - `REDIS_URL`: wins if set (`none` disables). Else falls back to `KV_URL` (rediss://).
 - Integration injects (names per Upstash/Vercel KV migration; confirm in project settings): `KV_URL`, `REDIS_URL`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`. Only the TCP URL is used; REST vars are ignored.
-- Optional tuning: `REDIS_SOCKET_TIMEOUT` (2.0), `REDIS_CONNECT_TIMEOUT` (2.0), `REDIS_HEALTH_CHECK_INTERVAL` (30), `REDIS_MAX_CONNECTIONS` (5 on Vercel).
+- Optional tuning: `REDIS_SOCKET_TIMEOUT` (2.0), `REDIS_CONNECT_TIMEOUT` (2.0), `REDIS_HEALTH_CHECK_INTERVAL` (30), `REDIS_MAX_CONNECTIONS` (5 on Vercel, 50 on VM), `REDIS_POOL_TIMEOUT` (2.0; blocking pool waits this long for a free connection, then fails open).
 
 ## Provisioning (human)
 1. Vercel dashboard -> Marketplace -> Upstash Redis -> Install, create database (region near dub1).

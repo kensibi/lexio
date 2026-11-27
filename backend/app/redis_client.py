@@ -19,14 +19,18 @@ def get_redis_client(settings: Settings) -> aioredis.Redis | None:
     max_conn = settings.REDIS_MAX_CONNECTIONS
     if max_conn is None and os.environ.get("VERCEL"):
         max_conn = VERCEL_DEFAULT_MAX_CONNECTIONS
-    return aioredis.from_url(
+    # BlockingConnectionPool: overlapping ops wait (bounded by REDIS_POOL_TIMEOUT) for a free
+    # connection instead of raising immediately; a timeout raises ConnectionError (callers fail open).
+    pool = aioredis.BlockingConnectionPool.from_url(
         settings.REDIS_URL.strip(),
+        max_connections=max_conn if max_conn is not None else 50,
+        timeout=settings.REDIS_POOL_TIMEOUT,
         decode_responses=True,
         socket_timeout=settings.REDIS_SOCKET_TIMEOUT,
         socket_connect_timeout=settings.REDIS_CONNECT_TIMEOUT,
         health_check_interval=settings.REDIS_HEALTH_CHECK_INTERVAL,
-        max_connections=max_conn,
     )
+    return aioredis.Redis(connection_pool=pool, auto_close_connection_pool=True)
 
 
 async def quota_exhausted(redis, key: str) -> bool:
