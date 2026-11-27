@@ -59,6 +59,15 @@ Set `QUEUE_BACKEND=vercel` and `INTERNAL_JOB_SECRET` (Production), enable Queues
 - [ ] `POST /sdk/comparisons` -> `pending` -> `running` -> `complete`; results and scores written; redelivery adds no duplicate rows.
 - [ ] pending `notifications` row emailed within ~1 min; `net._http_response` shows 200s.
 
+- [ ] End-to-end queue delivery: publish through the configured `QUEUE_BACKEND` (with `vercel`, topic `lexio-jobs`):
+  ```
+  curl -i -X POST https://api.lexio.studio/internal/enqueue/send_notification \
+    -H "Authorization: Bearer $INTERNAL_JOB_SECRET"
+  ```
+  Expected `200 {"enqueued":"send_notification","backend":"vercel"}` (502 `{"detail":"enqueue failed"}` if publishing fails; 404 unknown job).
+  Consumer logs (`queue job received` / `queue job succeeded`, payload keys only): project Logs filtered to function
+  `_py_subscribers/app-queue__consumer`, plus Observability > Queues.
+
 ## Caveats (unverified without a deploy)
 Subscriber function `maxDuration` is not controlled by `vercel.json`; `run_comparison` resumes on redelivery (skips models
 with stored results). `[[tool.vercel.subscribers]]` coexistence with the `app/main.py` function is untested.

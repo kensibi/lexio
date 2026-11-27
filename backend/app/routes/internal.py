@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.queue import enqueue, queue_backend
 from app.jobs.dispatch import CRON_JOBS, JOBS, InvalidPayload, UnknownJob, run_job
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,26 @@ async def run_internal_job(name: str, request: Request):
     if not isinstance(payload, dict):
         raise HTTPException(status_code=422, detail="payload must be an object")
     return await _run(name, payload)
+
+
+@router.post("/enqueue/{name}")
+async def enqueue_internal_job(name: str, request: Request):
+    """Publish a job through the configured QUEUE_BACKEND (smoke-test real queue delivery)."""
+    _authorize(request)
+    if name not in JOBS:
+        raise HTTPException(status_code=404, detail="unknown job")
+    try:
+        payload = await request.json() if await request.body() else {}
+    except ValueError:
+        raise HTTPException(status_code=422, detail="invalid JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="payload must be an object")
+    try:
+        await enqueue(name, **payload)
+    except Exception:
+        logger.exception("internal enqueue %s failed", name)
+        raise HTTPException(status_code=502, detail="enqueue failed")
+    return {"enqueued": name, "backend": queue_backend()}
 
 
 @router.get("/cron/{name}")

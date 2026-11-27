@@ -154,6 +154,45 @@ def test_job_success_and_transient_failure(client, secret):
     assert r.status_code == 500
 
 
+def test_enqueue_route_auth_fail_closed(client, monkeypatch):
+    monkeypatch.delenv("INTERNAL_JOB_SECRET", raising=False)
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    assert client.post("/internal/enqueue/run_comparison").status_code == 503
+    monkeypatch.setenv("INTERNAL_JOB_SECRET", "s3cret")
+    assert client.post("/internal/enqueue/run_comparison").status_code == 401
+    r = client.post("/internal/enqueue/run_comparison", headers={"Authorization": "Bearer nope"})
+    assert r.status_code == 403
+
+
+def test_enqueue_route_unknown_and_bad_body(client, secret):
+    h = {"Authorization": f"Bearer {secret}"}
+    assert client.post("/internal/enqueue/nope", headers=h, json={}).status_code == 404
+    assert client.post("/internal/enqueue/run_comparison", headers=h, json=[1]).status_code == 422
+
+
+def test_enqueue_route_success(client, secret, monkeypatch):
+    import app.routes.internal as internal
+
+    fake = AsyncMock()
+    monkeypatch.setattr(internal, "enqueue", fake)
+    monkeypatch.setattr(internal, "queue_backend", lambda: "vercel")
+    r = client.post("/internal/enqueue/run_comparison", headers={"Authorization": f"Bearer {secret}"},
+                    json={"comparison_id": "c1"})
+    assert r.status_code == 200
+    assert r.json() == {"enqueued": "run_comparison", "backend": "vercel"}
+    fake.assert_awaited_once_with("run_comparison", comparison_id="c1")
+
+
+def test_enqueue_route_failure_502_generic(client, secret, monkeypatch):
+    import app.routes.internal as internal
+
+    monkeypatch.setattr(internal, "enqueue", AsyncMock(side_effect=RuntimeError("token abc123")))
+    r = client.post("/internal/enqueue/run_comparison", headers={"Authorization": f"Bearer {secret}"}, json={})
+    assert r.status_code == 502
+    assert r.json() == {"detail": "enqueue failed"}
+    assert "abc123" not in r.text
+
+
 # ---------------------------------------------------------------- queue consumer
 def _msg(job, payload, delivery_count=1):
     return SimpleNamespace(

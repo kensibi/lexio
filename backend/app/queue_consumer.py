@@ -10,7 +10,11 @@ from vercel.queue import Message, RetryAfter, subscribe
 from app.jobs.dispatch import InvalidPayload, UnknownJob, run_job
 from app.queue import TOPIC
 
+if not logging.getLogger().handlers:
+    logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 MAX_DELIVERIES = 5
 
@@ -19,8 +23,18 @@ MAX_DELIVERIES = 5
 async def handle_job(message: Message[dict[str, Any]]) -> None:
     body = message.payload or {}
     name = body.get("job")
+    payload = body.get("payload") or {}
+    logger.info(
+        "queue job received: job=%s message_id=%s delivery_count=%s payload_keys=%s",
+        name, message.message_id, message.metadata.delivery_count,
+        sorted(payload) if isinstance(payload, dict) else type(payload).__name__,
+    )
     try:
-        await run_job(name, body.get("payload") or {})
+        result = await run_job(name, payload)
+        logger.info(
+            "queue job succeeded: job=%s message_id=%s result=%.200s",
+            name, message.message_id, repr(result),
+        )
     except (UnknownJob, InvalidPayload) as exc:
         # Permanent: acknowledge (return) so the message is not redelivered.
         logger.error("dropping queue message %s: %r", message.message_id, exc)
