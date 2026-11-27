@@ -10,7 +10,7 @@ from app.middleware.rate_limit import RateLimitMiddleware
 from app.routes.health import router as health_router
 from app.routes.sdk import router as sdk_router
 from app.routes.dashboard import router as dashboard_router
-from app.routes.public import router as public_router
+from app.routes.public_api import router as public_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
