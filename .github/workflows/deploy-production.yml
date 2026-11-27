@@ -207,6 +207,8 @@ jobs:
             -e "ssh -i /tmp/deploy_key -o StrictHostKeyChecking=no" \
             backend/ ${VM_USER}@${VM_HOST}:/home/ubuntu/lexio-backend/
           ssh -i /tmp/deploy_key -o StrictHostKeyChecking=no ${VM_USER}@${VM_HOST} \
+            "bash /home/ubuntu/lexio-backend/deploy/fetch-secrets.sh"
+          ssh -i /tmp/deploy_key -o StrictHostKeyChecking=no ${VM_USER}@${VM_HOST} \
             "sudo docker compose -f /home/ubuntu/lexio-backend/docker-compose.yml up -d --build"
           rm -f /tmp/deploy_key
 
