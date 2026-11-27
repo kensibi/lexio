@@ -3,8 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from arq import create_pool
-from arq.connections import RedisSettings
+from app.queue import enqueue
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
@@ -62,9 +61,7 @@ async def create_comparison(
     )
     comparison_id = result.data[0]["id"]
 
-    pool = await create_pool(RedisSettings.from_dsn(settings.REDIS_URL))
-    await pool.enqueue_job("run_comparison", comparison_id)
-    await pool.aclose()
+    await enqueue("run_comparison", comparison_id=comparison_id)
 
     return {"comparison_id": comparison_id, "status": "pending"}
 

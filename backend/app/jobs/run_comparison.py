@@ -136,7 +136,7 @@ async def _invoke_model(
     }
 
 
-async def run_comparison(ctx: dict, comparison_id: str) -> dict:
+async def run_comparison(ctx: dict, comparison_id: str, result_ids: list | None = None) -> dict:
     """Fetch a comparison, invoke each model, write results, enqueue scoring."""
     import traceback
     try:
@@ -170,10 +170,21 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
     if not comparison:
         return {"error": "comparison not found"}
 
-    if comparison["status"] in ("completed", "failed"):
+    # Idempotency under at-least-once delivery: statuses are pending|running|complete|failed.
+    if comparison["status"] in ("complete", "failed"):
         return {"comparison_id": comparison_id, "status": comparison["status"]}
 
     private.from_("comparisons").update({"status": "running"}).eq("id", comparison_id).execute()
+
+    # A redelivery after a crash/timeout resumes: models that already have a result row
+    # (success or recorded error) are not invoked or inserted again.
+    prior_res = (
+        private.from_("comparison_results")
+        .select("model_id, error_message")
+        .eq("comparison_id", comparison_id)
+        .execute()
+    )
+    prior = {r["model_id"]: r for r in (prior_res.data or [])}
 
     # Resolve prompt text
     system_prompt: str | None = None
@@ -210,6 +221,10 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
     for model_id in comparison["model_ids"]:
         model = models.get(model_id)
         if not model:
+            continue
+        if model_id in prior:
+            ok = not prior[model_id].get("error_message")
+            results.append({"model_id": model_id, "status": "success" if ok else "failed", "resumed": True})
             continue
         api_key = await _resolve_byok_key(comparison["organisation_id"], model["provider"]) or ""
         import sys
