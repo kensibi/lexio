@@ -21,6 +21,7 @@ dependencies = [
     "cryptography>=42",
     "stripe>=10",
     "aiosmtplib>=3.0",
+    "vercel-queue>=0.11",
 ]
 
 [project.optional-dependencies]
@@ -33,6 +34,10 @@ dev = [
     "fakeredis>=2.23",
     "pytest-mock>=3.14",
 ]
+
+# Vercel Queues push consumer (compiled into a private queue-triggered function on Vercel)
+[[tool.vercel.subscribers]]
+entrypoint = "app.queue_consumer"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

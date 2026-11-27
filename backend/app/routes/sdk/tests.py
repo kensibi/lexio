@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from app.auth.dependencies import _service_client, get_any_context
 from app.config import get_settings
 from app.models.auth import ApiKeyContext, UserContext
+from app.redis_client import quota_exhausted
 
 router = APIRouter()
 
@@ -123,12 +124,8 @@ async def _invoke_model(invocation_url: str, model_id: str, api_key: str,
 
 
 async def _enqueue_job(job_name: str, **kwargs) -> None:
-    from arq import create_pool
-    from arq.connections import RedisSettings
-    s = get_settings()
-    pool = await create_pool(RedisSettings.from_dsn(s.REDIS_URL))
-    await pool.enqueue_job(job_name, **kwargs)
-    await pool.aclose()
+    from app.queue import enqueue
+    await enqueue(job_name, **kwargs)
 
 
 @router.post("/tests")
@@ -145,8 +142,7 @@ async def run_tests(
     redis = getattr(request.app.state, "redis", None)
     if redis:
         quota_key = f"lx:{s.ENVIRONMENT}:quota:{org_id}"
-        quota_val = await redis.get(quota_key)
-        if quota_val and int(quota_val) <= 0:
+        if await quota_exhausted(redis, quota_key):
             raise HTTPException(status_code=429, detail="Rate limit exceeded")
 
     # Resolve prompt versions
