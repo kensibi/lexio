@@ -55,3 +55,6 @@ bruno/environments/
 
 # Python bytecode
 **/__pycache__/
+
+# Secret rotation state (non-secret, CI artifact)
+rotation-state.json
