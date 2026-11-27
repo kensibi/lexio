@@ -21,13 +21,15 @@ evaluator/     Self-hosted Ollama setup for LLM-as-judge
 cd backend
 pip install -e ".[dev]"
 uvicorn app.main:app --reload          # API on :8000
-python -m arq app.jobs.worker_settings.WorkerSettings  # ARQ worker
+python -m arq app.jobs.worker_settings.WorkerSettings  # ARQ worker (local/legacy only; production uses Vercel Queues)
 pytest                                  # full suite with coverage
 pytest tests/test_auth.py              # single file
 pytest -k "test_health"                # single test
 ```
 
-Requires `.env` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_JWT_SECRET`, `REDIS_URL`.
+Requires `.env` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`. Optional: `REDIS_URL` (set `REDIS_URL=none` to run without Redis; rate limits and quota then fail open) and `QUEUE_BACKEND` (`arq` default, `vercel`, or `inline` to run jobs in-process with no worker or Redis).
+
+Two tests fail on `main` (`test_resolve_api_key_valid`, `test_revoke_key_calls_rpc`); they are known and CI does not run backend tests.
 
 ### Frontend
 
@@ -76,7 +78,8 @@ Browser / SDK  →  frontend (Next.js)  →  callFunction() in lib/api.ts
                                        →  https://api.lexio.studio/{route}
                                        →  FastAPI (backend/app/main.py)
                                        →  Supabase Postgres (private schema)
-                                       →  ARQ/Redis (async jobs)
+                                       →  Vercel Queues (async jobs, `app/queue.py`)
+                                       →  Upstash Redis (rate limits, quota, model-config cache)
 ```
 
 The frontend calls the Python backend directly — not Supabase Edge Functions. `lib/api.ts → callFunction(name, body, method)` prepends `NEXT_PUBLIC_LEXIO_API_URL` and forwards the Supabase session JWT as `Authorization: Bearer`.
@@ -103,15 +106,19 @@ Never read `prompt_versions.user_prompt_template` directly.
 
 ### Async job pipeline
 
-Comparisons with >4 invocations run async via ARQ:
+Comparisons with >4 invocations run async. Producers call `enqueue(name, **payload)` in `app/queue.py`; `QUEUE_BACKEND` picks the transport: `vercel` (production: Vercel Queues, topic `lexio-jobs`, consumed by `app/queue_consumer.py`), `arq` (Redis worker, legacy default) or `inline` (in-process, dev/tests).
 
 ```
 POST /sdk/comparisons  →  insert comparisons row (pending)  →  enqueue run_comparison
 run_comparison job     →  invoke models in loop, write comparison_results
                        →  enqueue score_outputs per result
-score_outputs job      →  Ollama/OpenRouter LLM-as-judge, update composite_score
+score_outputs job      →  LLM-as-judge via Vercel AI Gateway, update composite_score
                        →  enqueue deliver_webhook
 ```
+
+Delivery is at-least-once, so jobs must be idempotent (`run_comparison` claims the comparison with a conditional `pending → running` update, resumes on redelivery, and reconciles unique-constraint conflicts). The judge uses the `GROQ_*` settings on purpose: `GROQ_BASE_URL=https://ai-gateway.vercel.sh`, `GROQ_JUDGE_MODEL=mistral/mistral-nemo`, `GROQ_API_KEY` = an AI Gateway key with a monthly spend cap.
+
+Scheduled jobs are driven by Supabase `pg_cron` + `pg_net`, which call `GET /internal/cron/{refresh_model_configs,send_notification}` with a bearer secret read from the Vault secret `lexio_cron_secret`. The internal routes (`app/routes/internal.py`) accept `INTERNAL_JOB_SECRET` or `CRON_SECRET` and return 503 if neither is set. Vercel Hobby only allows daily crons, which is why Vercel crons are not used.
 
 DB trigger `comparison_result_notify` fires on each `comparison_results` INSERT → Supabase Realtime broadcast → frontend updates live.
 
@@ -139,17 +146,14 @@ Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch re
 
 ### Deployment
 
-- **Frontend**: Vercel — deploy from `frontend/` directory (`cd frontend && vercel --prod`). The `.vercel/project.json` at the repo root is stale; always run from `frontend/`.
-- **Backend**: Oracle VM `ubuntu@79.72.81.249` (OCI uk-london-1). Nginx → Docker (FastAPI :8000 + Redis). Secrets pulled from OCI Vault (`Alexia`) at boot via instance principal — never stored in `.env` in the repo.
-  ```bash
-  # Deploy backend from local machine
-  rsync -az --exclude='__pycache__' --exclude='*.pyc' --exclude='.env' --exclude='tests/' \
-    backend/ ubuntu@79.72.81.249:/home/ubuntu/lexio-backend/
-  ssh ubuntu@79.72.81.249 "bash /home/ubuntu/lexio-backend/fetch-secrets.sh && \
-    sudo docker compose -f /home/ubuntu/lexio-backend/docker-compose.yml up -d --build"
-  ```
-  GitHub Actions `deploy-production.yml` automates this on push to `main`.
-- **Supabase migrations**: apply via MCP (`mcp__plugin_supabase_supabase__apply_migration`, project `onrhakwmnrvaushraxfv`) or `supabase db push` before backend deploy.
+Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`: pre-deploy checks → Supabase migrations → edge functions → email templates → smoke test → frontend and backend to Vercel. Do not deploy by hand unless the pipeline is broken. The stack runs on the Vercel **Hobby** plan on purpose (cost is the priority): 300 s function limit, no sub-daily Vercel crons.
+
+- **Frontend**: Vercel project `lexio` (`lexio.studio`), deployed from `frontend/` (`cd frontend && vercel --prod` if by hand). The `.vercel/project.json` at the repo root is stale; always run from `frontend/`.
+- **Backend**: Vercel project `lexio-backend` (Root Directory `backend/`, region `dub1`, `api.lexio.studio`). The FastAPI app is auto-detected from `app/main.py`; a second function, `_py_subscribers/app-queue__consumer`, is the Vercel Queues consumer (declared in `backend/pyproject.toml`). Avoid a package or directory named `public` under `backend/` — Vercel drops it from the bundle. By hand: `cd backend && vercel deploy --prod`. The Oracle VM is retired; `backend/deploy/` is historical.
+- **Environment variables** live in Vercel (sensitive where secret), never in the repo. Production: Supabase keys/URLs, `INTERNAL_JOB_SECRET`, `QUEUE_BACKEND=vercel`, `SMTP_PASSWORD` (Resend), the `GROQ_*` gateway settings, and the Upstash variables (prefixed `REDIS_HOST_`; the app falls back to them when `REDIS_URL` is unset). New variables apply only to new deployments, so redeploy after changing one.
+- **Email**: Resend (free plan) from `notifications@lexio.studio`; DNS is at Squarespace (DKIM TXT `resend._domainkey`, CNAMEs `send` and `rsend`). Supabase Auth uses the same Resend account as custom SMTP, which is required to push the repo's email templates.
+- **Supabase migrations**: schema changes go through a PR → merge → the pipeline's `supabase db push` (never directly against the remote project). The Supabase CLI needs `--yes` for any hosted change. Read-only checks are fine: `supabase db query --remote --read-only "<sql>"`. If the pipeline reports remote migration versions missing locally, repair the list in `deploy-production.yml` (see `docs/migrations-archive/`).
+- **Secrets rotation**: `.github/workflows/rotate-secrets.yml` (weekly, rotates `INTERNAL_JOB_SECRET` with an overlap; opens issues when manual secrets age out) and `revoke-secrets.yml` (manual dispatch = approval). See `ops/README.md`. `VERCEL_TOKEN` is created by hand and expires after a year (last set 2026-11-27).
 - **Health check**: `curl https://api.lexio.studio/health` → `{"status":"ok"}`
 
 ## Workflow
@@ -157,15 +161,15 @@ Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch re
 1. **Implementation**: Delegate code changes to subagents — never write code directly. Spawn agents with full context (file paths, line numbers, exact behaviour expected). Handle analysis, documentation, and deployment tasks directly without spawning agents.
 2. **Validation**: After agents complete, run tests and verify the implementation before proceeding. Review agent changes for correctness before accepting.
 3. **Branch**: Create a new branch per feature/fix (`git checkout -b <name>`). Never reuse branches across PRs.
-4. **Commit & PR**: Once validated, commit and push, then raise a PR with `--reviewer Codex` to request a Codex review.
+4. **Commit & PR**: Once validated, commit and push, then raise a PR. Codex reviews automatically when a PR is opened (`--reviewer Codex` is rejected by GitHub, so omit it); comment `@codex review` to re-trigger.
 5. **Review check**: Wait 5 minutes after the PR is raised, then check for review comments (`gh pr view <n> --comments` + `gh api repos/.../pulls/<n>/comments`). Use GraphQL for resolved status.
 6. **Address comments**: Analyse each review comment. For valid findings, spawn agents to make the changes. Push the fixes and reply to the PR with a summary of what was addressed and why.
 7. **Merge & cleanup**: Once the reviewer marks comments as resolved, merge the PR (`gh pr merge <n> --merge`) then delete the branch (`git push origin --delete <branch>`).
-8. **Build**: After merging to `main`, trigger the build/deploy process — rsync + Docker rebuild on the Oracle VM for backend, `cd frontend && vercel --prod` for frontend.
+8. **Build**: Merging to `main` triggers `deploy-production.yml`, which deploys both the frontend and the backend to Vercel. Watch the run (`gh run watch`) and confirm every job passes; it also applies pending migrations to production.
 
 ## Known constraints
 
-- BYOK inline keys are not forwarded to async ARQ jobs — only registered vault keys work for async runs
+- BYOK inline keys are not forwarded to async jobs (queue payloads) — only registered vault keys work for async runs
 - Billing/subscription UI is intentionally disabled (Day 2 feature)
 - SDKs published: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI (OIDC trusted publishing via `sdk-publish.yml`)
 - Backend test coverage ~51% (target 80%)
