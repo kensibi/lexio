@@ -18,7 +18,7 @@ def _pool_kwargs(dsn: str) -> dict:
     Defaults match the previous VM behaviour (min 1, max 5).
     """
     kwargs: dict = {
-        "min_size": int(os.getenv("DB_POOL_MIN_SIZE", "1")),
+        "min_size": int(os.getenv("DB_POOL_MIN_SIZE", "0" if os.getenv("VERCEL") else "1")),
         "max_size": int(os.getenv("DB_POOL_MAX_SIZE", "5")),
     }
     if ":6543" in dsn or "pooler.supabase.com" in dsn:

@@ -21,3 +21,23 @@ def test_lifespan_sets_redis_none_for_sentinel(monkeypatch):
     with TestClient(main.app) as client:
         assert client.get("/health").status_code == 200
         assert main.app.state.redis is None
+
+
+@pytest.mark.parametrize("vercel,expected_calls", [("1", 0), (None, 1)])
+def test_worker_pool_skipped_on_vercel(monkeypatch, vercel, expected_calls):
+    import app.main as main
+
+    calls = []
+
+    async def fake_init(url):
+        calls.append(url)
+
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(REDIS_URL="none", DATABASE_URL="postgresql://u@h/db"))
+    monkeypatch.setattr(main, "init_worker_pool", fake_init)
+    if vercel:
+        monkeypatch.setenv("VERCEL", vercel)
+    else:
+        monkeypatch.delenv("VERCEL", raising=False)
+    with TestClient(main.app):
+        pass
+    assert len(calls) == expected_calls

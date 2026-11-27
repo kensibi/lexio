@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,7 +23,8 @@ async def lifespan(app: FastAPI):
         else None
     )
     app.state.settings = settings
-    if settings.DATABASE_URL:
+    # Nothing in the API path uses the pool; avoid idle DB connections per serverless instance.
+    if settings.DATABASE_URL and not os.environ.get("VERCEL"):
         await init_worker_pool(settings.DATABASE_URL)
     yield
     if app.state.redis is not None:
