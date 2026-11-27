@@ -123,12 +123,8 @@ async def _invoke_model(invocation_url: str, model_id: str, api_key: str,
 
 
 async def _enqueue_job(job_name: str, **kwargs) -> None:
-    from arq import create_pool
-    from arq.connections import RedisSettings
-    s = get_settings()
-    pool = await create_pool(RedisSettings.from_dsn(s.REDIS_URL))
-    await pool.enqueue_job(job_name, **kwargs)
-    await pool.aclose()
+    from app.queue import enqueue
+    await enqueue(job_name, **kwargs)
 
 
 @router.post("/tests")

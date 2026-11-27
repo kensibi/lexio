@@ -12,6 +12,7 @@ from app.routes.health import router as health_router
 from app.routes.sdk import router as sdk_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.public_api import router as public_router
+from app.routes.internal import router as internal_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -48,6 +49,7 @@ app.include_router(health_router)
 app.include_router(sdk_router)
 app.include_router(dashboard_router)
 app.include_router(public_router)
+app.include_router(internal_router)
 
 
 @app.exception_handler(Exception)
