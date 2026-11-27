@@ -44,7 +44,7 @@ lexio/
 │   └── app/
 │       ├── routes/sdk/     SDK-facing endpoints (prompts, comparisons, analytics)
 │       ├── routes/dashboard/  Dashboard endpoints (JWT-only)
-│       └── routes/public/  Unauthenticated endpoints (early-access signup)
+│       └── routes/public_api/ Unauthenticated endpoints (early-access signup)
 ├── sdk/
 │   ├── src/           TypeScript SDK source
 │   └── python/        Python SDK source

@@ -35,3 +35,8 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def redis_enabled(url: str | None) -> bool:
+    """False when REDIS_URL is empty or a sentinel (Vercel env vars cannot be empty)."""
+    return bool(url) and url.strip().lower() not in {"", "none", "disabled", "off"}
