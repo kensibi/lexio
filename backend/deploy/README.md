@@ -1,7 +1,13 @@
 > **Status (2026-11-27):** the production backend now runs on the Vercel project
 > `lexio-backend` (Root Directory `backend/`), served at https://api.lexio.studio
 > and deployed by the `deploy-backend` job in `.github/workflows/deploy-production.yml`.
-> The Oracle VM instructions below are historical.
+> The Oracle VM instructions below are historical and kept only for reference: the VM is
+> retired, `fetch-secrets.sh` and the OCI Vault flow were removed, and the VM is **not** a
+> working rollback (its TLS certificate is a Cloudflare Origin cert from 2026-11-06, the
+> deploy key is rejected, and `/health` no longer answers). To roll back, redeploy a
+> previous deployment of the `lexio-backend` project in Vercel
+> (`vercel rollback` or Deployments > Promote). Current architecture and operations:
+> root `CLAUDE.md` (Deployment section) and `ops/README.md`.
 
 # Lexio Backend — Oracle VM Deployment Guide
 
