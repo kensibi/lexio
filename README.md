@@ -1,6 +1,6 @@
 # Lexio
 
-**Governed prompt delivery for production AI — Early Access**
+**Governed prompt delivery for production AI**
 
 Lexio is a governed prompt delivery platform for teams building with LLMs. Every prompt change is versioned, approved, and auditable — and delivered to every environment and client via SDK or REST API, with the same discipline you apply to code.
 
@@ -39,12 +39,11 @@ Browser / SDK  →  lexio.studio (Next.js 16, React 19, Tailwind 4)
 
 ```
 lexio/
-├── frontend/          Next.js dashboard + early-access landing page
+├── frontend/          Next.js dashboard + landing page
 ├── backend/           FastAPI monolith — all API routes, ARQ jobs
 │   └── app/
 │       ├── routes/sdk/     SDK-facing endpoints (prompts, comparisons, analytics)
-│       ├── routes/dashboard/  Dashboard endpoints (JWT-only)
-│       └── routes/public_api/ Unauthenticated endpoints (early-access signup)
+│       └── routes/dashboard/  Dashboard endpoints (JWT-only)
 ├── sdk/
 │   ├── src/           TypeScript SDK source
 │   └── python/        Python SDK source
@@ -146,18 +145,6 @@ All SDK operations are also available as plain HTTP — useful for languages wit
 
 Query params: `page`, `page_size` (max 100), `slug`, `from_ts`, `to_ts` (ISO timestamps).
 
-### Public
-
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| `POST` | `/public/early-access` | None | Register for early access |
-
-**`POST /public/early-access` body:**
-```json
-{ "name": "Ada Lovelace", "email": "ada@example.com", "company": "Acme", "use_case": "..." }
-```
-Returns `201 { "status": "registered" }` or `200 { "status": "already_registered" }`.
-
 ---
 
 ## SDK method reference
@@ -218,7 +205,7 @@ Query via `GET /sdk/analytics/invocations` or directly through `listInvocations(
 - **API keys** — SHA-256 hashed before storage. Keys are displayed once on creation.
 - **Scopes** — keys carry `read` and/or `write` scopes. Write operations are rejected with 403 for read-only keys.
 - **Tenant isolation** — all queries filter by `org_id` derived from the authenticated key or JWT. Cross-tenant access is structurally impossible at the DB layer (service-role queries always include org filter).
-- **Unauthenticated surface** — only `POST /public/early-access` and `GET /health` are accessible without a key.
+- **Unauthenticated surface** — only `GET /health` is accessible without a key.
 
 ---
 
@@ -234,10 +221,10 @@ Health check: `curl https://api.lexio.studio/health` → `{"status":"ok"}`
 
 ---
 
-## Early access
+## Plans
 
-Lexio is in early access — all accounts are on the free plan. To register, visit [lexio.studio](https://lexio.studio) or `POST /public/early-access`.
+All accounts are on the free plan. Sign up at [lexio.studio](https://lexio.studio).
 
 | Plan | Tokens/month | Notes |
 |---|---|---|
-| Free (Early Access) | 1 M | All features unlocked during EA period |
+| Free | 1 M | All features unlocked |
