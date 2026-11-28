@@ -37,7 +37,7 @@ DEFAULT_BASE_URL = "https://api.lexio.studio"
 DEFAULT_CACHE_MAX_AGE = 300
 DEFAULT_ENTITLEMENT_TTL = 60.0
 DEFAULT_TIMEOUT = 30.0
-SDK_VERSION = "1.0.0"
+SDK_VERSION = "1.1.0"
 
 
 def _parse_entitlement(raw: dict[str, Any]) -> EntitlementStatus:

@@ -81,7 +81,7 @@ export class LexioClient {
           headers: {
             'x-api-key': this.apiKey,
             'Content-Type': 'application/json',
-            'X-Lexio-SDK-Version': '1.0.0',
+            'X-Lexio-SDK-Version': '1.1.0',
           },
           body: body !== undefined ? JSON.stringify(body) : undefined,
           signal: controller.signal,
