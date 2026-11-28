@@ -281,13 +281,41 @@ jobs:
         run: npm install -g vercel@latest
 
       - name: Deploy to Vercel production
+        id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           cd frontend
-          vercel --prod --token "$VERCEL_TOKEN" --yes
+          vercel --prod --token "$VERCEL_TOKEN" --yes > "$RUNNER_TEMP/vercel_stdout.txt" 2> "$RUNNER_TEMP/vercel_stderr.txt" \
+            || { cat "$RUNNER_TEMP/vercel_stderr.txt"; echo "::error::Vercel frontend deploy failed"; exit 1; }
+          cat "$RUNNER_TEMP/vercel_stderr.txt"
+          url="$(tail -n 1 "$RUNNER_TEMP/vercel_stdout.txt")"
+          echo "Deployment URL: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Frontend health check
+        run: |
+          # Alias can lag the deploy by seconds, so retry (12 x 10s ~ 2 min).
+          # Checks the production URLs only (the raw deployment URL may sit behind Vercel deployment protection).
+          ok=0
+          login_code="" privacy_code=""
+          for i in $(seq 1 12); do
+            login_code=$(curl -sS -o /tmp/login.html -w '%{http_code}' --max-time 15 https://lexio.studio/login || true)
+            privacy_code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://lexio.studio/privacy || true)
+            if [ "$login_code" = "200" ] && [ "$privacy_code" = "200" ] && grep -q 'Lexio' /tmp/login.html; then
+              echo "Frontend healthy (attempt $i)"
+              ok=1
+              break
+            fi
+            echo "Attempt $i/12: /login HTTP $login_code, /privacy HTTP $privacy_code, retrying in 10s"
+            sleep 10
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Frontend health check failed after 12 attempts: https://lexio.studio/login returned HTTP ${login_code:-none} (must be 200 and contain 'Lexio'), https://lexio.studio/privacy returned HTTP ${privacy_code:-none} (must be 200)"
+            exit 1
+          fi
 
   rollback-on-failure:
     name: Rollback on Smoke Test Failure
