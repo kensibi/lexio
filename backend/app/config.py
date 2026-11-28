@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
 
     GROQ_API_KEY: str = ""
-    GROQ_JUDGE_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_JUDGE_MODEL: str = "openai/gpt-oss-20b"
     GROQ_BASE_URL: str = "https://api.groq.com/openai"
 
     SMTP_HOST: str = "smtp.resend.com"
