@@ -44,6 +44,8 @@ async def list_prompts(
     ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
     slug: str | None = Query(default=None),
     label: str | None = Query(default=None),
+    tag: str | None = Query(default=None),
+    version: int | None = Query(default=None, ge=1),
     tags: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -54,7 +56,10 @@ async def list_prompts(
     api_key_id = ctx.api_key_id if isinstance(ctx, ApiKeyContext) else None
 
     if slug is not None:
-        effective_label = label or "stable"
+        # SDK releases send `tag`; treat it as an alias for `label` (label wins).
+        requested_label = label or tag
+        # An explicit version selects by version_number; otherwise default to stable.
+        effective_label = requested_label or (None if version is not None else "stable")
         query = (
             db.schema("private")
             .from_("prompts")
@@ -65,9 +70,11 @@ async def list_prompts(
             .eq("organisation_id", org_id)
             .eq("slug", slug)
         )
+        if version is not None:
+            query = query.eq("prompt_versions_with_template.version_number", version)
         if effective_label == "stable":
             query = query.eq("prompt_versions_with_template.is_stable", True)
-        else:
+        elif effective_label is not None:
             query = query.eq("prompt_versions_with_template.label", effective_label)
 
         result = query.maybe_single().execute()
