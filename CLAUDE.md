@@ -155,6 +155,7 @@ Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`
 - **Supabase migrations**: schema changes go through a PR → merge → the pipeline's `supabase db push` (never directly against the remote project). The Supabase CLI needs `--yes` for any hosted change. Read-only checks are fine: `supabase db query --remote --read-only "<sql>"`. If the pipeline reports remote migration versions missing locally, repair the list in `deploy-production.yml` (see `docs/migrations-archive/`).
 - **Secrets rotation**: `.github/workflows/rotate-secrets.yml` (weekly, rotates `INTERNAL_JOB_SECRET` with an overlap; opens issues when manual secrets age out) and `revoke-secrets.yml` (manual dispatch = approval). See `ops/README.md`. `VERCEL_TOKEN` is created by hand and expires after a year (last set 2026-11-27).
 - **Health check**: `curl https://api.lexio.studio/health` → `{"status":"ok"}`
+- **Frontend health check**: after `vercel --prod`, `deploy-production.yml` polls `https://lexio.studio/login` (must contain `Lexio`) and `/privacy` for HTTP 200 (12 x 10s) and fails the job otherwise; it does not trigger rollback.
 
 ## Workflow
 
