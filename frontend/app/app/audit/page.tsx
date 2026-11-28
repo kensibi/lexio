@@ -16,6 +16,7 @@ interface AuditEntry {
 interface AuditEventRow {
   created_at: string;
   actor_type: string;
+  actor_email?: string | null;
   action: string;
   entity_type: string;
   entity_id: string | null;
@@ -27,6 +28,41 @@ const ACTION_STYLES: Record<string, { bg: string; color: string }> = {
   UPDATE: { bg: "rgba(234,179,8,0.1)",  color: "#eab308" },
   DELETE: { bg: "rgba(204,75,75,0.1)",  color: "#cc4b4b" },
 };
+
+const GREEN = ACTION_STYLES.INSERT;
+const AMBER = ACTION_STYLES.UPDATE;
+const RED = ACTION_STYLES.DELETE;
+
+// Badge style for dotted event actions such as "prompt.create" or
+// "api_key.revoke"; falls back to the legacy INSERT/UPDATE/DELETE styles.
+function actionStyle(action: string) {
+  if (ACTION_STYLES[action]) return ACTION_STYLES[action];
+  const verb = action.split(".").pop() ?? "";
+  if (/^create/.test(verb)) return GREEN;
+  if (/^(promote|update|rotate)/.test(verb)) return AMBER;
+  if (/^(delete|revoke|remove)/.test(verb)) return RED;
+  return { bg: "rgba(255,255,255,0.06)", color: "#a0a0c0" };
+}
+
+// Strip the tense suffix so "prompt.create" and "prompt.created" compare equal.
+const normAction = (a: string) => a.replace(/(ed|e|d)$/, "");
+
+// One user action often yields both a trigger log row ("prompt.created", with
+// the real actor email) and a backend event row ("prompt.create"). Drop the
+// event row when a log row for the same record and action exists within 3s.
+const DUP_WINDOW_MS = 3000;
+function dropDuplicateEvents(logRows: AuditEntry[], evRows: AuditEntry[]): AuditEntry[] {
+  return evRows.filter((ev) => {
+    if (!ev.record_id) return true;
+    const t = new Date(ev.recorded_at).getTime();
+    return !logRows.some(
+      (l) =>
+        l.record_id === ev.record_id &&
+        normAction(l.action) === normAction(ev.action) &&
+        Math.abs(new Date(l.recorded_at).getTime() - t) <= DUP_WINDOW_MS,
+    );
+  });
+}
 
 export default function AuditLogPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([]);
@@ -58,13 +94,13 @@ export default function AuditLogPage() {
       const logRows = (logRes.data ?? []) as unknown as AuditEntry[];
       const evRows = ((evRes.data ?? []) as unknown as AuditEventRow[]).map((e): AuditEntry => ({
         recorded_at: e.created_at,
-        actor_email: e.actor_type,
+        actor_email: e.actor_email ?? (e.actor_type === "api_key" ? "API key" : e.actor_type),
         action: e.action,
         table_name: e.entity_type,
         record_id: e.entity_id,
         new_values: e.after,
       }));
-      const merged = [...logRows, ...evRows]
+      const merged = [...logRows, ...dropDuplicateEvents(logRows, evRows)]
         .sort((a, b) => new Date(b.recorded_at).getTime() - new Date(a.recorded_at).getTime())
         .slice(0, 200);
       setEntries(merged);
@@ -103,7 +139,7 @@ export default function AuditLogPage() {
             </thead>
             <tbody>
               {entries.map((e, i) => {
-                const style = ACTION_STYLES[e.action] ?? { bg: "rgba(255,255,255,0.06)", color: "#a0a0c0" };
+                const style = actionStyle(e.action);
                 return (
                   <tr key={i} className="border-b" style={{ borderColor: "rgba(255,255,255,0.04)", background: i % 2 === 0 ? "transparent" : "rgba(14,15,26,0.4)" }}>
                     <td className="px-4 py-3 text-[12px] font-mono whitespace-nowrap" style={{ color: "#7878a0" }}>
