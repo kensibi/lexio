@@ -1,7 +1,13 @@
 {
   "name": "@kenlexio/sdk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Official TypeScript SDK for Lexio — governed prompt delivery (versioned, approved, auditable prompts) for Node.js and Edge runtimes",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kensibi/lexio.git",
+    "directory": "sdk/typescript"
+  },
+  "homepage": "https://lexio.studio",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
