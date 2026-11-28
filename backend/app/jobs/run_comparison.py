@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -175,7 +176,9 @@ async def run_comparison(ctx: dict, comparison_id: str, result_ids: list | None 
             raise
         print(f"[run_comparison] unhandled exception for {comparison_id}: {exc}\n{traceback.format_exc()}")
         try:
-            _supabase().schema("private").from_("comparisons").update({"status": "failed"}).eq("id", comparison_id).execute()
+            _supabase().schema("private").from_("comparisons").update(
+                {"status": "failed", "completed_at": datetime.now(timezone.utc).isoformat()}
+            ).eq("id", comparison_id).execute()
         except Exception:
             pass
         return {"comparison_id": comparison_id, "status": "failed", "error": str(exc)}
@@ -357,7 +360,9 @@ async def _run_comparison_inner(ctx: dict, comparison_id: str) -> dict:
 
     any_ok = any(r["status"] == "success" for r in results)
     final_status = "complete" if any_ok else "failed"
-    upd = private.from_("comparisons").update({"status": final_status}).eq("id", comparison_id)
+    upd = private.from_("comparisons").update(
+        {"status": final_status, "completed_at": datetime.now(timezone.utc).isoformat()}
+    ).eq("id", comparison_id)
     if delivery:
         upd = upd.neq("status", "complete")  # never downgrade a comparison another delivery completed
     upd.execute()

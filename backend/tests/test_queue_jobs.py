@@ -376,7 +376,10 @@ async def test_transient_error_propagates_then_fails_on_final_delivery():
         assert calls["updates"] == []  # not marked failed before the final delivery
         out = await rc.run_comparison(_vercel_ctx(5), "c")
         assert out["status"] == "failed"
-        assert calls["updates"] == [("comparisons", {"status": "failed"})]
+        assert len(calls["updates"]) == 1
+        table, payload = calls["updates"][0]
+        assert table == "comparisons" and payload["status"] == "failed"
+        assert payload["completed_at"]  # terminal failure is timestamped
         # ARQ path (no delivery) unchanged: swallowed and marked failed
         out = await rc.run_comparison({}, "c")
         assert out["status"] == "failed"

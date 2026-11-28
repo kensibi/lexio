@@ -189,3 +189,24 @@ def test_update_member_role_requires_admin():
     resp = client.put("/dashboard/team/some-user/role", json={"role": "admin"})
     app.dependency_overrides.clear()
     assert resp.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# list_versions returns decrypted template_text, org-scoped
+# ---------------------------------------------------------------------------
+def test_list_versions_includes_template_text_and_is_org_scoped():
+    from app.auth.dependencies import get_user_context
+
+    rows = [{"id": "v1", "version_number": 1, "label": "stable", "is_stable": True,
+             "created_at": "2024-01-01", "template_text": "Hello {{name}}"}]
+    mock_db = _mock_supabase_chain(rows)
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.prompts._service_client", return_value=mock_db):
+        resp = TestClient(app).get("/dashboard/prompts/p1/versions")
+    app.dependency_overrides.clear()
+
+    assert resp.status_code == 200
+    assert resp.json()["data"][0]["template_text"] == "Hello {{name}}"
+    assert ("organisation_id", "org-1") in [c.args for c in mock_db.eq.call_args_list]
+    assert "template_text" in mock_db.select.call_args_list[-1].args[0]

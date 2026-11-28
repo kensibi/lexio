@@ -29,11 +29,17 @@ export default function PromptDetailPage() {
         if (e || !data) { setError(e?.message ?? "Prompt not found"); setLoading(false); return; }
         const p = data as Prompt;
         setPrompt(p);
-        return supabase.schema("api" as never).from("my_prompt_versions").select("*").eq("prompt_id" as never, p.id).order("version_number" as never, { ascending: false });
+        return Promise.all([
+          supabase.schema("api" as never).from("my_prompt_versions").select("*").eq("prompt_id" as never, p.id).order("version_number" as never, { ascending: false }),
+          // Templates are vault-encrypted; the org-scoped backend endpoint reads the decrypting view.
+          callFunction<{ data: { id: string; template_text: string | null }[] }>(`dashboard/prompts/${p.id}/versions`, undefined, "GET").catch(() => null),
+        ]);
       })
       .then(res => {
         if (res) {
-          const vs = (res.data ?? []) as PromptVersion[];
+          const [verRes, tplRes] = res;
+          const templates = new Map((tplRes?.data ?? []).map(t => [t.id, t.template_text]));
+          const vs = ((verRes.data ?? []) as PromptVersion[]).map(v => ({ ...v, user_prompt_template: templates.get(v.id) ?? null }));
           setVersions(vs);
           setSelected(vs.find(v => v.is_stable) ?? vs[0] ?? null);
         }

@@ -13,6 +13,15 @@ interface AuditEntry {
   new_values: Record<string, unknown> | null;
 }
 
+interface AuditEventRow {
+  created_at: string;
+  actor_type: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  after: Record<string, unknown> | null;
+}
+
 const ACTION_STYLES: Record<string, { bg: string; color: string }> = {
   INSERT: { bg: "rgba(34,197,94,0.1)",  color: "#22c55e" },
   UPDATE: { bg: "rgba(234,179,8,0.1)",  color: "#eab308" },
@@ -26,17 +35,41 @@ export default function AuditLogPage() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase
-      .schema("api" as never)
-      .from("my_audit_log")
-      .select("*")
-      .order("recorded_at", { ascending: false })
-      .limit(200)
-      .then(({ data, error: err }) => {
-        if (err) setError(err.message);
-        else setEntries((data ?? []) as AuditEntry[]);
-        setLoading(false);
-      });
+    // Two sources: legacy DB-trigger rows (my_audit_log) and backend-recorded
+    // events (my_audit_events, e.g. api_key.create). The latter is owner/admin
+    // only, so a failure there must not hide the former.
+    Promise.all([
+      supabase
+        .schema("api" as never)
+        .from("my_audit_log")
+        .select("*")
+        .order("recorded_at", { ascending: false })
+        .limit(200),
+      supabase
+        .schema("api" as never)
+        .from("my_audit_events")
+        .select("*")
+        .order("created_at" as never, { ascending: false })
+        .limit(200),
+    ]).then(([logRes, evRes]) => {
+      if (logRes.error) {
+        setError(logRes.error.message);
+      }
+      const logRows = (logRes.data ?? []) as unknown as AuditEntry[];
+      const evRows = ((evRes.data ?? []) as unknown as AuditEventRow[]).map((e): AuditEntry => ({
+        recorded_at: e.created_at,
+        actor_email: e.actor_type,
+        action: e.action,
+        table_name: e.entity_type,
+        record_id: e.entity_id,
+        new_values: e.after,
+      }));
+      const merged = [...logRows, ...evRows]
+        .sort((a, b) => new Date(b.recorded_at).getTime() - new Date(a.recorded_at).getTime())
+        .slice(0, 200);
+      setEntries(merged);
+      setLoading(false);
+    });
   }, []);
 
   return (

@@ -127,7 +127,7 @@ async def list_versions(
     result = (
         db.schema("private")
         .from_("prompt_versions_with_template")
-        .select("id, version_number, label, is_stable, created_at")
+        .select("id, version_number, label, is_stable, created_at, template_text")
         .eq("prompt_id", prompt_id)
         .order("version_number", desc=True)
         .execute()
