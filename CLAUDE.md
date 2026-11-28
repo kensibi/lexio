@@ -118,7 +118,7 @@ score_outputs job      →  LLM-as-judge via Vercel AI Gateway, update composite
 
 Delivery is at-least-once, so jobs must be idempotent (`run_comparison` claims the comparison with a conditional `pending → running` update, resumes on redelivery, and reconciles unique-constraint conflicts). The judge uses the `GROQ_*` settings on purpose: `GROQ_BASE_URL=https://ai-gateway.vercel.sh`, `GROQ_JUDGE_MODEL=mistral/mistral-nemo`, `GROQ_API_KEY` = an AI Gateway key with a monthly spend cap.
 
-Scheduled jobs are driven by Supabase `pg_cron` + `pg_net`, which call `GET /internal/cron/{refresh_model_configs,send_notification}` with a bearer secret read from the Vault secret `lexio_cron_secret`. The internal routes (`app/routes/internal.py`) accept `INTERNAL_JOB_SECRET` or `CRON_SECRET` and return 503 if neither is set. Vercel Hobby only allows daily crons, which is why Vercel crons are not used.
+Scheduled jobs are driven by Supabase `pg_cron` + `pg_net`, which call `GET /internal/cron/{refresh_model_configs,send_notification}` with a bearer secret read from the Vault secret `lexio_cron_secret`. The internal routes (`app/routes/internal.py`) accept `INTERNAL_JOB_SECRET` or `CRON_SECRET` and return 503 if neither is set. Vercel Hobby only allows daily crons, which is why Vercel crons are not used. A daily (03:15 UTC) pg_cron job `lexio-retention-purge` calls the SQL function `private.purge_expired_outputs()` directly (no HTTP route), blanking `comparison_results.output_text` older than each org's `retention_days`.
 
 DB trigger `comparison_result_notify` fires on each `comparison_results` INSERT → Supabase Realtime broadcast → frontend updates live.
 

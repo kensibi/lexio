@@ -96,8 +96,9 @@ export default function PrivacyPage() {
 
       <Section title="7. Retention">
         <p>
-          We keep your data while your account is active. Usage and audit logs are kept as part of operating the
-          service. You can ask us to delete your account and associated data at any time (see section 8).
+          We keep your data while your account is active. The raw text of model outputs from comparison runs is
+          deleted automatically once it is older than your organisation&apos;s retention period (90 days by default).
+          Scores, usage and cost metadata, and audit logs are kept as part of operating the service. You can ask us to delete your account and associated data at any time (see section 8).
           Backups and logs held by our providers may persist for a limited period after deletion.
         </p>
       </Section>
