@@ -31,6 +31,8 @@ Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `SUPABASE_ACCESS_TOKEN`.
 Variables: `VERCEL_BACKEND_PROJECT_ID`, `SUPABASE_PRODUCTION_PROJECT_ID`.
 (`GITHUB_TOKEN` handles issues and artifacts.)
 
+Vault, `net.*` and `cron.*` reads must not use `supabase db query --read-only`: that role gets `permission denied` on `vault.decrypted_secrets`, so the script uses `--yes` (runs as `postgres`) for them.
+
 ## Dry run
 Actions > Rotate Secrets > `dry_run` = true, or locally with no credentials:
 `ops/rotate-secrets.sh --dry-run [--only INTERNAL_JOB_SECRET] [--phase revoke]` (no external calls).

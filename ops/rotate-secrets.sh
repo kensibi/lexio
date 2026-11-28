@@ -186,12 +186,16 @@ deploy_prod() {
   DEPLOY_URL="$(tail -n 1 "$TMPD/deploy.out")"
 }
 
-sb_ro() { supabase db query --remote="$SUPABASE_PRODUCTION_PROJECT_ID" --read-only --output-format json "$1"; }
+# Plain SELECTs that touch vault.*, net.* or cron.* must NOT use --read-only: that runs as
+# supabase_read_only_user, which lacks EXECUTE on vault's decrypt function (permission denied).
+# Without --read-only (but with --yes, which hosted queries require) it runs as postgres.
+# Callers capture stdout only; the CLI's "Target:" line goes to stderr, so the JSON stays clean.
+sb_q() { supabase db query --remote="$SUPABASE_PRODUCTION_PROJECT_ID" --yes --output-format json "$1"; }
 sb_file() { supabase db query --remote="$SUPABASE_PRODUCTION_PROJECT_ID" --yes --output-format json --file "$1"; }
 
 vault_read() { # prints the current Vault value (callers capture it; never echo it)
   local out
-  out="$(sb_ro "select decrypted_secret from vault.decrypted_secrets where name = '${VAULT_NAME}'")" || return 1
+  out="$(sb_q "select decrypted_secret from vault.decrypted_secrets where name = '${VAULT_NAME}'")" || return 1
   # Result shape of the CLI is not pinned; find the field wherever it is.
   printf '%s' "$out" | jq -r '[.. | .decrypted_secret? // empty][0] // empty'
 }
@@ -252,7 +256,7 @@ rotate_internal() {
   [[ "$req_id" =~ ^[0-9]+$ ]] || { log "no net.http_get request id returned"; return 1; }
   for ((i = 1; i <= 6; i++)); do
     sleep "$((VERIFY_SLEEP / 2))"
-    code="$(sb_ro "select status_code from net._http_response where id = ${req_id}" |
+    code="$(sb_q "select status_code from net._http_response where id = ${req_id}" |
       jq -r '[.. | .status_code? // empty][0] // empty')" || code=""
     [[ "$code" == 200 ]] && break
     log "  pg_net attempt $i/6: status '${code:-none}'"
