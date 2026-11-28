@@ -208,7 +208,7 @@ Adding a new model or provider requires only inserting a row into `model_configu
 6. Rollback job: if smoke tests fail after successful function deploy, re-deploys edge functions from previous git tag. Migrations are never rolled back (fix-forward only).
 
 ### `sdk-publish.yml` (triggers on push to `main` with `sdk/**` changes)
-1. TypeScript SDK: version bump check vs npm registry → `npm ci` → `npm run build` → `npm publish --provenance` (OIDC, no secret required)
+1. TypeScript SDK: version bump check vs npm registry → `npm ci` → `npm run build` → `npm publish --access public` (no provenance: source repo is private; NPM_TOKEN for first publish, then OIDC trusted publishing)
 2. Python SDK: version bump check vs PyPI → `python -m build` → PyPI Trusted Publisher publish (keyless)
 3. Creates GitHub Release with auto-generated changelog from git log
 
@@ -235,7 +235,7 @@ Runs linting, type checking, and unit tests across edge functions and SDK.
 - **Dist:** `lexio_sdk-1.0.0.tar.gz` and `lexio_sdk-1.0.0-py3-none-any.whl` built locally. **Not yet published to PyPI** — requires PyPI Trusted Publisher config for `lexio-sdk` project before `sdk-publish.yml` can succeed.
 
 ### SDK Publish Prerequisites (not yet done)
-- **npm (`@kenlexio/sdk`):** add `NPM_TOKEN` repository secret to GitHub; `sdk-publish.yml` uses OIDC provenance publish.
+- **npm (`@kenlexio/sdk`):** add `NPM_TOKEN` repository secret to GitHub; `sdk-publish.yml` uses it for the one-time first publish, then OIDC trusted publishing (no provenance: private repo).
 - **PyPI (`lexio-sdk`):** configure Trusted Publisher in PyPI project settings (GitHub Actions, repo `lexio`, workflow `sdk-publish.yml`). No secret needed after that.
 
 ---
