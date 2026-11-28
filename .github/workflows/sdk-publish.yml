@@ -15,6 +15,8 @@ jobs:
   publish-typescript:
     name: Publish TypeScript SDK to npm
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.ts-version-check.outputs.should_publish }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +63,8 @@ jobs:
     name: Publish Python SDK to PyPI
     runs-on: ubuntu-latest
     environment: pypi
+    outputs:
+      published: ${{ steps.py-version-check.outputs.should_publish }}
     steps:
       - uses: actions/checkout@v4
 
@@ -103,6 +107,8 @@ jobs:
     needs:
       - publish-typescript
       - publish-python
+    # Only release when this run actually published a new SDK version
+    if: needs.publish-typescript.outputs.published == 'true' || needs.publish-python.outputs.published == 'true'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -129,7 +135,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "sdk-ts-${{ steps.versions.outputs.ts }}" \
+          TAG="sdk-ts-${{ steps.versions.outputs.ts }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists - skipping"
+            exit 0
+          fi
+          gh release create "$TAG" \
             --title "SDK Release: @kenlexio/sdk ${{ steps.versions.outputs.ts }} / lexio-sdk ${{ steps.versions.outputs.py }}" \
             --notes "${{ steps.changelog.outputs.log }}" \
             --latest

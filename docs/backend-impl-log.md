@@ -215,9 +215,6 @@ Adding a new model or provider requires only inserting a row into `model_configu
 ### `pr.yml` (triggers on PRs)
 Runs linting, type checking, and unit tests across edge functions and SDK.
 
-### `deploy-vercel.yml`
-Frontend deployment to Vercel (separate pipeline).
-
 ---
 
 ## 7. SDK
