@@ -1,6 +1,7 @@
 """Tests for LexioClient (sync) and AsyncLexioClient (async)."""
 from __future__ import annotations
 
+import json
 import os
 import pytest
 import respx
@@ -404,3 +405,52 @@ class TestAsyncLexioClientSubmitComparison:
         assert isinstance(result, ComparisonResponse)
         assert result.comparison_id == "cmp_abc"
         assert result.status == "pending"
+
+
+# ---------------------------------------------------------------------------
+# submit_comparison eval_criteria
+# ---------------------------------------------------------------------------
+
+CRITERIA = [{"name": "accuracy", "description": "Correct?", "weight": 2.0}, {"name": "tone"}]
+
+
+class TestSubmitComparisonEvalCriteria:
+    @respx.mock
+    def test_sync_includes_eval_criteria(self):
+        route = respx.post(f"{BASE}/sdk/comparisons").mock(
+            return_value=httpx.Response(202, json=COMPARISON_RESPONSE)
+        )
+        client = LexioClient(api_key="lx_test")
+        client.submit_comparison("v1", {"name": "A"}, ["gpt-4o"], eval_criteria=CRITERIA)
+        client.close()
+        assert json.loads(route.calls.last.request.content)["eval_criteria"] == CRITERIA
+
+    @respx.mock
+    def test_sync_omits_eval_criteria(self):
+        route = respx.post(f"{BASE}/sdk/comparisons").mock(
+            return_value=httpx.Response(202, json=COMPARISON_RESPONSE)
+        )
+        client = LexioClient(api_key="lx_test")
+        client.submit_comparison("v1", {"name": "A"}, ["gpt-4o"])
+        client.close()
+        assert "eval_criteria" not in json.loads(route.calls.last.request.content)
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_includes_eval_criteria(self):
+        route = respx.post(f"{BASE}/sdk/comparisons").mock(
+            return_value=httpx.Response(202, json=COMPARISON_RESPONSE)
+        )
+        async with AsyncLexioClient(api_key="lx_test") as client:
+            await client.submit_comparison("v1", {"name": "A"}, ["gpt-4o"], eval_criteria=CRITERIA)
+        assert json.loads(route.calls.last.request.content)["eval_criteria"] == CRITERIA
+
+    @respx.mock
+    @pytest.mark.asyncio
+    async def test_async_omits_eval_criteria(self):
+        route = respx.post(f"{BASE}/sdk/comparisons").mock(
+            return_value=httpx.Response(202, json=COMPARISON_RESPONSE)
+        )
+        async with AsyncLexioClient(api_key="lx_test") as client:
+            await client.submit_comparison("v1", {"name": "A"}, ["gpt-4o"])
+        assert "eval_criteria" not in json.loads(route.calls.last.request.content)

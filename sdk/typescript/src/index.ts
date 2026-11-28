@@ -11,6 +11,7 @@ export type {
   EvaluatorScore,
   WaitForResultOptions,
   ComparisonResponse,
+  EvalCriterion,
   PromptMetadata,
   PaginatedList,
   ListPromptsOptions,

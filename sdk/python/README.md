@@ -49,6 +49,26 @@ async with AsyncLexioClient(api_key="lx_live_...") as client:
     result = await client.run_tests(config)
 ```
 
+## Scored comparisons
+
+Pass `eval_criteria` to `submit_comparison` to have each model output scored by the LLM judge.
+Without `eval_criteria`, no judge scoring happens.
+
+```python
+client.submit_comparison(
+    "<prompt_version_id>",
+    {"name": "Alice"},
+    ["gpt-4o", "claude-sonnet-4"],
+    eval_criteria=[
+        {"name": "accuracy", "description": "Is the answer factually correct?", "weight": 2.0},
+        {"name": "tone"},
+    ],
+)
+```
+
+The TypeScript SDK takes the same criteria as a fourth argument:
+`client.submitComparison(versionId, vars, modelIds, [{ name: 'accuracy', weight: 2 }])`.
+
 ## Requirements
 
 - Python 3.11+
