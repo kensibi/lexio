@@ -261,6 +261,10 @@ export default function LandingPage() {
         {/* Footer */}
         <footer style={{ borderTop: `1px solid ${BORDER}`, padding: "32px 24px", textAlign: "center" }}>
           <p style={{ color: SUBTLE, fontSize: 13, margin: 0 }}>© 2026 Lexio. All rights reserved.</p>
+          <p style={{ fontSize: 13, margin: "8px 0 0", display: "flex", gap: 16, justifyContent: "center" }}>
+            <Link href="/privacy" style={{ color: SUBTLE }}>Privacy Policy</Link>
+            <Link href="/terms" style={{ color: SUBTLE }}>Terms of Service</Link>
+          </p>
         </footer>
       </div>
     </div>
