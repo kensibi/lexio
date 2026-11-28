@@ -20,6 +20,7 @@ from .errors import (
 )
 from .models import (
     ComparisonResponse,
+    EvalCriterion,
     EntitlementStatus,
     EvaluatorScore,
     PaginatedList,
@@ -302,12 +303,17 @@ class LexioClient:
         prompt_version_id: str,
         variable_values: dict[str, str],
         model_ids: list[str],
+        *,
+        eval_criteria: list[EvalCriterion] | None = None,
     ) -> ComparisonResponse:
-        raw = self._request("POST", "/sdk/comparisons", body={
+        body: dict[str, Any] = {
             "prompt_version_id": prompt_version_id,
             "variables": variable_values,
             "model_ids": model_ids,
-        })
+        }
+        if eval_criteria is not None:
+            body["eval_criteria"] = eval_criteria
+        raw = self._request("POST", "/sdk/comparisons", body=body)
         return ComparisonResponse(comparison_id=raw["comparison_id"], status=raw["status"])
 
     def list_prompts(
@@ -568,12 +574,17 @@ class AsyncLexioClient:
         prompt_version_id: str,
         variable_values: dict[str, str],
         model_ids: list[str],
+        *,
+        eval_criteria: list[EvalCriterion] | None = None,
     ) -> ComparisonResponse:
-        raw = await self._request("POST", "/sdk/comparisons", body={
+        body: dict[str, Any] = {
             "prompt_version_id": prompt_version_id,
             "variables": variable_values,
             "model_ids": model_ids,
-        })
+        }
+        if eval_criteria is not None:
+            body["eval_criteria"] = eval_criteria
+        raw = await self._request("POST", "/sdk/comparisons", body=body)
         return ComparisonResponse(comparison_id=raw["comparison_id"], status=raw["status"])
 
     async def list_prompts(

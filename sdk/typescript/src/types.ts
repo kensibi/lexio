@@ -86,6 +86,12 @@ export interface WaitForResultOptions {
   timeoutMs?: number;
 }
 
+export interface EvalCriterion {
+  name: string;
+  description?: string | null;
+  weight?: number;
+}
+
 export interface ComparisonResponse {
   comparisonId: string;
   status: string;

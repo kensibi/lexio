@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypedDict
 
 
 @dataclass
@@ -74,6 +74,13 @@ class RunTestsConfig:
     idempotency_key: str | None = None
     max_estimated_cost_usd: float | None = None
     byok_keys: dict[str, str] | None = None
+
+
+class EvalCriterion(TypedDict, total=False):
+    """A judge criterion for scored comparisons. ``name`` is required."""
+    name: str
+    description: str | None
+    weight: float
 
 
 @dataclass

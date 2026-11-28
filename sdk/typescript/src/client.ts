@@ -10,6 +10,7 @@ import {
 import { withRetry, retryAfterFromHeaders } from './retry.js';
 import type {
   ComparisonResponse,
+  EvalCriterion,
   EntitlementStatus,
   GetPromptOptions,
   LexioClientOptions,
@@ -356,12 +357,15 @@ export class LexioClient {
     promptVersionId: string,
     variableValues: Record<string, string>,
     modelIds: string[],
+    evalCriteria?: EvalCriterion[],
   ): Promise<ComparisonResponse> {
-    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/sdk/comparisons', {
+    const body: Record<string, unknown> = {
       prompt_version_id: promptVersionId,
       variables: variableValues,
       model_ids: modelIds,
-    });
+    };
+    if (evalCriteria !== undefined) body.eval_criteria = evalCriteria;
+    const raw = await this.request<{ comparison_id: string; status: string }>('POST', '/sdk/comparisons', body);
     return { comparisonId: raw.comparison_id, status: raw.status };
   }
 

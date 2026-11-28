@@ -8,6 +8,7 @@ from .models import (
     TestResult,
     EvaluatorScore,
     ComparisonResponse,
+    EvalCriterion,
     PromptMetadata,
     PaginatedList,
 )
@@ -33,6 +34,7 @@ __all__ = [
     "TestResult",
     "EvaluatorScore",
     "ComparisonResponse",
+    "EvalCriterion",
     "PromptMetadata",
     "PaginatedList",
     "LexioError",
