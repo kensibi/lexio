@@ -10,7 +10,10 @@ on:
 
 permissions:
   contents: write
-  id-token: write  # required for OIDC npm provenance and PyPI trusted publisher
+  # id-token: required for the PyPI trusted publisher and npm trusted publishing (OIDC).
+  # npm provenance is NOT used: the source repo is private and npm rejects --provenance
+  # for private repos (E422). Re-add --provenance to the npm publish commands if the repo goes public.
+  id-token: write
 
 jobs:
   publish-typescript:
@@ -69,10 +72,10 @@ jobs:
         run: |
           if [ "$HAS_NPM_TOKEN" = "true" ]; then
             echo "Publishing with NPM_TOKEN (one-time first publish)"
-            NODE_AUTH_TOKEN="$NPM_TOKEN" npm publish --provenance --access public
+            NODE_AUTH_TOKEN="$NPM_TOKEN" npm publish --access public
           else
             echo "NPM_TOKEN not set - publishing via OIDC trusted publishing"
-            npm publish --provenance --access public
+            npm publish --access public
           fi
 
   publish-python:

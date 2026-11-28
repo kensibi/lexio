@@ -285,7 +285,7 @@ Job 4 - Post-deploy (needs deploy)
 - Database migrations are never rolled back automatically - fix-forward only
 ## 7.6 SDK Publish (.github/workflows/sdk-publish.yml)
 Triggered: push to main where /sdk/ files changed. Checks version bump before publishing.
-- TypeScript SDK: compare package.json version to npm registry. If higher: npm publish with OIDC provenance.
+- TypeScript SDK: compare package.json version to npm registry. If higher: npm publish (NPM_TOKEN for first publish, then OIDC trusted publishing; no provenance while the repo is private).
 - Python SDK: compare pyproject.toml version to PyPI. If higher: poetry publish with Trusted Publisher (no stored API token).
 - Create GitHub Release with auto-changelog from commits since last tag.
 ## 7.7 Secrets
