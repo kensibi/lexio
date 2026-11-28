@@ -42,6 +42,13 @@ The old value stays valid until revoke (it is `CRON_SECRET`). If a run fails, no
 the old value works; fix and re-run. To undo after a successful rotate but before revoke, set Vault
 back to the old value only if you still hold it; otherwise re-run rotation.
 
-## No longer used
-Environments `secrets-admin` / `secrets-revoke`, `SECRETS_ADMIN_PAT`, OCI Vault / `OCI_*`, and
-VM SSH (`VM_SSH_PRIVATE_KEY`) secrets and variables can be deleted.
+## No longer used (already removed)
+The environments `secrets-admin` / `secrets-revoke`, `SECRETS_ADMIN_PAT`, OCI Vault / `OCI_*` and the VM SSH secret
+`VM_SSH_PRIVATE_KEY` no longer exist (verified 2026-11-28). The GitHub environments that do exist are `prod`,
+`prod-destructive` and `pypi`; none has required reviewers.
+
+## Temporary publish credentials
+`NPM_TOKEN` is not a standing secret. It was added once to publish the re-created `@kenlexio/sdk` and then deleted;
+`sdk-publish.yml` uses it only if present and otherwise relies on npm trusted publishing. If you add one again, use a
+granular token limited to `@kenlexio` with a short expiry, and delete the secret and revoke the token afterwards.
+See `docs/operations.md` (Releasing the SDKs).

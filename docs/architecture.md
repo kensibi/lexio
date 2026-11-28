@@ -1,0 +1,122 @@
+# Architecture
+
+Current as of 2026-11-28. This replaces the earlier backend and UI implementation logs, which described the retired Edge Function and Oracle VM architecture.
+
+## Overview
+
+```
+Browser / SDK / CLI
+   │
+   ├─► lexio.studio        Next.js 16 on Vercel (project `lexio`)
+   │       ├─ auth + reads:   Supabase (RLS-scoped api.* views)
+   │       └─ mutations:      api.lexio.studio
+   │
+   └─► api.lexio.studio    FastAPI on Vercel Functions (project `lexio-backend`, region dub1)
+           ├─ Supabase Postgres  – private schema (tables), api schema (views + user-JWT functions), Vault, Auth
+           ├─ Vercel Queues      – async jobs (topic `lexio-jobs`, consumer `app/queue_consumer.py`)
+           ├─ Upstash Redis      – rate limits, quota flag, model-config cache (optional, fails open)
+           ├─ LLM providers      – the organisation's own keys, for comparisons
+           └─ Vercel AI Gateway  – the judge model for scoring
+
+Supabase pg_cron + pg_net ─► GET api.lexio.studio/internal/cron/{job}  (bearer INTERNAL_JOB_SECRET from Vault)
+GitHub Actions (deploy-production.yml) ─► migrations, Edge Functions, email templates, Vercel deploys
+```
+
+Supabase Edge Functions are no longer on the request path. Two remain in `supabase/functions/`: `health-check` (daily probe, below) and the legacy `on-user-signup`, which a database trigger has replaced. `supabase/config.toml` still lists several functions that no longer exist.
+
+## Authentication and authorization
+
+Two credential types share the `get_any_context` dependency (`backend/app/auth/dependencies.py`):
+
+- **User JWT**: Supabase session token, verified against the project's JWKS (ES256, audience `authenticated`). The organisation and role come from the token's `app_metadata` (`organisation_id`, `org_role`). Yields `UserContext`.
+- **API key**: `x-api-key: lx_live_...`, looked up by SHA-256 hash in `private.api_keys`, ignoring revoked keys. Yields `ApiKeyContext` with the key's scopes (`read`, `write`, `admin`). Mutating SDK routes check for `write`.
+
+`get_user_context` accepts JWTs only. `require_role(...)` enforces `owner > admin > member > viewer`. Dashboard routes (`/dashboard/*`) are JWT-only; SDK routes (`/sdk/*`) accept either.
+
+Sign-in methods: email/password, Google and GitHub through Supabase Auth, with the redirect handled by `frontend/app/(auth)/callback/route.ts`.
+
+**Sign-up provisioning** is a Postgres trigger, not application code: `on_auth_user_created` (BEFORE INSERT on `auth.users`) runs `private.handle_new_auth_user()`, which creates an organisation (free plan, 500,000 token limit), the owner row in `private.users`, and stamps `organisation_id` / `org_role` into the user's `app_metadata`. If that function raises, sign-up fails with "Database error saving new user". `private.users.email` is unique, so a leftover row for the same email also blocks sign-up.
+
+Two Supabase client helpers exist in `backend/app/auth/dependencies.py`: `_service_client()` (service role, bypasses RLS; used for backend reads and writes, always filtered by the caller's organisation) and `_user_client(jwt)` (RLS-enforced, used for RPCs that must run as the user, such as `api.promote_version` and `api.revoke_api_key`). RPCs in the `api` schema must be called with `.schema("api")`.
+
+## Data model
+
+All application tables are in the `private` schema (not exposed through PostgREST). The `api` schema exposes read-only `my_*` views scoped to the caller's organisation through the JWT, plus functions that run as the user.
+
+| Area | Tables |
+|---|---|
+| Tenancy | `organisations` (plan, `monthly_token_limit`, `retention_days` default 90, `byok_enabled`, …), `users` (unique email, role) |
+| Prompts | `prompts` (slug, soft delete via `deleted_at`), `prompt_versions` (immutable; `user_prompt_template` is always empty) |
+| Credentials | `api_keys` holds both Lexio API keys and, for rows named `__byok__<provider>`, the pointer to a provider key in Vault (`byok_vault_secret_id`) |
+| Comparisons | `comparisons` (`pending → running → complete | failed`), `comparison_results` (output, tokens, cost, scores, `raw_output_stored`), `test_runs` |
+| Delivery analytics | `sdk_invocations` (the log behind `GET /sdk/analytics/invocations`), `sdk_fetch_log` (older, unused by the backend) |
+| Usage | `token_usage`, `eval_token_usage`, `billing_hourly_ledger` |
+| Suggestions | `prompt_suggestions`, `suggestion_events` |
+| Platform | `model_configurations` (see below), `rate_limit_overrides`, `notifications`, `webhooks`, `webhook_deliveries` |
+| Audit | `audit_log` (written by `api.*` functions) and `audit_events` (written by the backend's `record_audit_event`) |
+
+`api` views: `my_prompts`, `my_prompt_versions`, `my_comparisons`, `my_comparison_results`, `my_api_keys`, `my_organisation`, `my_team_members`, `my_usage_summary`, `my_eval_usage`, `my_audit_log`, `my_audit_events` (owner/admin only; includes `actor_email`), `my_notifications`, `my_webhooks`, `available_models`.
+`api` functions: `create_prompt`, `update_prompt`, `delete_prompt`, `restore_prompt`, `create_prompt_version`, `promote_version`, `revoke_api_key`, `update_member_role`, `remove_member`, `record_feedback`.
+
+**Prompt storage.** Template text is encrypted in `vault.secrets`. Always read it through the `private.prompt_versions_with_template` view (column `template_text`) and write it with `private.create_prompt_version_with_vault(...)`. The dashboard prompt page gets decrypted templates from `GET /dashboard/prompts/{id}/versions`.
+
+**Model configuration.** `private.model_configurations` defines each runnable model: provider, `invocation_url`, auth header and prefix, `request_format` (`openai_chat`, `anthropic_messages` or `google_generate`), per-1k token costs and limits. Adding a model is a row insert (ship it as a migration). Active models today: Anthropic `claude-haiku-4-5-20251001`, DeepSeek `deepseek-chat` / `deepseek-reasoner`, Groq `openai/gpt-oss-20b` / `openai/gpt-oss-120b`, plus OpenRouter and self-hosted rows that cannot be run (see [known limitations](known-limitations.md)).
+
+## Request flow: fetching a prompt
+
+`GET /sdk/prompts?slug=&label=&tag=&version=` → authenticate → select the stable version (or the given label/tag/version) from `prompt_versions_with_template` filtered by organisation → return `{prompt_id, slug, version_id, version_number, label, template, variable_schema}` → log the call to `sdk_invocations` as a background task. `tag` is an alias of `label`.
+
+## Request flow: comparison and scoring
+
+```
+POST /sdk/comparisons   (write scope; 1–5 models; optional eval_criteria)
+  → insert comparisons row (pending) → enqueue run_comparison
+run_comparison job (queue consumer, at-least-once, idempotent)
+  → claim pending → running; for each model:
+      resolve the organisation's provider key from Vault → call the provider per model_configurations
+      → insert comparison_results (output, tokens, cost) → if eval_criteria: enqueue score_outputs
+  → set status complete (any model succeeded) or failed, and completed_at
+score_outputs job
+  → judge model (settings GROQ_BASE_URL / GROQ_JUDGE_MODEL / GROQ_API_KEY; production points at the Vercel AI Gateway, `mistral/mistral-nemo`)
+  → per-criterion score 1–5 with reasoning → write scores / composite_score
+```
+
+A database trigger (`comparison_result_notify`) fires on each result insert so the dashboard updates live over Supabase Realtime. `POST /sdk/tests` is the older multi-prompt endpoint: it runs synchronously, or queues when `async` is set or there are more than 4 prompt×model invocations.
+
+The `deliver_webhook` job exists but nothing enqueues it. See [known limitations](known-limitations.md).
+
+## Background jobs and schedules
+
+Jobs are enqueued with `enqueue(name, **payload)` (`backend/app/queue.py`). `QUEUE_BACKEND` selects the transport: `vercel` (production, Vercel Queues), `arq` (Redis worker, local/legacy default) or `inline` (in-process, dev/tests). The allowlist is in `backend/app/jobs/dispatch.py`: `run_comparison`, `score_outputs`, `deliver_webhook`, `send_notification`, `refresh_model_configs`, `bust_rate_limit_cache`, `refresh_rate_limit_cache`. See [`vercel-jobs.md`](vercel-jobs.md).
+
+Schedules run in Supabase `pg_cron` (Vercel Hobby only allows daily crons):
+
+| Job | Schedule (UTC) | What it does |
+|---|---|---|
+| `lexio-send-notification` | every minute | `GET /internal/cron/send_notification`: claims pending `notifications` rows and sends them over SMTP (Resend) |
+| `lexio-refresh-model-configs` | 00, 06, 12, 18 h | `GET /internal/cron/refresh_model_configs`: caches active model configs in Redis |
+| `lexio-retention-purge` | 03:15 daily | SQL `private.purge_expired_outputs(5000)`: blanks `output_text` of comparison results older than the organisation's `retention_days`, sets `raw_output_stored = false`, writes a `retention.purge` audit event per organisation. Scores and metadata are kept. |
+| `lexio-daily-health-check` | 08:00 daily | calls the `health-check` Edge Function, which probes `/health` and three auth-protected endpoints and emails a report (the only producer of `notifications` rows today) |
+
+Internal routes (`/internal/*`) require a bearer token equal to `INTERNAL_JOB_SECRET` (or `CRON_SECRET`), kept in Vercel and mirrored in Vault as `lexio_cron_secret`; the secret rotates automatically every 90 days, checked weekly (see [`../ops/README.md`](../ops/README.md)).
+
+## Rate limiting and quota
+
+- **Per credential:** `RateLimitMiddleware` allows 60 requests per minute per API key or token (Redis `INCR` + `EXPIRE`; fails open if Redis is unavailable). It returns 429 with `Retry-After: 60`.
+- **Monthly tokens:** `GET /sdk/quotas` reports the plan limit (500,000 on the free plan) and usage; test runs consult a Redis quota flag when Redis is available.
+- The per-plan figures shown on the Usage page are hard-coded in the frontend and are not enforced by the backend.
+
+## Frontend
+
+Next.js App Router. Reads use the Supabase client against `api.my_*` views (session cookies via `@supabase/ssr`); every mutation goes through `lib/api.ts → callFunction()` to the FastAPI backend with the session JWT. `proxy.ts` redirects logged-out visitors from `/app/*` to `/login`. Route map and components: [`../frontend/CLAUDE.md`](../frontend/CLAUDE.md).
+
+## Email
+
+- **Auth emails** (confirmation, recovery): Supabase Auth with custom SMTP (Resend). Templates in `supabase/templates/` are pushed by the deploy pipeline.
+- **Product notifications:** `private.notifications` rows delivered by the `send_notification` job. See [`notification-emails.md`](notification-emails.md).
+
+## Deployment and environments
+
+Single production environment. Merging to `main` runs `.github/workflows/deploy-production.yml`: pre-deploy checks → destructive-migration check → `supabase db push` → Edge Functions → email templates → smoke tests → backend and frontend deploys to Vercel with health checks. Details: [`operations.md`](operations.md).
+
+Backend environment variables (names only; values live in Vercel): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`, `QUEUE_BACKEND`, `INTERNAL_JOB_SECRET`, `REDIS_URL` or the Upstash `REDIS_HOST_*` variables, `GROQ_API_KEY` / `GROQ_BASE_URL` / `GROQ_JUDGE_MODEL` (the judge settings, despite the name), `SMTP_*`, `ENVIRONMENT`. Template: `backend/.env.example`.

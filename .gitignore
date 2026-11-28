@@ -58,3 +58,5 @@ bruno/environments/
 
 # Secret rotation state (non-secret, CI artifact)
 rotation-state.json
+frontend/test-results/
+frontend/playwright-report/

@@ -1,3 +1,5 @@
+> **Status: not implemented (future plan).** Lexio currently runs a single free plan; paid plans and billing are intentionally disabled and the backend has no Stripe integration. Prices and limits below are proposals, not current behaviour. For what is actually enforced today see [`docs/known-limitations.md`](../docs/known-limitations.md).
+
 # Lexio Pricing and Billing Model Design
 
 ## 1. Billing Philosophy
