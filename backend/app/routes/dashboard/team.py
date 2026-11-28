@@ -71,7 +71,7 @@ async def update_member_role(
     ctx: Annotated[UserContext, Depends(require_role("owner", "admin"))],
 ):
     db = _user_client(ctx.jwt_token)
-    result = db.rpc("update_member_role", {
+    result = db.schema("api").rpc("update_member_role", {
         "p_user_id": user_id,
         "p_role": body.role,
     }).execute()
@@ -85,6 +85,6 @@ async def remove_member(
     ctx: Annotated[UserContext, Depends(require_role("owner", "admin"))],
 ):
     db = _user_client(ctx.jwt_token)
-    db.rpc("remove_member", {"p_user_id": user_id}).execute()
+    db.schema("api").rpc("remove_member", {"p_user_id": user_id}).execute()
     record_audit_event(ctx, "team.member_remove", "user", user_id)
     return {"removed": True}

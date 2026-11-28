@@ -166,16 +166,42 @@ def test_generate_api_key_returns_raw_key_once():
 def test_revoke_key_calls_rpc():
     from app.auth.dependencies import get_user_context
 
-    mock_db = _mock_rpc()
+    user_db = _mock_rpc()
+    service_db = _mock_supabase_chain({"key_vault_id": "vault-1"})
 
     app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
-    with patch("app.routes.dashboard.keys._user_client", return_value=mock_db):
+    with patch("app.routes.dashboard.keys._user_client", return_value=user_db), \
+         patch("app.routes.dashboard.keys._service_client", return_value=service_db), \
+         patch("app.routes.dashboard.keys.record_audit_event") as audit:
         client = TestClient(app)
         resp = client.delete("/dashboard/keys/key-abc")
 
     app.dependency_overrides.clear()
     assert resp.status_code == 200
-    mock_db.rpc.assert_called_once_with("revoke_api_key", {"p_key_id": "key-abc"})
+    user_db.schema.assert_called_once_with("api")
+    user_db.rpc.assert_called_once_with("revoke_api_key", {"p_key_id": "key-abc"})
+    audit.assert_called_once()
+    assert audit.call_args.args[1] == "api_key.revoke"
+
+
+def test_revoke_key_failure_returns_error_and_no_audit():
+    from app.auth.dependencies import get_user_context
+
+    user_db = _mock_rpc()
+    user_db.execute.side_effect = RuntimeError("function not found")
+    service_db = _mock_supabase_chain({"key_vault_id": "vault-1"})
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.keys._user_client", return_value=user_db), \
+         patch("app.routes.dashboard.keys._service_client", return_value=service_db), \
+         patch("app.routes.dashboard.keys.record_audit_event") as audit:
+        client = TestClient(app, raise_server_exceptions=False)
+        resp = client.delete("/dashboard/keys/key-abc")
+
+    app.dependency_overrides.clear()
+    assert resp.status_code >= 500
+    audit.assert_not_called()
+    service_db.rpc.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -210,3 +236,34 @@ def test_list_versions_includes_template_text_and_is_org_scoped():
     assert resp.json()["data"][0]["template_text"] == "Hello {{name}}"
     assert ("organisation_id", "org-1") in [c.args for c in mock_db.eq.call_args_list]
     assert "template_text" in mock_db.select.call_args_list[-1].args[0]
+
+
+# ---------------------------------------------------------------------------
+# team RPCs live in the api schema
+# ---------------------------------------------------------------------------
+def test_update_member_role_calls_api_schema_rpc():
+    from app.auth.dependencies import get_user_context
+
+    mock_db = _mock_rpc()
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.team._user_client", return_value=mock_db), \
+         patch("app.routes.dashboard.team.record_audit_event"):
+        resp = TestClient(app).put("/dashboard/team/u-9/role", json={"role": "member"})
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    mock_db.schema.assert_called_once_with("api")
+    mock_db.rpc.assert_called_once_with("update_member_role", {"p_user_id": "u-9", "p_role": "member"})
+
+
+def test_remove_member_calls_api_schema_rpc():
+    from app.auth.dependencies import get_user_context
+
+    mock_db = _mock_rpc()
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.team._user_client", return_value=mock_db), \
+         patch("app.routes.dashboard.team.record_audit_event"):
+        resp = TestClient(app).delete("/dashboard/team/u-9")
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    mock_db.schema.assert_called_once_with("api")
+    mock_db.rpc.assert_called_once_with("remove_member", {"p_user_id": "u-9"})
