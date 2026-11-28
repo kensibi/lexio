@@ -33,6 +33,7 @@ export default function ApiKeysPage() {
   const [keyName, setKeyName] = useState("");
   const [selectedScopes, setSelectedScopes] = useState<Set<Scope>>(new Set(["read"]));
   const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,11 +89,14 @@ export default function ApiKeysPage() {
   }
 
   async function handleRevoke(id: string) {
+    setRevokeError(null);
     try {
       await callFunction(`dashboard/keys/${id}`, undefined, "DELETE");
-    } catch { /* best effort */ }
-    setKeys(prev => prev.filter(k => k.id !== id));
-    setRevokeTarget(null);
+      setKeys(prev => prev.filter(k => k.id !== id));
+      setRevokeTarget(null);
+    } catch (e) {
+      setRevokeError((e as Error).message || "Failed to revoke key");
+    }
   }
 
   return (
@@ -146,7 +150,7 @@ export default function ApiKeysPage() {
                   <td className="px-4 py-3">
                     <Button
                       variant="outline"
-                      onClick={() => setRevokeTarget(k.id)}
+                      onClick={() => { setRevokeError(null); setRevokeTarget(k.id); }}
                       className="h-7 text-[11px] gap-1.5"
                       style={{ borderColor: "#4a2020", color: "#cc4b4b" }}
                     >
@@ -223,6 +227,7 @@ export default function ApiKeysPage() {
         <DialogContent className="max-w-[380px]">
           <DialogHeader><DialogTitle className="text-[15px]">Revoke API Key</DialogTitle></DialogHeader>
           <p className="text-[12px]" style={{ color: "#a0a0a0" }}>This key will stop working immediately. Any services using it will lose access. This cannot be undone.</p>
+          {revokeError && <p className="text-[12px] px-3 py-2 rounded" style={{ color: "#cc4b4b", background: "rgba(204,75,75,0.08)" }}>{revokeError}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRevokeTarget(null)} className="h-8 text-[12px]" style={{ borderColor: "rgba(255,255,255,0.06)", color: "#c0c0e0" }}>Cancel</Button>
             <Button onClick={() => revokeTarget && handleRevoke(revokeTarget)} className="h-8 text-[12px] text-white" style={{ background: "#cc4b4b" }}>Revoke key</Button>

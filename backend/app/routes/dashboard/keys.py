@@ -124,7 +124,8 @@ async def revoke_key(
     vault_id = (key_result.data or {}).get("key_vault_id")
 
     user_db = _user_client(ctx.jwt_token)
-    user_db.rpc("revoke_api_key", {"p_key_id": key_id}).execute()
+    # Not best-effort: a failure here must surface as a 5xx, never a silent 200.
+    user_db.schema("api").rpc("revoke_api_key", {"p_key_id": key_id}).execute()
 
     if vault_id:
         try:

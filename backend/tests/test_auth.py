@@ -88,6 +88,8 @@ async def test_resolve_api_key_valid():
         "organisation_id": "org-789",
         "scopes": ["read", "write"],
         "revoked_at": None,
+        "key_vault_id": None,
+        "key_hash": hash_hex,
     }
 
     mock_sb = MagicMock()
@@ -95,6 +97,10 @@ async def test_resolve_api_key_valid():
     mock_chain.execute = MagicMock(return_value=mock_response)
     mock_chain.eq.return_value = mock_chain
     mock_chain.single.return_value = mock_chain
+    mock_chain.maybe_single.return_value = mock_chain
+    mock_chain.is_.return_value = mock_chain
+    mock_chain.not_.like.return_value = mock_chain
+    mock_chain.update.return_value = mock_chain
     mock_chain.select.return_value = mock_chain
     mock_chain.table.return_value = mock_chain
     mock_sb.schema.return_value = mock_chain
