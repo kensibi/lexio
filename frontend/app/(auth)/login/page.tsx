@@ -309,6 +309,12 @@ function LoginForm() {
             </Button>
           </form>
 
+          <p className="mt-4 text-center text-xs" style={{ color: "var(--text-subtle)" }}>
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="underline hover:opacity-80">Terms</Link> and{" "}
+            <Link href="/privacy" className="underline hover:opacity-80">Privacy Policy</Link>.
+          </p>
+
           <p className="mt-4 sm:mt-6 text-center text-sm" style={{ color: "var(--text-subtle)" }}>
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="font-medium transition-colors hover:opacity-80" style={{ color: "#00d4a8" }}>

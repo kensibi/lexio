@@ -200,6 +200,12 @@ export default function SignupPage() {
             </Button>
           </form>
 
+          <p className="mt-4 text-center text-xs" style={{ color: "#5a5a7a" }}>
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="underline hover:opacity-80">Terms</Link> and{" "}
+            <Link href="/privacy" className="underline hover:opacity-80">Privacy Policy</Link>.
+          </p>
+
           <p className="mt-6 text-center text-sm" style={{ color: "#5a5a7a" }}>
             Already have an account?{" "}
             <Link href="/login" className="font-medium transition-colors hover:text-white" style={{ color: "#00d4a8" }}>Sign in</Link>
