@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lexio frontend
 
-## Getting Started
+Next.js 16 (App Router, Turbopack) + React 19 + Tailwind CSS 4 + shadcn/ui. Deployed to Vercel as the project `lexio` at [lexio.studio](https://lexio.studio).
 
-First, run the development server:
+This app talks to two backends:
+
+- **Supabase** directly (`@supabase/ssr`) for auth and for reading RLS-scoped `api.my_*` views.
+- **The Lexio API** (`https://api.lexio.studio`, FastAPI in `../backend`) for all mutations, through `lib/api.ts → callFunction()`.
+
+See [`CLAUDE.md`](CLAUDE.md) in this folder for the route map, components and design rules, and [`../docs/architecture.md`](../docs/architecture.md) for the whole system.
+
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd frontend
+npm install
+npm run dev          # http://localhost:3000 (Turbopack)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Required environment variables (`.env.local`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://onrhakwmnrvaushraxfv.supabase.co` (the Supabase project URL, **not** a custom domain) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | the project's publishable (anon) key |
+| `NEXT_PUBLIC_LEXIO_API_URL` | `http://localhost:8000` for a local backend, or `https://api.lexio.studio` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`NEXT_PUBLIC_*` values are inlined at build time, so redeploy after changing them in Vercel. `npm run build` needs them set, otherwise prerendering `/reset-password` fails.
 
-## Learn More
+## Checks
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`npm run lint` currently reports one known error (`set-state-in-effect` in `app/(auth)/login/page.tsx`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploying
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Do not run `vercel` for production by hand. Merging to `main` runs `.github/workflows/deploy-production.yml`, which deploys this folder with `cd frontend && vercel --prod` and then health-checks `https://lexio.studio/login` and `/privacy`. Vercel's own Git integration is disabled on purpose (root `vercel.json`): the Vercel project's Root Directory is `.`, so Git-triggered builds would fail.

@@ -7,10 +7,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 backend/       FastAPI monolith (Python 3.12+) — serves api.lexio.studio
 frontend/      Next.js 16 App Router (React 19, Tailwind CSS 4, shadcn/ui)
-sdk/           TypeScript SDK (tsup) + sdk/python/ Python SDK
-supabase/      Migrations, Edge Functions (Deno), email templates, config
-docs/          Architecture docs and pending changes
-evaluator/     Self-hosted Ollama setup for LLM-as-judge
+sdk/           typescript/ (@kenlexio/sdk, tsc) and python/ (lexio-sdk)
+supabase/      Migrations, email templates, config, and two Edge Functions (health-check, legacy on-user-signup)
+docs/          architecture.md, operations.md, known-limitations.md, plus job/redis/DNS/email notes (index: docs/README.md)
+ops/           Secret rotation policy and workflows
+evaluator/     Bruno API request collections (no running service)
+PRD/           Original requirement notes (not the source of truth; see PRD/README.md)
 ```
 
 ## Commands
@@ -29,7 +31,7 @@ pytest -k "test_health"                # single test
 
 Requires `.env` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`. Optional: `REDIS_URL` (set `REDIS_URL=none` to run without Redis; rate limits and quota then fail open) and `QUEUE_BACKEND` (`arq` default, `vercel`, or `inline` to run jobs in-process with no worker or Redis).
 
-Two tests fail on `main` (`test_resolve_api_key_valid`, `test_revoke_key_calls_rpc`); they are known and CI does not run backend tests.
+Backend suite: 147 tests, all passing (coverage ~67%). No CI workflow runs them, so run `pytest` yourself before opening a PR.
 
 ### Frontend
 
@@ -94,7 +96,7 @@ Two auth paths share `get_any_context` dependency:
 
 Two Supabase client helpers in `auth/dependencies.py`:
 - `_service_client()` — service role, bypasses RLS. Used in all backend reads/writes.
-- `_user_client(jwt_token)` — user-scoped, enforces RLS. Used for RPCs that must run as the user.
+- `_user_client(jwt_token)` — user-scoped, enforces RLS. Used for RPCs that must run as the user. The RPC functions live in the `api` schema, so call them as `client.schema("api").rpc(...)`; omitting `.schema("api")` fails with function-not-found (this once silently broke API key revocation).
 
 ### Prompt storage (Vault)
 
@@ -113,8 +115,9 @@ POST /sdk/comparisons  →  insert comparisons row (pending)  →  enqueue run_c
 run_comparison job     →  invoke models in loop, write comparison_results
                        →  enqueue score_outputs per result
 score_outputs job      →  LLM-as-judge via Vercel AI Gateway, update composite_score
-                       →  enqueue deliver_webhook
 ```
+
+`score_outputs` only runs when the comparison was created with `eval_criteria`; the SDKs expose that as the optional `eval_criteria` / `evalCriteria` argument. A `deliver_webhook` job exists in the allowlist but nothing enqueues it yet (webhooks are never delivered; see `docs/known-limitations.md`).
 
 Delivery is at-least-once, so jobs must be idempotent (`run_comparison` claims the comparison with a conditional `pending → running` update, resumes on redelivery, and reconciles unique-constraint conflicts). The judge uses the `GROQ_*` settings on purpose: `GROQ_BASE_URL=https://ai-gateway.vercel.sh`, `GROQ_JUDGE_MODEL=mistral/mistral-nemo`, `GROQ_API_KEY` = an AI Gateway key with a monthly spend cap.
 
@@ -122,13 +125,15 @@ Scheduled jobs are driven by Supabase `pg_cron` + `pg_net`, which call `GET /int
 
 DB trigger `comparison_result_notify` fires on each `comparison_results` INSERT → Supabase Realtime broadcast → frontend updates live.
 
-Comparison status values (check constraint): `pending → running → complete | failed`. Not `completed`.
+Comparison status values (check constraint): `pending → running → complete | failed`. Not `completed`. `completed_at` is set when a comparison reaches `complete` or `failed`.
+
+The in-code judge defaults (`GROQ_JUDGE_MODEL=openai/gpt-oss-20b`, `GROQ_BASE_URL=https://api.groq.com/openai`) apply only when those env vars are unset; production overrides them with the AI Gateway values above.
 
 ### Database schema
 
 All application tables are in the `private` schema. Read-only RLS-scoped views are in the `api` schema (prefixed `my_`). The frontend reads directly from `api.*` views via Supabase JS client; the backend uses `_service_client().schema("private")`.
 
-Key tables: `organisations`, `users`, `api_keys`, `prompts`, `prompt_versions`, `comparisons`, `comparison_results`, `token_usage`, `model_configurations`, `prompt_suggestions`, `test_runs`, `webhooks`.
+Key tables: `organisations`, `users`, `api_keys` (also holds BYOK provider-key pointers, rows named `__byok__<provider>`), `prompts`, `prompt_versions`, `comparisons`, `comparison_results`, `token_usage`, `model_configurations`, `prompt_suggestions`, `test_runs`, `webhooks`, `sdk_invocations`, and two audit tables: `audit_log` (written by `api.*` functions) and `audit_events` (written by `record_audit_event` in the backend; the Audit Log page merges both). Full list and views: `docs/architecture.md`.
 
 ### SDK endpoints
 
@@ -136,11 +141,15 @@ All SDK routes live under `/sdk/` prefix:
 
 | SDK method | Endpoint |
 |---|---|
-| `getPrompt(slug, vars, label)` | `GET /sdk/prompts?slug=&label=` |
+| `getPrompt(slug, { variables, tag, version })` / `get_prompt(slug, *, tag, version, variables)` | `GET /sdk/prompts?slug=&label=` (`tag` is an alias of `label`; `version` selects a version number; default is the stable version) |
 | `listPrompts()` | `GET /sdk/prompts` |
-| `submitComparison()` | `POST /sdk/comparisons` |
+| `submitComparison(versionId, vars, modelIds, evalCriteria?)` | `POST /sdk/comparisons` |
+| `getResult(id)` / `waitForResult(id)` | `GET /sdk/comparisons/{id}/result` (takes a comparison id) |
 | `listComparisons()` | `GET /sdk/comparisons` |
 | `getQuotaStatus()` | `GET /sdk/quotas` |
+| `runTests()` | `POST /sdk/tests` (known issue: results are not returned correctly) |
+
+The SDKs do not wrap the prompt management endpoints (`POST/PATCH/DELETE /sdk/prompts…`); those are REST-only.
 
 Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch returns `{ prompt_id, slug, version_id, version_number, label, template, variable_schema }`.
 
@@ -172,6 +181,15 @@ Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`
 
 - BYOK inline keys are not forwarded to async jobs (queue payloads) — only registered vault keys work for async runs
 - Billing/subscription UI is intentionally disabled (Day 2 feature)
-- SDKs published: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI (OIDC trusted publishing via `sdk-publish.yml`)
-- Backend test coverage ~51% (target 80%)
-- E2E Playwright tests exist but are not wired to CI
+- SDKs published at 1.1.0: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI, released by `sdk-publish.yml` (steps in `docs/operations.md`). npm trusted publishing still has to be configured for the next release, and the npm package has no provenance because the repo is private
+- Backend test coverage ~67% (target 80%); backend tests are not run in CI
+- The Playwright smoke test (`frontend/e2e/lexio-smoke.spec.ts`) is run by hand; there is no Playwright config, and the PR workflow's E2E step runs `npx playwright test` from the repo root
+- Webhooks are never delivered, product emails are produced only by the daily health check, and the SDK `runTests` flow is broken: full list in `docs/known-limitations.md`
+
+## Documentation
+
+Keep these current when behaviour changes (delete a doc rather than let it go stale):
+
+- `README.md`: product, REST API, SDK quick start
+- `docs/architecture.md`: how the system works; `docs/operations.md`: deploys, SDK releases, auth config, monitoring, troubleshooting; `docs/known-limitations.md`: current gaps
+- `sdk/README.md`, `sdk/python/README.md`, `frontend/CLAUDE.md`: reference docs for the SDKs and the frontend

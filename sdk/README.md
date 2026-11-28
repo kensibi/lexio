@@ -1,403 +1,221 @@
 # Lexio SDK
 
-Official SDK for the [Lexio](https://lexio.dev) prompt management platform. Available for **TypeScript/Node.js** and **Python**.
+Official SDKs for [Lexio](https://lexio.studio), a governed prompt delivery platform. Available for **TypeScript/Node.js** (`@kenlexio/sdk`) and **Python** (`lexio-sdk`).
 
-Lexio lets you store, version, and evaluate LLM prompts. The SDK gives you programmatic access to everything: fetching prompts at runtime, running A/B comparisons, scoring outputs with an LLM judge, and blocking CI/CD pipelines when a prompt regresses.
+Current version: **1.1.0** for both packages.
+
+With the SDK you can fetch the approved version of a prompt at runtime (with variable interpolation, caching and retries), start multi-model comparisons with optional LLM-as-judge scoring, and check your quota. Creating and editing prompts and versions is done in the dashboard or over the REST API (see the [root README](../README.md#rest-api)); the SDK clients do not wrap those endpoints.
 
 ---
 
-## Table of Contents
+## Contents
 
 - [Installation](#installation)
 - [Authentication](#authentication)
-- [Core Client — `LexioClient`](#core-client--lexioclient)
-  - [Fetch a prompt](#fetch-a-prompt)
-  - [List prompts](#list-prompts)
-  - [Run tests (sync)](#run-tests-sync)
-  - [Run tests (async)](#run-tests-async)
-  - [Submit a comparison](#submit-a-comparison)
-  - [List comparisons](#list-comparisons)
-  - [Quota and entitlement](#quota-and-entitlement)
-- [Error handling](#error-handling)
+- [Fetch a prompt](#fetch-a-prompt)
+- [List prompts](#list-prompts)
+- [Run a comparison](#run-a-comparison)
+- [Test runs (known issue)](#test-runs-known-issue)
+- [Quota](#quota)
+- [Command line](#command-line)
+- [Caching, retries and timeouts](#caching-retries-and-timeouts)
+- [Errors](#errors)
 
 ---
 
 ## Installation
 
-### TypeScript / Node.js
+**TypeScript / Node.js** (Node ≥ 18, ESM only: use `import`, not `require`)
 
 ```bash
 npm install @kenlexio/sdk
-# or
-pnpm add @kenlexio/sdk
 ```
 
-Requires Node.js ≥ 18. The package ships as ESM with a CommonJS fallback and full TypeScript types.
-
-### Python
+**Python** (≥ 3.11, depends on `httpx` and `click`)
 
 ```bash
 pip install lexio-sdk
 ```
 
-Requires Python ≥ 3.11. The package depends only on `httpx`.
-
 ---
 
 ## Authentication
 
-All requests are authenticated with a Lexio API key. Create one in the [Lexio dashboard](https://app.lexio.dev) under **Settings → API Keys**.
+Create an API key in the dashboard under **Settings → API Keys** (shown once, format `lx_live_...`). Keys carry scopes: `read` is enough to fetch prompts; starting comparisons and test runs needs `write`.
 
-The recommended approach is to set the `LEXIO_API_KEY` environment variable — the client picks it up automatically:
-
-```bash
-export LEXIO_API_KEY="lx_live_..."
-```
-
-Or pass it explicitly:
+Set `LEXIO_API_KEY` in the environment and the client picks it up, or pass it explicitly:
 
 ```ts
-// TypeScript
-const client = new LexioClient({ apiKey: 'lx_live_...' });
-```
-
-```python
-# Python
-client = LexioClient(api_key="lx_live_...")
-```
-
----
-
-## Core Client — `LexioClient`
-
-The core client handles prompt retrieval, A/B comparisons, and usage tracking.
-
-```ts
-// TypeScript
 import { LexioClient } from '@kenlexio/sdk';
-const client = new LexioClient();
+const client = new LexioClient();                       // reads LEXIO_API_KEY
+const explicit = new LexioClient({ apiKey: 'lx_live_...' });
 ```
 
 ```python
-# Python
 from lexio import LexioClient
-client = LexioClient()
+client = LexioClient()                                  # reads LEXIO_API_KEY
+explicit = LexioClient(api_key="lx_live_...")
 ```
+
+Constructor options (TypeScript name / Python name): `baseUrl` / `base_url` (default `https://api.lexio.studio`), `cache`, `cacheMaxAge` / `cache_max_age`, `entitlementTtlMs` / `entitlement_ttl`, `timeoutMs` / `timeout`, `byokKeys` / `byok_keys`.
 
 ---
 
-### Fetch a prompt
+## Fetch a prompt
 
-Retrieve the active stable version of a prompt and interpolate variables into the template. Results are cached in-memory for 60 seconds to reduce latency in high-throughput applications.
+Returns the **stable** version by default, with `{{variables}}` interpolated.
 
-**TypeScript**
 ```ts
 const prompt = await client.getPrompt('customer-support', {
-  customer_name: 'Alice',
-  issue: 'My order has not arrived',
+  variables: { customer_name: 'Alice', issue: 'My order has not arrived' },
 });
-
-console.log(prompt.text);
-// "You are a support agent. Help Alice with: My order has not arrived"
-
-console.log(prompt.versionNumber); // 3
-console.log(prompt.label);         // "stable"
+console.log(prompt.text, prompt.version, prompt.tag);
 ```
 
-**Python**
 ```python
 prompt = client.get_prompt(
     "customer-support",
     variables={"customer_name": "Alice", "issue": "My order has not arrived"},
 )
-
-print(prompt.text)
-# "You are a support agent. Help Alice with: My order has not arrived"
-print(prompt.version)  # 3
+print(prompt.text, prompt.version, prompt.tag)
 ```
 
-**Fetch by tag or version number**
+Fetch another version with `tag` (a named label such as `staging`) or `version` (a version number):
 
 ```ts
-// TypeScript — fetch a specific tagged version
-const draft = await client.getPrompt('customer-support', {}, 'v2-candidate');
-
-// fetch by label
-const staging = await client.getPrompt('customer-support', {}, 'staging');
+await client.getPrompt('customer-support', { tag: 'staging' });
+await client.getPrompt('customer-support', { version: 3, variables: {} });
 ```
 
 ```python
-# Python
-draft = client.get_prompt("customer-support", tag="v2-candidate")
-pinned = client.get_prompt("customer-support", version=5)
+client.get_prompt("customer-support", tag="staging")
+client.get_prompt("customer-support", version=3)
 ```
 
-**Cache configuration**
+An unknown slug, tag or version throws `LexioPromptNotFoundError`; a `{{variable}}` without a value throws `LexioVariableInterpolationError`. The result is `{ slug, version, tag, text, modelHints, cachedAt }`; it does not include the version id (use `GET /sdk/prompts?slug=` over REST if you need `version_id`).
+
+> `tag` and `version` are honoured by the API from backend release 2026-11-28 onward. Earlier backends ignored them and always returned the stable version.
+
+---
+
+## List prompts
 
 ```ts
-// TypeScript — extend TTL to 5 minutes or disable caching entirely
-const client = new LexioClient({ cache: true, cacheTtlMs: 300_000 });
-const noCache = new LexioClient({ cache: false });
+const page = await client.listPrompts({ tags: ['support'], page: 1, pageSize: 20 });
+page.data.forEach(p => console.log(p.slug, p.latestVersion));
 ```
 
 ```python
-# Python — cache is off by default; enable with a custom TTL (seconds)
-client = LexioClient(cache=True, cache_max_age=300)
+page = client.list_prompts(tags=["support"], page=1, page_size=20)
 ```
 
 ---
 
-### List prompts
+## Run a comparison
 
-```ts
-// TypeScript
-const prompts = await client.listPrompts();
-// [{ promptId, slug, name, description, tags, createdAt }, ...]
+Comparisons run with **your own provider keys**, saved once in the dashboard (**Settings → Provider Keys**). Supported providers: Anthropic, OpenAI, Google, Groq, DeepSeek. Models currently configured:
 
-// filter by tag
-const support = await client.listPrompts({ tags: ['support', 'v2'] });
-
-// paginate
-const page2 = await client.listPrompts({ limit: 20, offset: 20 });
-```
-
-```python
-# Python
-result = client.list_prompts()
-for p in result.data:
-    print(p.slug, p.latest_version)
-
-# filter and paginate
-result = client.list_prompts(tags=["support"], page=2, page_size=20)
-print(result.total)  # total count across all pages
-```
-
----
-
-### Run tests (sync)
-
-Run one or more prompts against one or more models and get results back immediately. Suitable for up to 4 total invocations (prompt × model). Larger batches are automatically queued — see [Run tests (async)](#run-tests-async).
-
-**TypeScript**
-```ts
-import { LexioClient } from '@kenlexio/sdk';
-
-const client = new LexioClient();
-const result = await client.runTests({
-  promptVersionId: 'pv_abc123',
-  modelIds: ['claude-haiku-4-5-20251001', 'gpt-4o-mini'],
-});
-
-for (const r of result.results) {
-  console.log(`${r.modelId}: ${r.outputText}`);
-  console.log(`Score: ${r.compositeScore ?? 'not scored'}`);
-}
-```
-
-**Python — with LLM-as-judge scoring**
-```python
-from lexio import LexioClient, RunTestsConfig, PromptEntry
-
-client = LexioClient()
-
-result = client.run_tests(RunTestsConfig(
-    prompts=[
-        PromptEntry(slug="customer-support", variables={"customer_name": "Bob"}),
-        PromptEntry(slug="customer-support", tag="v2-candidate", variables={"customer_name": "Bob"}),
-    ],
-    models=["claude-haiku-4-5-20251001"],
-    evaluator=True,
-    reference_answer="Greet the customer warmly and offer to help.",
-))
-
-for r in result.results:
-    score = r.evaluator_score.composite_score if r.evaluator_score else None
-    print(f"{r.prompt_tag or 'stable'}: {score:.2f}" if score else f"{r.prompt_tag}: no score")
-```
-
----
-
-### Run tests (async)
-
-For large batches (> 4 total invocations), trigger an async run and poll for results.
-
-**TypeScript**
-```ts
-// Fire and forget — returns immediately with a run ID
-const pending = await client.runTests({
-  promptVersionId: 'pv_abc123',
-  modelIds: ['claude-sonnet-4-6', 'gpt-4o', 'gemini-pro'],
-  async: true,
-});
-
-console.log(pending.runId, pending.status); // "run_xyz", "pending"
-
-// Poll until complete (polls every 2 s, times out after 120 s)
-const done = await client.waitForResult(pending.runId);
-console.log(done.status); // "complete"
-```
-
-**Python**
-```python
-pending = client.run_tests(RunTestsConfig(
-    prompts=[PromptEntry(slug="my-prompt")],
-    models=["claude-sonnet-4-6", "gpt-4o", "gemini-pro"],
-    async_mode=True,
-))
-
-# Poll with custom interval and timeout
-result = client.wait_for_result(pending.run_id, poll_interval=3.0, timeout=180.0)
-print(result.status)  # "complete"
-```
-
----
-
-### Submit a comparison
-
-Submit a one-off A/B comparison job and receive a tracking ID. Use this when you want to track a specific prompt version against multiple models and retrieve results later.
-
-**TypeScript**
-```ts
-const comparison = await client.submitComparison({
-  promptVersionId: 'pv_abc123',
-  variableValues: { customer_name: 'Alice' },
-  modelIds: ['claude-haiku-4-5-20251001', 'gpt-4o-mini'],
-});
-
-console.log(comparison.comparisonId); // "cmp_xyz"
-console.log(comparison.status);       // "pending"
-```
-
-**Python**
-```python
-comparison = client.submit_comparison(
-    prompt_version_id="pv_abc123",
-    variable_values={"customer_name": "Alice"},
-    model_ids=["claude-haiku-4-5-20251001", "gpt-4o-mini"],
-)
-print(comparison.comparison_id)  # "cmp_xyz"
-```
-
----
-
-### List comparisons
-
-Retrieve recent comparisons and their scored results — useful for observability dashboards and auditing.
-
-**TypeScript**
-```ts
-const comparisons = await client.listComparisons({ promptSlug: 'customer-support', limit: 10 });
-
-for (const c of comparisons) {
-  console.log(c.comparisonId, c.status, c.completedAt);
-  for (const r of c.results) {
-    console.log(`  ${r.modelId}: score=${r.compositeScore}, cost=$${r.costUsd}`);
-  }
-}
-```
-
-**Python**
-```python
-comparisons = client.list_comparisons(prompt_slug="customer-support", limit=10)
-for c in comparisons:
-    print(c["id"], c["status"])
-```
-
----
-
-### Quota and entitlement
-
-Check your organisation's current plan, token usage, and rate-limit headroom.
-
-**TypeScript**
-```ts
-const quota = await client.getQuotaStatus();
-console.log(quota.plan);                       // "pro"
-console.log(quota.tokensUsedThisMonth);        // 1_450_000
-console.log(quota.monthlyTokenLimit);          // 10_000_000
-console.log(quota.requestsRemainingThisMinute); // 58
-```
-
-**Python**
-```python
-status = client.check_entitlement()
-print(status.plan)             # "pro"
-print(status.remaining_tokens) # 8_550_000
-print(status.byok_enabled)     # True
-```
-
----
-
-## Error handling
-
-All errors extend `LexioError`. Catch them individually for precise handling:
-
-| Error class | When it's thrown |
+| Provider | Model ids |
 |---|---|
-| `LexioAuthenticationError` | Invalid or missing API key |
-| `LexioRateLimitError` | Rate limit hit after all retries; has `retryAfterMs` property |
-| `LexioQuotaExceededError` | Monthly token quota exhausted |
-| `LexioPromptNotFoundError` | Prompt slug not found or no stable version exists |
-| `LexioNetworkError` | Network failure or unexpected API response |
-| `LexioEntitlementError` | Feature not available on your current plan |
-| `LexioVariableInterpolationError` | Required template variables not provided |
+| Anthropic | `claude-haiku-4-5-20251001` |
+| DeepSeek | `deepseek-chat`, `deepseek-reasoner` |
+| Groq | `openai/gpt-oss-20b`, `openai/gpt-oss-120b` |
 
-**TypeScript**
+`submitComparison` starts a comparison for one prompt version (1–5 models) and returns immediately with a `comparisonId`; poll for the result.
+
 ```ts
-import {
-  LexioClient,
-  LexioAuthenticationError,
-  LexioPromptNotFoundError,
-  LexioRateLimitError,
-  LexioQuotaExceededError,
-} from '@kenlexio/sdk';
-
-const client = new LexioClient();
-
-try {
-  const prompt = await client.getPrompt('customer-support', { customer_name: 'Alice' });
-  console.log(prompt.text);
-} catch (err) {
-  if (err instanceof LexioAuthenticationError) {
-    console.error('Check your LEXIO_API_KEY.');
-  } else if (err instanceof LexioPromptNotFoundError) {
-    console.error(`Prompt not found: ${err.slug}`);
-  } else if (err instanceof LexioRateLimitError) {
-    console.error(`Rate limited. Retry after ${err.retryAfterMs}ms.`);
-  } else if (err instanceof LexioQuotaExceededError) {
-    console.error('Monthly token quota exceeded. Upgrade your plan.');
-  } else {
-    throw err;
-  }
-}
+const { comparisonId } = await client.submitComparison(
+  versionId,                                   // prompt version id (from REST: version_id)
+  { name: 'Alice' },                           // variables
+  ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
+  [{ name: 'Friendliness', description: 'Warm greeting', weight: 2 }, { name: 'Brevity' }],  // optional criteria
+);
+const result = await client.waitForResult(comparisonId, { pollIntervalMs: 2000, timeoutMs: 120000 });
+for (const r of result.results) console.log(r.modelId, r.output, r.estimatedCostUsd, r.errorMessage);
 ```
 
-**Python**
 ```python
-from lexio import (
-    LexioClient,
-    LexioAuthenticationError,
-    LexioPromptNotFoundError,
-    LexioRateLimitError,
-    LexioQuotaExceededError,
-    LexioVariableInterpolationError,
+resp = client.submit_comparison(
+    version_id, {"name": "Alice"}, ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+    eval_criteria=[{"name": "Friendliness", "description": "Warm greeting", "weight": 2.0}, {"name": "Brevity"}],
 )
-
-client = LexioClient()
-
-try:
-    prompt = client.get_prompt("customer-support", variables={"customer_name": "Alice"})
-    print(prompt.text)
-except LexioAuthenticationError:
-    print("Check your LEXIO_API_KEY.")
-except LexioPromptNotFoundError as e:
-    print(f"Prompt not found: {e}")
-except LexioRateLimitError as e:
-    print(f"Rate limited. Retry after {e.retry_after_ms}ms.")
-except LexioQuotaExceededError:
-    print("Monthly token quota exceeded.")
-except LexioVariableInterpolationError as e:
-    print(f"Missing variables: {e}")
+result = client.wait_for_result(resp.comparison_id, poll_interval=2.0, timeout=120.0)
+for r in result.results:
+    print(r.model_id, r.output, r.estimated_cost_usd, r.error_message)
 ```
 
-The SDK automatically retries on `429` with exponential backoff (250 ms → 500 ms → 1 s) before raising `LexioRateLimitError`.
+- Status moves `pending` → `running` → `complete` | `failed`. It is `failed` only when every model fails; each result's error message says why (for example no key saved for that provider).
+- **Scoring is opt-in:** without `eval_criteria` / `evalCriteria`, no judge scoring happens. With criteria, each output gets a 1–5 score per criterion with written reasoning, written by a separate asynchronous job; poll again if `evaluatorScore` is still empty when the comparison completes.
+- Inline BYOK keys passed to the client (`byokKeys`) are used for synchronous runs only; asynchronous runs need keys saved in the dashboard.
+- `listComparisons(promptSlug?, limit = 20)` / `list_comparisons(prompt_slug=None, limit=20)` returns recent comparisons.
+
+---
+
+## Test runs (known issue)
+
+`runTests` / `run_tests` (a multi-prompt, multi-model run via `POST /sdk/tests`) currently does not return usable results from either SDK:
+
+- the synchronous response nests results under `comparisons`, while the SDK reads a top-level `results`, so the list comes back empty;
+- the asynchronous path returns a *test-run id*, but `getResult` / `waitForResult` poll the *comparison* endpoint, which does not know that id (404).
+
+Use `submitComparison` above until this is fixed. Tracked in [`docs/known-limitations.md`](../docs/known-limitations.md).
+
+---
+
+## Quota
+
+```ts
+const quota = await client.getQuotaStatus();   // { plan, usedTokens, limitTokens, remainingTokens, resetAt, ... }
+```
+
+```python
+quota = client.get_quota_status()
+```
+
+Entitlement is cached for 60 seconds (`entitlementTtlMs` / `entitlement_ttl`); `checkEntitlement(true)` / `check_entitlement(force=True)` bypasses the cache.
+
+---
+
+## Command line
+
+Both packages install a `lexio` command (`npx lexio ...` for the npm package):
+
+```bash
+lexio login                                   # store your API key locally
+lexio status                                  # plan and quota
+lexio get-prompt my-prompt --var topic=AI     # [--tag staging | --version 3] [--json]
+lexio list-prompts                            # [--tag support] [--json]
+lexio run-tests ...                           # see the test-run known issue
+lexio get-result <id>
+lexio list-comparisons                        # Python only: [--prompt my-prompt] [--limit 20]
+```
+
+---
+
+## Caching, retries and timeouts
+
+- **Prompt cache:** off by default. Enable with `cache: true` / `cache=True`. It is stale-while-revalidate: entries are served immediately and refreshed in the background after `cacheMaxAge` seconds (default 300), and discarded after 24 hours.
+- **Retries:** rate-limit (`429`) and network errors (`LexioNetworkError`, which also covers timeouts and unmapped statuses such as 5xx) are retried up to 3 times with backoff of 250, 500 and 1000 ms; a `Retry-After` header is honoured when longer.
+- **Timeout:** 30 seconds per request by default.
+
+---
+
+## Errors
+
+All errors extend `LexioError`.
+
+| Error | When |
+|---|---|
+| `LexioAuthenticationError` | 401: missing, invalid or revoked API key |
+| `LexioQuotaExceededError` | 402: monthly quota used up |
+| `LexioEntitlementError` | 403: the key lacks a required scope or the plan does not allow it |
+| `LexioPromptNotFoundError` | 404: unknown slug, tag, version or run |
+| `LexioRateLimitError` | 429, after retries are exhausted |
+| `LexioVariableInterpolationError` | a `{{variable}}` has no value |
+| `LexioNetworkError` | timeout, transport failure or any other non-2xx response |
+
+```ts
+import { LexioPromptNotFoundError, LexioRateLimitError } from '@kenlexio/sdk';
+try { await client.getPrompt('missing'); }
+catch (e) { if (e instanceof LexioPromptNotFoundError) { /* ... */ } }
+```

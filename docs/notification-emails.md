@@ -2,64 +2,35 @@
 
 Lexio uses two email paths:
 
-1. Supabase Auth emails for token-based auth flows.
-2. Product notification emails queued in `private.notifications` and delivered
-   by the Python ARQ worker via SMTP.
+1. **Supabase Auth emails** (sign-up confirmation, password recovery), sent by Supabase.
+2. **Product notification emails**, queued in `private.notifications` and delivered by the backend's `send_notification` job over SMTP (Resend).
 
-## Supabase Auth Templates
+## Supabase Auth templates
 
-Auth emails remain in Supabase because Supabase owns the confirmation and
-password reset tokens. Templates live in `supabase/templates/`:
+Auth emails stay in Supabase because Supabase owns the confirmation and recovery tokens. Templates live in `supabase/templates/` (`confirmation.html`, `recovery.html`) and the production pipeline pushes both to Supabase through the Management API (`deploy-email-templates-production`).
 
-- `confirmation.html`
-- `recovery.html`
+Supabase Auth sends through custom SMTP on the same Resend account:
 
-The production workflow pushes both templates to Supabase with the Management
-API.
+- Host `smtp.resend.com`, port `587` or `465`, username `resend`, password = a Resend API key
+- From: an address on the verified Resend domain, e.g. `Lexio <auth@lexio.studio>`
 
-For production delivery, configure Supabase Auth custom SMTP with Resend:
+The Resend domain `lexio.studio` is verified through DNS records at Squarespace (`resend._domainkey` TXT, and the `send` and `rsend` CNAME/MX records). See [`dns-configuration.md`](dns-configuration.md).
 
-- Host: `smtp.resend.com`
-- Port: `587` or `465`
-- Username: `resend`
-- Password: Resend API key
-- From address: an address on the verified Resend domain, for example
-  `Lexio <auth@lexio.studio>`
+## Product notifications
 
-## Product Notifications
+Rows in `private.notifications` carry a type, channel (`email`), recipient, payload, status (`pending → sending → sent | failed`), attempt count and provider metadata.
 
-Product notifications are stored in `private.notifications` with status tracking
-and provider delivery metadata. Initial notification types:
+**Templates** exist in `backend/app/jobs/email_templates.py` for `registration_successful`, `password_reset`, `evaluation_result` and `health_check_report`.
 
-- `registration_successful`
-- `password_reset`
-- `evaluation_result`
+**What actually creates rows today:** only the daily `health-check` Edge Function, which probes the API and queues a `health_check.report` email to a recipient configured inside that function. The registration and evaluation-result emails were queued by Edge Functions that have been retired (sign-up is now handled by a database trigger, and comparisons run in the Python backend), so no code path creates those rows now. Reintroducing them means inserting a notification row from the backend (for example when `run_comparison` completes) or from a database trigger. `password_reset` is reserved for a future Send Email auth hook; recovery emails use the Supabase template above.
 
-The first implemented senders are:
+### Delivery
 
-- Registration successful: queued by `on-user-signup`
-- Evaluation result: queued by `run-comparison`
+A `pg_cron` job (`lexio-send-notification`) calls `GET /internal/cron/send_notification` every minute with a bearer token from Vault (see [`vercel-jobs.md`](vercel-jobs.md)). The `send_notification` job (`backend/app/jobs/send_notification.py`) selects rows with `status = 'pending'`, `channel = 'email'` and `scheduled_at <= now()`, claims each by atomically setting `status = 'sending'`, renders the HTML, and sends it over SMTP. On success the row becomes `sent`; on failure it is retried up to `MAX_NOTIFICATION_ATTEMPTS` times and then marked `failed`.
 
-Password reset currently uses the Supabase Auth recovery template. The
-`password_reset` notification type is reserved for a future Send Email Auth Hook
-or additional security audit notification.
+### Backend environment variables
 
-### Delivery mechanism
-
-Product notifications are delivered by the Python ARQ background worker
-(`backend/app/jobs/send_notification.py`). A cron job runs every minute, polling
-`private.notifications` for rows with `status = 'pending'` and `channel = 'email'`
-where `scheduled_at <= now()`. It claims each row by atomically flipping its
-status to `'sending'`, renders the HTML via `email_templates.py`, and delivers
-via SMTP (Resend). On success the row is marked `'sent'`; on failure it is
-retried up to `MAX_NOTIFICATION_ATTEMPTS` times before being marked `'failed'`.
-
-Email templates (`backend/app/jobs/email_templates.py`) are a Python port of the
-TypeScript templates in `supabase/functions/_shared/notification-email-templates.ts`.
-
-### Required environment variables (backend)
-
-Set these in the backend environment (OCI Vault / local `.env`):
+Set in the Vercel project `lexio-backend` (Production) or a local `backend/.env`:
 
 ```
 SMTP_HOST=smtp.resend.com
@@ -69,3 +40,5 @@ SMTP_PASSWORD=<Resend API key>
 SMTP_FROM=Lexio <notifications@lexio.studio>
 MAX_NOTIFICATION_ATTEMPTS=3
 ```
+
+Redeploy the backend after changing any of them.

@@ -1,3 +1,5 @@
+> **Status: original requirements, partly implemented.** Comparison runs, per-model token/cost reporting, LLM-as-judge scoring (via `eval_criteria`) and prompt suggestions (`/dashboard/suggestions/*`) exist. Details below may not match the shipped behaviour; the current implementation is described in [`docs/architecture.md`](../docs/architecture.md).
+
 # Prompt Comparison & Suggestion — Requirements
 
 ## Purpose

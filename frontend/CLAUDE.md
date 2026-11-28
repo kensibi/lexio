@@ -3,90 +3,95 @@
 # Lexio Frontend — Agent Context
 
 ## What this app is
-Lexio is a SaaS LLM prompt management platform. Core features:
-- **Prompt versioning** — immutable history, stable/draft promotion
-- **Multi-model comparison** — A/B test any LLMs side-by-side in one API call
-- **LLM-as-judge scoring** — composite quality scores via AI evaluator
-- **Team workspaces** — billing, API keys, BYOK provider keys, invite/remove members
+Lexio is a SaaS prompt management platform (live at https://lexio.studio). Core features:
+- **Prompt versioning** — immutable versions, `draft` → `stable` promotion
+- **Multi-model comparison** — run one prompt across models with the organisation's own provider keys
+- **LLM-as-judge scoring** — per-criterion scores when evaluation criteria are supplied
+- **Team workspaces** — API keys, provider (BYOK) keys, invite/remove members. Billing UI is intentionally disabled (free plan only).
 
 ## Stack
 - **Next.js 16** (App Router, Turbopack) + **React 19**
 - **Tailwind CSS 4** + **shadcn/ui** components
-- **Supabase** (PostgreSQL + 43 Deno Edge Functions) — backend and auth
+- **Supabase** (Postgres, Auth) via `@supabase/ssr` for sign-in and reads
+- **Python FastAPI backend** (`../backend`, `https://api.lexio.studio`) for all mutations
 - **TypeScript** throughout
+
+There are no Supabase Edge Functions on the request path; the frontend never calls them.
 
 ## Running locally
 ```bash
 cd frontend
-# Requires env vars:
-# NEXT_PUBLIC_SUPABASE_URL=...
+# .env.local needs:
+# NEXT_PUBLIC_SUPABASE_URL=https://onrhakwmnrvaushraxfv.supabase.co   (project URL, not a custom domain)
 # NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
-npm run dev        # starts on :3000
-npx tsc --noEmit  # type-check
+# NEXT_PUBLIC_LEXIO_API_URL=http://localhost:8000   (or https://api.lexio.studio)
+npm run dev        # :3000
+npx tsc --noEmit   # type-check
+npm run lint       # one known pre-existing error in app/(auth)/login/page.tsx
 ```
+`NEXT_PUBLIC_*` values are baked in at build time; `npm run build` fails without them.
 
 ## Design system
-Theme: **dark technical** — deep `#0b0e14` background, `#00d4a8` teal primary, monospace typography.
+Theme: **dark technical** — deep `#0b0e14` background, `#00d4a8` teal primary, monospace accents.
 
 CSS variables of note:
-- `--primary`: `#00d4a8` (teal) — all buttons, active states, links
+- `--primary`: `#00d4a8` (teal) — buttons, active states, links
 - `--background`: `#0b0e14`
 - `--layer-lowest/low/base/high`: surface depth system
 - `--panel-border`: subtle border color
 - `--text-soft/subtle`: muted text hierarchy
 
-**Do not use hardcoded hex values** where CSS variables exist. Do not use blue (`#3b82f6`) or violet (`#8b5cf6`) — the primary is teal (`#00d4a8`).
+Prefer the CSS variables over hardcoded hex values. Some existing screens (API keys, prompt detail) still use a violet accent for primary actions; new work should use the teal primary.
 
 ## Route map
 | Route | Auth | File |
 |---|---|---|
 | `/` | Public | `app/page.tsx` — marketing landing page |
-| `/login` | Public | `app/(auth)/login/page.tsx` |
-| `/signup` | Public | `app/(auth)/signup/page.tsx` |
-| `/reset-password` | Public | `app/(auth)/reset-password/page.tsx` |
+| `/login`, `/signup`, `/reset-password` | Public | `app/(auth)/*/page.tsx` — email/password, Google and GitHub sign-in |
+| `/callback` | Public | `app/(auth)/callback/route.ts` — OAuth code exchange, then `/app/prompts` |
+| `/privacy`, `/terms` | Public | `app/privacy/page.tsx`, `app/terms/page.tsx` (shared `components/legal/LegalLayout.tsx`, contact in `lib/legal.ts`) |
+| `/provisioning` | Public | legacy stub: nothing links to it, and it always shows "provisioning timed out" after 15 s (its readiness poll is a TODO). Workspaces are created instantly by a database trigger, so it can be removed. |
+| `/prompts`, `/prompts/[slug]` | Public | redirect to `/app/prompts` |
 | `/app/dashboard` | Protected | `app/app/dashboard/page.tsx` |
-| `/app/prompts` | Protected | `app/app/prompts/page.tsx` |
-| `/app/prompts/new` | Protected | `app/app/prompts/new/page.tsx` |
-| `/app/prompts/[slug]` | Protected | `app/app/prompts/[slug]/page.tsx` |
-| `/app/compare` | Protected | `app/app/compare/page.tsx` |
-| `/app/compare/[id]` | Protected | `app/app/compare/[id]/page.tsx` |
-| `/app/usage` | Protected | `app/app/usage/page.tsx` |
-| `/app/docs` | Protected | `app/app/docs/page.tsx` |
-| `/app/settings/api-keys` | Protected | `app/app/settings/api-keys/page.tsx` |
-| `/app/settings/provider-keys` | Protected | `app/app/settings/provider-keys/page.tsx` |
-| `/app/settings/team` | Protected | `app/app/settings/team/page.tsx` |
-| `/app/settings/billing` | Protected | `app/app/settings/billing/page.tsx` |
+| `/app/prompts`, `/app/prompts/new`, `/app/prompts/[slug]` | Protected | prompt list, create, detail (versions, promote) |
+| `/app/compare`, `/app/compare/[id]` | Protected | start and view comparisons |
+| `/app/usage` | Protected | analytics and rate-limit panel |
+| `/app/audit` | Protected | audit log (merges `my_audit_log` and `my_audit_events`) |
+| `/app/docs` | Protected | in-app docs |
+| `/app/settings/api-keys`, `/provider-keys`, `/team`, `/billing` | Protected | settings pages (billing is disabled/placeholder) |
 
-Auth guard is in `app/app/layout.tsx` — redirects to `/login` if no Supabase session.
+The session guard is `proxy.ts` (redirects logged-out visitors from `/app*` to `/login`, and logged-in visitors away from the auth pages) plus `app/app/layout.tsx`.
 
 ## Key components
 | File | Role |
 |---|---|
-| `components/layout/AppShell.tsx` | **Client** — manages mobile sidebar open/close state, renders Sidebar + TopBar |
-| `components/layout/Sidebar.tsx` | **Client** — fixed 240px nav; mobile: slide-in drawer with close button |
-| `components/layout/TopBar.tsx` | **Client** — breadcrumbs + search (⌘K) + Deploy button; hamburger on mobile |
-| `components/layout/LexioLogo.tsx` | SVG logo with purple gradient, 3 sizes (sm/md/lg) |
-| `components/layout/CommandPalette.tsx` | ⌘K modal search |
-| `components/layout/PageHeader.tsx` | Reusable page title + description + action slot |
-| `components/shared/Sparkline.tsx` | Mini SVG chart |
+| `components/layout/AppShell.tsx` | Client shell: sidebar state, renders Sidebar + TopBar |
+| `components/layout/Sidebar.tsx` | Navigation and the account menu (settings, sign out) |
+| `components/layout/TopBar.tsx` | Breadcrumbs, ⌘K search, "New" action |
+| `components/layout/CommandPalette.tsx` | ⌘K modal |
+| `components/layout/OnboardingWizard.tsx` | First-run guide (completion flag in `localStorage`) |
+| `components/layout/PageHeader.tsx` | Reusable page title + actions |
+| `components/shared/RateLimitBanner.tsx`, `Sparkline.tsx` | Rate-limit notice, mini chart |
+| `components/legal/LegalLayout.tsx` | Layout for `/privacy` and `/terms` |
+| `components/ui/*` | shadcn/ui primitives |
 
 ## API layer
-All backend calls go through `lib/api.ts → callFunction(name, body, method?)` which calls the **Python FastAPI backend** at `NEXT_PUBLIC_LEXIO_API_URL` (production: `https://api.lexio.studio`). The backend is NOT Supabase Edge Functions.
+All backend calls go through `lib/api.ts → callFunction(name, body, method?)`, which prepends `NEXT_PUBLIC_LEXIO_API_URL` and sends the Supabase session JWT as `Authorization: Bearer`. The backend is the Python FastAPI app, not Supabase Edge Functions.
 
-Direct Supabase reads (for display data) use RLS views (prefixed `my_`) via `createClient()`:
-`my_prompts`, `my_prompt_versions`, `my_comparisons`, `my_comparison_results`, `my_api_keys`, `my_organisation`, `my_team_members`, `my_usage_summary`, `available_models`.
+**Reads** go straight to Supabase through RLS-scoped views in the `api` schema (`createClient()` from `lib/supabase.ts`):
+`my_prompts`, `my_prompt_versions`, `my_comparisons`, `my_comparison_results`, `my_api_keys`, `my_organisation`, `my_team_members`, `my_usage_summary`, `my_audit_log`, `my_audit_events` (owner/admin only), `available_models`.
 
-Mutations and SDK calls go through `callFunction()` → FastAPI:
-- `POST dashboard/prompts` — create prompt
-- `DELETE dashboard/prompts/:id` — soft delete
-- `POST dashboard/prompts/:id/versions/:vid/promote` — mark stable
-- `POST sdk/comparisons` — trigger multi-model comparison run
-- `GET sdk/prompts` — list prompts (SDK)
-- `GET sdk/quotas` — quota status
+**Mutations** go through `callFunction()`:
+- `dashboard/prompts` (create), `dashboard/prompts/:id` (update/delete), `dashboard/prompts/:id/versions` (list with decrypted `template_text`, create), `dashboard/prompts/:id/versions/:vid/promote`
+- `dashboard/keys`, `dashboard/keys/:id` (API keys; revoke failures are shown in the dialog)
+- `dashboard/provider-keys`, `dashboard/provider-keys/:provider` (BYOK keys)
+- `dashboard/team/invite`, `dashboard/team/:id`
+- `dashboard/suggestions/generate`, `…/:id/apply`, `…/:id/feedback`
+- `sdk/comparisons` (start a comparison)
+
+Prompt templates are never read from the plain `user_prompt_template` column (it is always empty): the detail page gets `template_text` from `GET dashboard/prompts/:id/versions`.
 
 ## Mobile responsiveness
-- Sidebar is a slide-in drawer on `< md` breakpoints (hamburger toggle in TopBar)
-- Grids: `grid-cols-2 lg:grid-cols-4` for metric cards
-- Compare page: stacks to `flex-col` on mobile, `flex-row` on `md+`
-- All tables have `overflow-x-auto`
-- Auth pages: left panel hidden on mobile (form only)
+- Sidebar is a slide-in drawer on `< md` breakpoints
+- Metric grids: `grid-cols-2 lg:grid-cols-4`
+- Compare page stacks on mobile; tables use `overflow-x-auto`; auth pages hide the left panel on mobile

@@ -2,7 +2,9 @@
 
 **Governed prompt delivery for production AI**
 
-Lexio is a governed prompt delivery platform for teams building with LLMs. Every prompt change is versioned, approved, and auditable — and delivered to every environment and client via SDK or REST API, with the same discipline you apply to code.
+Lexio is a prompt management platform for teams building with LLMs. Every prompt change is versioned and auditable, nothing reaches clients until it is promoted to stable, and approved prompts are delivered at runtime through an SDK or REST API with the same discipline you apply to code.
+
+Live at [lexio.studio](https://lexio.studio) · API at `https://api.lexio.studio`
 
 ---
 
@@ -10,28 +12,40 @@ Lexio is a governed prompt delivery platform for teams building with LLMs. Every
 
 | Capability | Description |
 |---|---|
-| **Versioned changes** | Every change creates an immutable version. Stable, draft, and named labels (e.g. `v2-candidate`, `staging`). |
-| **Approved promotion** | Nothing ships until it's promoted to stable. Manage prompts and versions from code or CI via scoped API keys. |
-| **Governed delivery** | Clients fetch the approved version of any prompt at runtime, across environments, with caching and automatic retries. |
-| **Audit trail** | Every `getPrompt` call is logged. Query which version was delivered where, with pagination, slug filtering, and date ranges. |
-| **Multi-model comparison** | Run a prompt across Claude, GPT-4o, DeepSeek, Gemini, or Ollama in a single API call. |
-| **LLM-as-judge scoring** | Score outputs per criterion with a cost-efficient judge model. Consensus check flags divergent scores. |
-| **Encrypted storage** | All prompt templates stored with AES-256 Vault encryption. Scoped API keys. Never logged in plaintext. |
+| **Versioned prompts** | Every change creates an immutable version. Versions carry a label (`draft`, `stable`, or a name such as `staging`). Templates use `{{variable}}` placeholders. |
+| **Promotion to stable** | A version is only served by default once it is promoted to stable (dashboard "Promote Stable" or API). Clients can still request a specific `label`/`tag` or `version`. |
+| **Runtime delivery** | SDKs and the REST API fetch a prompt by slug, interpolate variables, cache it, and retry on rate limits. |
+| **Delivery log** | Every `GET /sdk/prompts?slug=` call is logged (prompt, version, key, latency, status) and queryable. |
+| **Multi-model comparison** | Run one prompt across up to 5 models in a single call using **your own provider keys** (Anthropic, OpenAI, Google, Groq, DeepSeek). |
+| **LLM-as-judge scoring** | Pass `eval_criteria` and each output is scored per criterion by a judge model reached through the Vercel AI Gateway. |
+| **Encrypted storage** | Prompt templates and your provider keys are encrypted in Supabase Vault. Lexio API keys are stored only as SHA-256 hashes. |
+| **Audit trail** | Dashboard actions (create, promote, key creation/revocation, team changes, retention purges) are recorded and shown on the Audit Log page. |
+| **Retention** | Raw model output text is deleted automatically after the organisation's retention period (90 days by default). Scores and metadata are kept. |
+
+Sign-in: email and password, Google, or GitHub.
 
 ---
 
 ## Architecture
 
 ```
-Browser / SDK  →  lexio.studio (Next.js 16, React 19, Tailwind 4)
-                            ↓
-               api.lexio.studio (FastAPI, Python 3.12)
-                            ↓
-               Supabase PostgreSQL (private schema)
-               Redis / ARQ (async job queue)
-                            ↓
-          LLM providers (Claude · GPT · DeepSeek · Gemini · Ollama)
+Browser / SDK / CLI
+        │
+        ├─► lexio.studio ─ Next.js 16 (App Router, React 19, Tailwind 4) on Vercel
+        │        └─ reads RLS-scoped api.* views directly from Supabase,
+        │           calls the backend for everything else
+        │
+        └─► api.lexio.studio ─ FastAPI (Python 3.12) on Vercel Functions (region dub1)
+                 │
+                 ├─ Supabase Postgres  (private schema, api views/functions, Vault, Auth)
+                 ├─ Vercel Queues      (async jobs: comparisons, scoring, webhooks)
+                 ├─ Upstash Redis      (rate limits, quota and model-config cache; optional, fails open)
+                 ├─ Supabase pg_cron   (schedules: notifications, model-config refresh, retention purge, health check)
+                 ├─ Resend (SMTP)      (transactional email)
+                 └─ LLM providers      (your keys, for comparisons) · Vercel AI Gateway (judge)
 ```
+
+Details: [`docs/architecture.md`](docs/architecture.md). Operations and releases: [`docs/operations.md`](docs/operations.md).
 
 ---
 
@@ -39,56 +53,49 @@ Browser / SDK  →  lexio.studio (Next.js 16, React 19, Tailwind 4)
 
 ```
 lexio/
-├── frontend/          Next.js dashboard + landing page
-├── backend/           FastAPI monolith — all API routes, ARQ jobs
-│   └── app/
-│       ├── routes/sdk/     SDK-facing endpoints (prompts, comparisons, analytics)
-│       └── routes/dashboard/  Dashboard endpoints (JWT-only)
+├── frontend/      Next.js app: marketing site, auth, dashboard (/app/*), /privacy, /terms
+├── backend/       FastAPI app (app/routes/{sdk,dashboard,internal}), jobs, queue consumer, tests
 ├── sdk/
-│   ├── src/           TypeScript SDK source
-│   └── python/        Python SDK source
-├── supabase/
-│   ├── migrations/    PostgreSQL schema migrations
-│   └── functions/     Deno Edge Functions (legacy)
-└── evaluator/         LLM-as-judge setup (Ollama)
+│   ├── typescript/  @kenlexio/sdk (npm)
+│   └── python/      lexio-sdk (PyPI)
+├── supabase/      migrations/, templates/ (auth emails), functions/ (health-check, legacy on-user-signup), config.toml
+├── docs/          architecture, operations, known limitations, job/redis/DNS/email notes
+├── ops/           secret rotation workflows and policy
+├── evaluator/     Bruno API request collections for exercising the judge and dashboard endpoints
+├── PRD/           original product requirement notes (see PRD/README.md for status)
+└── .github/workflows/  deploy-production, pr, sdk-publish, rotate/revoke secrets, branch protection check
 ```
 
 ---
 
 ## SDK quick start
 
+Current version: **1.1.0** for both SDKs.
+
 ### TypeScript
 
 ```bash
-npm install lexio-sdk
+npm install @kenlexio/sdk
 ```
 
 ```ts
-import { LexioClient } from 'lexio-sdk';
+import { LexioClient } from '@kenlexio/sdk';
 
 const lexio = new LexioClient({ apiKey: process.env.LEXIO_API_KEY });
 
-// Fetch and interpolate a prompt
+// Fetch the stable version and interpolate variables
 const prompt = await lexio.getPrompt('customer-support', {
-  customer_name: 'Alice',
-  issue: 'Late delivery',
+  variables: { customer_name: 'Alice', issue: 'Late delivery' },
 });
-console.log(prompt.text); // interpolated, ready to send to an LLM
+console.log(prompt.text);
 
-// Manage prompts programmatically
-const { promptId } = await lexio.createPrompt({
-  slug: 'order-summary',
-  name: 'Order Summary',
-});
-
-await lexio.createVersion(promptId, {
-  template: 'Summarise order {{order_id}} for {{customer_name}}.',
-  label: 'stable',
-});
-
-// Query invocation analytics
-const page = await lexio.listInvocations({ slug: 'customer-support', pageSize: 50 });
-console.log(`${page.total} calls recorded`);
+// Compare models with judge scoring (needs provider keys saved in the dashboard)
+const run = await lexio.submitComparison(
+  versionId,                       // prompt version id
+  { name: 'Alice' },               // variables
+  ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
+  [{ name: 'Friendliness', description: 'Warm greeting', weight: 1 }],  // evalCriteria
+);
 ```
 
 ### Python
@@ -100,131 +107,101 @@ pip install lexio-sdk
 ```python
 from lexio import LexioClient
 
-client = LexioClient()  # reads LEXIO_API_KEY from environment
-
+client = LexioClient()  # reads LEXIO_API_KEY from the environment
 prompt = client.get_prompt("customer-support", variables={"customer_name": "Alice"})
 print(prompt.text)
 ```
 
-See [`sdk/README.md`](sdk/README.md) for the full SDK reference.
+Both packages also ship a `lexio` command-line tool (`login`, `status`, `get-prompt`, `list-prompts`, `run-tests`, `get-result`). The full reference, including caching, retries and errors, is in [`sdk/README.md`](sdk/README.md).
+
+> Creating and editing prompts is done in the dashboard or over REST. The SDK clients are read/run oriented and do not wrap the management endpoints.
 
 ---
 
 ## REST API
 
-All SDK operations are also available as plain HTTP — useful for languages without an official SDK.
+**Base URL:** `https://api.lexio.studio` · **Auth:** `x-api-key: lx_live_...` on SDK routes (dashboard routes use a Supabase session JWT).
 
-**Base URL:** `https://api.lexio.studio`
+API keys carry scopes: `read`, `write`, and `admin` (implies write). Mutating endpoints reject read-only keys with 403.
 
-**Auth:** `x-api-key: lx_...` header on every request.
-
-### Prompts
+### Prompts and versions (`/sdk`)
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/sdk/prompts?slug=&label=` | Fetch single prompt by slug (cached) |
-| `GET` | `/sdk/prompts` | List all prompts (paginated) |
-| `POST` | `/sdk/prompts` | Create a prompt |
-| `PATCH` | `/sdk/prompts/{id}` | Update prompt metadata |
-| `DELETE` | `/sdk/prompts/{id}` | Soft-delete a prompt |
+| `GET` | `/sdk/prompts?slug=&label=&tag=&version=` | Fetch one prompt. Default is the stable version. `tag` is an alias of `label`; `version` selects a version number. Unknown label/version returns 404. |
+| `GET` | `/sdk/prompts` | List prompts (paginated, `tags` filter). |
+| `POST` | `/sdk/prompts` | Create a prompt (write scope). |
+| `PATCH` / `DELETE` | `/sdk/prompts/{id}` | Update metadata / soft-delete. |
+| `GET` / `POST` | `/sdk/prompts/{id}/versions` | List / create a version (Vault-encrypted). |
+| `PATCH` / `DELETE` | `/sdk/prompts/{id}/versions/{vid}` | Update label / delete a version. |
 
-### Versions
-
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/sdk/prompts/{id}/versions` | List versions |
-| `POST` | `/sdk/prompts/{id}/versions` | Create a version (vault-encrypted) |
-| `PATCH` | `/sdk/prompts/{id}/versions/{vid}` | Update version label |
-| `DELETE` | `/sdk/prompts/{id}/versions/{vid}` | Delete a version |
-
-### Analytics
+### Comparisons, tests, quota, analytics (`/sdk`)
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/sdk/analytics/invocations` | Paginated invocation log |
+| `POST` | `/sdk/comparisons` | Start a comparison. Body: `prompt_version_id` (or `raw_prompt_text`), `variables`, `model_ids` (1–5), optional `eval_criteria`. Returns `comparison_id`, status `pending`. |
+| `GET` | `/sdk/comparisons` | List recent comparisons. |
+| `GET` | `/sdk/comparisons/{id}` | Comparison status and results. |
+| `GET` | `/sdk/comparisons/{id}/result` | Results in test-run shape (outputs, tokens, cost, judge scores). |
+| `POST` / `GET` | `/sdk/tests`, `/sdk/tests/{run_id}` | Multi-prompt, multi-model test runs (sync, or async above 4 invocations). |
+| `GET` | `/sdk/quotas` | Plan, monthly token usage and remaining tokens. |
+| `GET` | `/sdk/analytics/invocations` | Paginated delivery log (`page`, `page_size` ≤ 100, `slug`, `from_ts`, `to_ts`). |
 
-Query params: `page`, `page_size` (max 100), `slug`, `from_ts`, `to_ts` (ISO timestamps).
+`GET /health` is the only unauthenticated endpoint.
 
----
-
-## SDK method reference
-
-### `LexioClient`
-
-#### Prompt retrieval
-
-| Method | Description |
-|---|---|
-| `getPrompt(slug, variables?, label?)` | Fetch and interpolate. In-memory cache, 60 s TTL. Automatic retry on 429. |
-| `listPrompts(options?)` | List prompts. Filter by `tags`, paginate with `limit`/`offset`. |
-
-#### Prompt management *(requires write-scoped API key)*
-
-| Method | Description |
-|---|---|
-| `createPrompt(options)` | Create a prompt. `slug` must match `[a-z0-9][a-z0-9\-_]{0,63}`. |
-| `updatePrompt(promptId, options)` | Update `name`, `description`, or `tags`. |
-| `deletePrompt(promptId)` | Soft-delete (recoverable from dashboard). Clears local cache. |
-| `listVersions(promptId)` | List all versions for a prompt. |
-| `createVersion(promptId, options)` | Create a new vault-encrypted version. |
-| `updateVersion(promptId, versionId, options)` | Update version label only (template is immutable). |
-| `deleteVersion(promptId, versionId)` | Permanently delete a version. |
-
-#### Analytics
-
-| Method | Description |
-|---|---|
-| `listInvocations(options?)` | Paginated invocation log. Filter by `slug`, `from`, `to`. |
-
-#### Comparisons & quota
-
-| Method | Description |
-|---|---|
-| `submitComparison(options)` | Fire-and-forget A/B job. Returns tracking ID. |
-| `listComparisons(options?)` | Recent comparison results. |
-| `getQuotaStatus()` | Current plan, token usage, rate-limit headroom. |
-
----
-
-## Invocation logging
-
-Every call to `GET /sdk/prompts?slug=` is logged to `sdk_invocations` as a background task — no added latency to the hot path. Each record captures:
-
-- `org_id`, `prompt_id`, `version_id`, `api_key_id`
-- `slug`, `label`
-- `latency_ms`, `status_code`
-- `created_at`
-
-Query via `GET /sdk/analytics/invocations` or directly through `listInvocations()`.
+Comparison status values: `pending` → `running` → `complete` | `failed`.
 
 ---
 
 ## Security model
 
-- **Prompt templates** — AES-256 encrypted at rest in Supabase Vault. Read through `prompt_versions_with_template` view only; never stored in plaintext columns.
-- **API keys** — SHA-256 hashed before storage. Keys are displayed once on creation.
-- **Scopes** — keys carry `read` and/or `write` scopes. Write operations are rejected with 403 for read-only keys.
-- **Tenant isolation** — all queries filter by `org_id` derived from the authenticated key or JWT. Cross-tenant access is structurally impossible at the DB layer (service-role queries always include org filter).
-- **Unauthenticated surface** — only `GET /health` is accessible without a key.
+- **Prompt templates** live encrypted in Supabase Vault and are read through the `prompt_versions_with_template` view; the plain column is always empty.
+- **API keys** are shown once at creation and stored only as SHA-256 hashes. A revoked key stops authenticating immediately.
+- **Provider keys (BYOK)** are stored encrypted in Vault, scoped to the organisation, and used only to run requests that organisation makes.
+- **Tenant isolation:** the dashboard reads through RLS-scoped `api.my_*` views; backend queries use the service role and always filter by the organisation taken from the verified JWT or API key.
+- **Roles:** `owner > admin > member > viewer`; key and team management need admin or owner.
+- **Privacy:** see the public [Privacy Policy](https://lexio.studio/privacy) and [Terms](https://lexio.studio/terms).
+
+---
+
+## Development
+
+```bash
+# Backend (needs backend/.env, see backend/.env.example)
+cd backend && pip install -e ".[dev]" && uvicorn app.main:app --reload   # :8000
+cd backend && pytest
+
+# Frontend
+cd frontend && npm install && npm run dev                                # :3000
+
+# SDKs
+cd sdk/typescript && npm run typecheck && npm run build
+cd sdk/python && pip install -e ".[dev]" && pytest
+```
+
+Commands, environment variables and workflow conventions are in [`CLAUDE.md`](CLAUDE.md).
 
 ---
 
 ## Deployment
 
-| Component | Location | Deploy |
-|---|---|---|
-| Frontend | Vercel | `cd frontend && vercel --prod` |
-| Backend | Oracle VM `ubuntu@79.72.81.249` | `rsync` + Docker rebuild (automated via GitHub Actions on push to `main`) |
-| DB migrations | Supabase project `onrhakwmnrvaushraxfv` | `supabase db push` (automated via `deploy-production.yml`) |
+Everything deploys from GitHub Actions on merge to `main` (`.github/workflows/deploy-production.yml`): pre-deploy checks → Supabase migrations → Edge Functions and email templates → smoke tests → backend and frontend to Vercel, each followed by a health check.
 
-Health check: `curl https://api.lexio.studio/health` → `{"status":"ok"}`
+| Component | Where |
+|---|---|
+| Frontend | Vercel project `lexio` → `lexio.studio` |
+| Backend | Vercel project `lexio-backend` → `api.lexio.studio` |
+| Database, Auth, Vault, cron | Supabase project `onrhakwmnrvaushraxfv` |
+
+Health checks: `curl https://api.lexio.studio/health` → `{"status":"ok","service":"lexio-backend"}`.
 
 ---
 
-## Plans
+## Plans and limits
 
-All accounts are on the free plan. Sign up at [lexio.studio](https://lexio.studio).
+Every account is on the free plan; paid plans and billing are intentionally disabled.
 
-| Plan | Tokens/month | Notes |
-|---|---|---|
-| Free | 1 M | All features unlocked |
+- Monthly token limit: 500,000 tokens (reported by `GET /sdk/quotas`).
+- Comparisons use **your own provider keys** (Settings → Provider Keys); Lexio does not run models for you.
+- The backend rate-limits each credential to 60 requests per minute (when Redis is available).
+- See [`docs/known-limitations.md`](docs/known-limitations.md) for the current gaps.
