@@ -37,7 +37,7 @@ async def _resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
             supabase_service
             .schema("private")
             .table("api_keys")
-            .select("id, organisation_id, scopes, revoked_at, key_vault_id, key_hash, name")
+            .select("id, organisation_id, scopes, allowed_prompt_ids, revoked_at, key_vault_id, key_hash, name")
             .eq("key_prefix", prefix)
             .not_.like("name", "__byok__%")
             .is_("revoked_at", "null")
@@ -80,4 +80,5 @@ async def _resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
         org_id=data["organisation_id"],
         api_key_id=data["id"],
         scopes=data.get("scopes") or [],
+        prompt_ids=[str(p) for p in data["allowed_prompt_ids"]] if data.get("allowed_prompt_ids") else None,
     )

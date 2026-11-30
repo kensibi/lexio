@@ -84,6 +84,22 @@ async def get_any_context(
     raise HTTPException(status_code=401, detail="Missing credentials")
 
 
+async def get_unrestricted_context(
+    ctx: Annotated[Union[UserContext, ApiKeyContext], Depends(get_any_context)],
+) -> Union[UserContext, ApiKeyContext]:
+    """Like ``get_any_context``, but refuses an API key restricted to specific prompts.
+
+    A restricted key (``allowed_prompt_ids``) exists so a CI pipeline can promote its own prompts
+    and nothing else. Routes that expose or change org-wide data (other prompts' versions,
+    comparisons and their outputs, test runs, analytics, traces) use this dependency so such a
+    key can never reach another prompt through them. Prompt reads and promotion apply the
+    allowlist themselves.
+    """
+    if isinstance(ctx, ApiKeyContext) and ctx.prompt_ids is not None:
+        raise HTTPException(status_code=403, detail="This API key is restricted to specific prompts")
+    return ctx
+
+
 def require_role(*roles: str):
     """Accept one role (minimum_role) or multiple allowed roles."""
     def dependency(user: Annotated[UserContext, Depends(get_user_context)]) -> UserContext:

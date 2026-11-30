@@ -14,13 +14,21 @@ import { createClient } from "@/lib/supabase";
 import { callFunction } from "@/lib/api";
 import type { ApiKey } from "@/types";
 
-type Scope = "read" | "write" | "admin";
+type Scope = "read" | "write" | "admin" | "promote";
 
 const scopeStyle: Record<Scope, string> = {
   read:  "bg-[#1a1030] text-[#a78bfa] border-0",
   write: "bg-[#160d2e] text-[#8b5cf6] border-0",
   admin: "bg-[#2d2510] text-[#f59e0b] border-0",
+  promote: "bg-[#0d2a25] text-[#00d4a8] border-0",
 };
+
+const scopeHint: Partial<Record<Scope, string>> = {
+  admin: "(implies write)",
+  promote: "(can change which version is live)",
+};
+
+type PromptOption = { id: string; slug: string; name: string };
 
 export default function ApiKeysPage() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -36,12 +44,30 @@ export default function ApiKeysPage() {
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [prompts, setPrompts] = useState<PromptOption[]>([]);
+  const [restrictToPrompts, setRestrictToPrompts] = useState(false);
+  const [allowedPromptIds, setAllowedPromptIds] = useState<Set<string>>(new Set());
+
+  // A prompt restriction is only enforced on promotion, so it is offered only for keys that
+  // can promote but cannot write or administer (the backend rejects any other combination).
+  const canRestrict = selectedScopes.has("promote") && !selectedScopes.has("write") && !selectedScopes.has("admin");
+  const restricting = restrictToPrompts && canRestrict;
 
   useEffect(() => {
     const supabase = createClient();
     supabase.schema("api" as never).from("my_api_keys").select("*").order("created_at", { ascending: false })
       .then(({ data }) => { setKeys((data ?? []) as ApiKey[]); setLoading(false); });
+    supabase.schema("api" as never).from("my_prompts").select("id, slug, name").order("slug", { ascending: true })
+      .then(({ data }) => setPrompts((data ?? []) as PromptOption[]));
   }, []);
+
+  function togglePrompt(id: string) {
+    setAllowedPromptIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   function toggleScope(s: Scope) {
     setSelectedScopes(prev => {
@@ -61,9 +87,13 @@ export default function ApiKeysPage() {
     setGenerating(true);
     setError(null);
     try {
-      const result = await callFunction<{ id: string; name: string; key_prefix: string; scopes: string[]; byok_provider: null; is_byok: boolean; last_used_at: null; expires_at: null; created_at: string; raw_key: string }>(
+      const result = await callFunction<{ id: string; name: string; key_prefix: string; scopes: string[]; allowed_prompt_ids: string[] | null; byok_provider: null; is_byok: boolean; last_used_at: null; expires_at: null; created_at: string; raw_key: string }>(
         "dashboard/keys",
-        { name: keyName, scopes: [...selectedScopes] },
+        {
+          name: keyName,
+          scopes: [...selectedScopes],
+          ...(restricting ? { allowed_prompt_ids: [...allowedPromptIds] } : {}),
+        },
       );
       setNewKeyValue(result.raw_key);
       setShowGenModal(false);
@@ -75,6 +105,8 @@ export default function ApiKeysPage() {
       setKeys(prev => [{ ...result, key_prefix: result.key_prefix } as ApiKey, ...prev]);
       setKeyName("");
       setSelectedScopes(new Set(["read"]));
+      setRestrictToPrompts(false);
+      setAllowedPromptIds(new Set());
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -141,8 +173,13 @@ export default function ApiKeysPage() {
                   <td className="px-4 py-3 text-[12px] font-medium" style={{ color: "#d0d0f0" }}>{k.name}</td>
                   <td className="px-4 py-3 text-[11px] font-mono" style={{ color: "#7878a0" }}>{k.key_prefix}•••</td>
                   <td className="px-4 py-3">
-                    <div className="flex gap-1">
+                    <div className="flex gap-1 flex-wrap">
                       {(k.scopes ?? []).map(s => <Badge key={s} className={`text-[10px] px-1.5 py-0 ${scopeStyle[s as Scope] ?? ""}`}>{s}</Badge>)}
+                      {k.allowed_prompt_ids && k.allowed_prompt_ids.length > 0 && (
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0" style={{ borderColor: "rgba(255,255,255,0.12)", color: "#a0a0c0" }}>
+                          {k.allowed_prompt_ids.length} prompt{k.allowed_prompt_ids.length === 1 ? "" : "s"}
+                        </Badge>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-[11px]" style={{ color: "#7878a0" }}>{k.last_used_at ? new Date(k.last_used_at).toLocaleDateString() : "Never"}</td>
@@ -180,19 +217,53 @@ export default function ApiKeysPage() {
             <div>
               <Label className="text-[12px] font-medium mb-2 block" style={{ color: "#a0a0a0" }}>Scopes</Label>
               <div className="space-y-2">
-                {(["read", "write", "admin"] as Scope[]).map(s => (
+                {(["read", "write", "admin", "promote"] as Scope[]).map(s => (
                   <label key={s} className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={selectedScopes.has(s)} onChange={() => toggleScope(s)} className="w-3.5 h-3.5 accent-[#8b5cf6]" />
                     <span className="text-[12px] capitalize" style={{ color: "#c0c0c0" }}>{s}</span>
-                    {s === "admin" && <span className="text-[10px]" style={{ color: "#606060" }}>(implies write)</span>}
+                    {scopeHint[s] && <span className="text-[10px]" style={{ color: "#606060" }}>{scopeHint[s]}</span>}
                   </label>
                 ))}
               </div>
             </div>
+            {selectedScopes.has("promote") && (
+              <div>
+                <Label className="text-[12px] font-medium mb-2 block" style={{ color: "#a0a0a0" }}>Prompts this key can promote</Label>
+                {canRestrict ? (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={restrictToPrompts} onChange={e => setRestrictToPrompts(e.target.checked)} className="w-3.5 h-3.5 accent-[#8b5cf6]" />
+                      <span className="text-[12px]" style={{ color: "#c0c0c0" }}>Restrict to specific prompts</span>
+                    </label>
+                    {restricting && (
+                      <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-1.5" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+                        {prompts.length === 0 && <p className="text-[11px]" style={{ color: "#606060" }}>No prompts yet.</p>}
+                        {prompts.map(p => (
+                          <label key={p.id} className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={allowedPromptIds.has(p.id)} onChange={() => togglePrompt(p.id)} className="w-3.5 h-3.5 accent-[#8b5cf6]" />
+                            <span className="text-[12px] font-mono" style={{ color: "#c0c0c0" }}>{p.slug}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {restricting && allowedPromptIds.size === 0 && (
+                      <p className="text-[11px]" style={{ color: "#cc4b4b" }}>Select at least one prompt.</p>
+                    )}
+                    {!restrictToPrompts && (
+                      <p className="text-[11px]" style={{ color: "#606060" }}>Without a restriction this key can promote every prompt in your organisation.</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px]" style={{ color: "#606060" }}>
+                    This key can promote every prompt in your organisation. To limit it to specific prompts, remove the write and admin scopes.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowGenModal(false)} className="h-8 text-[12px]" style={{ borderColor: "rgba(255,255,255,0.06)", color: "#c0c0e0" }}>Cancel</Button>
-            <Button onClick={handleGenerate} disabled={generating || !keyName} className="h-8 text-[12px] text-white" style={{ background: "#8b5cf6" }}>
+            <Button onClick={handleGenerate} disabled={generating || !keyName || (restricting && allowedPromptIds.size === 0)} className="h-8 text-[12px] text-white" style={{ background: "#8b5cf6" }}>
               {generating ? "Generating…" : "Generate"}
             </Button>
           </DialogFooter>

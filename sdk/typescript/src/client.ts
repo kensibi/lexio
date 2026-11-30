@@ -1,6 +1,7 @@
 import { PromptCache } from './cache.js';
 import {
   LexioAuthenticationError,
+  LexioConflictError,
   LexioEntitlementError,
   LexioNetworkError,
   LexioPromptNotFoundError,
@@ -16,8 +17,12 @@ import type {
   LexioClientOptions,
   ListPromptsOptions,
   PaginatedList,
+  PromoteOptions,
+  PromotionEvent,
+  PromotionResult,
   PromptMetadata,
   PromptResult,
+  RollbackOptions,
   RunTestsConfig,
   TestRunResult,
   WaitForResultOptions,
@@ -58,8 +63,9 @@ export class LexioClient {
     path: string,
     body?: unknown,
     params?: Record<string, string>,
+    extraHeaders?: Record<string, string>,
   ): Promise<T> {
-    const requestKey = `${method}:${path}:${JSON.stringify(body)}:${JSON.stringify(params)}`;
+    const requestKey = `${method}:${path}:${JSON.stringify(body)}:${JSON.stringify(params)}:${JSON.stringify(extraHeaders)}`;
     const pending = this.pendingRequests.get(requestKey);
     if (pending) return pending;
 
@@ -82,6 +88,7 @@ export class LexioClient {
             'x-api-key': this.apiKey,
             'Content-Type': 'application/json',
             'X-Lexio-SDK-Version': '1.1.0',
+            ...extraHeaders,
           },
           body: body !== undefined ? JSON.stringify(body) : undefined,
           signal: controller.signal,
@@ -103,6 +110,10 @@ export class LexioClient {
       if (res.status === 403) {
         const data = await res.json().catch(() => ({}));
         throw new LexioEntitlementError(data.error ?? 'Forbidden');
+      }
+      if (res.status === 409) {
+        const data = await res.json().catch(() => ({}));
+        throw new LexioConflictError(data.error ?? 'conflict', data.current_version ?? undefined);
       }
       if (res.status === 404) throw new LexioPromptNotFoundError(path);
       if (res.status === 429) {
@@ -413,4 +424,109 @@ export class LexioClient {
   async getQuotaStatus(): Promise<EntitlementStatus> {
     return this.checkEntitlement(true);
   }
+
+  // ── Promotion (needs an API key with the `promote` scope) ───────────────
+
+  /**
+   * Make `options.version` the live version of a prompt.
+   *
+   * Safe to retry: an idempotency key is generated per call (or pass your own) and reused
+   * by the SDK's own retries, so a repeated call never promotes twice. Pass
+   * `expectCurrentVersion` from your pipeline to refuse the change if someone else
+   * changed what is live in the meantime (throws LexioConflictError).
+   */
+  async promote(slug: string, options: PromoteOptions): Promise<PromotionResult> {
+    const body: Record<string, unknown> = { version_number: options.version, dry_run: options.dryRun ?? false };
+    if (options.expectCurrentVersion !== undefined) body.expected_current_version = options.expectCurrentVersion;
+    const raw = await this.request<RawPromotion>(
+      'POST', `/sdk/prompts/${encodeURIComponent(slug)}/promote`, body, undefined,
+      { 'Idempotency-Key': options.idempotencyKey ?? newIdempotencyKey() },
+    );
+    return toPromotionResult(raw);
+  }
+
+  /**
+   * Go back to the previous live version (or `options.toVersion`). Throws LexioConflictError
+   * with code `no_rollback_target` when there is nothing to roll back to automatically.
+   */
+  async rollback(slug: string, options: RollbackOptions = {}): Promise<PromotionResult> {
+    const body: Record<string, unknown> = { dry_run: options.dryRun ?? false };
+    if (options.toVersion !== undefined) body.to_version = options.toVersion;
+    if (options.expectCurrentVersion !== undefined) body.expected_current_version = options.expectCurrentVersion;
+    const raw = await this.request<RawPromotion>(
+      'POST', `/sdk/prompts/${encodeURIComponent(slug)}/rollback`, body, undefined,
+      { 'Idempotency-Key': options.idempotencyKey ?? newIdempotencyKey() },
+    );
+    return toPromotionResult(raw);
+  }
+
+  /** Who changed what is live, newest first. */
+  async listPromotions(slug: string, options: { limit?: number } = {}): Promise<PromotionEvent[]> {
+    const params: Record<string, string> = {};
+    if (options.limit !== undefined) params.limit = String(options.limit);
+    const raw = await this.request<{ data: RawPromotionEvent[] }>(
+      'GET', `/sdk/prompts/${encodeURIComponent(slug)}/promotions`, undefined, params,
+    );
+    return (raw.data ?? []).map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      fromVersion: e.from_version_number ?? null,
+      toVersion: e.to_version_number,
+      actorType: e.actor_type,
+      actorId: e.actor_id ?? null,
+      apiKeyId: e.api_key_id ?? null,
+      requestId: e.request_id ?? null,
+      createdAt: e.created_at,
+    }));
+  }
+}
+
+// ── Promotion helpers ──────────────────────────────────────────────────────
+
+interface RawVersionRef { id: string; version_number: number }
+
+interface RawPromotion {
+  prompt_id: string;
+  slug: string;
+  action: 'promote' | 'rollback';
+  changed: boolean;
+  already_live: boolean;
+  dry_run: boolean;
+  from: RawVersionRef | null;
+  to: RawVersionRef;
+  event_id: string | null;
+  request_id: string | null;
+}
+
+interface RawPromotionEvent {
+  id: string;
+  kind: 'promote' | 'rollback';
+  from_version_number: number | null;
+  to_version_number: number;
+  actor_type: 'user' | 'api_key';
+  actor_id: string | null;
+  api_key_id: string | null;
+  request_id: string | null;
+  created_at: string;
+}
+
+function toPromotionResult(raw: RawPromotion): PromotionResult {
+  return {
+    promptId: raw.prompt_id,
+    slug: raw.slug,
+    action: raw.action,
+    changed: raw.changed,
+    alreadyLive: raw.already_live,
+    dryRun: raw.dry_run,
+    from: raw.from ? { id: raw.from.id, versionNumber: raw.from.version_number } : null,
+    to: { id: raw.to.id, versionNumber: raw.to.version_number },
+    eventId: raw.event_id ?? null,
+    requestId: raw.request_id ?? null,
+  };
+}
+
+function newIdempotencyKey(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
 }

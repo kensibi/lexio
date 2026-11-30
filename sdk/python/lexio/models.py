@@ -104,3 +104,38 @@ class PaginatedList:
     total: int
     page: int
     page_size: int
+
+
+@dataclass
+class VersionRef:
+    id: str
+    version_number: int
+
+
+@dataclass
+class PromotionResult:
+    """Outcome of promote() / rollback()."""
+
+    prompt_id: str
+    slug: str
+    action: str  # "promote" | "rollback"
+    changed: bool  # False for a dry run or when the version was already live
+    already_live: bool
+    dry_run: bool
+    from_version: VersionRef | None  # what was live before (None for a first promotion)
+    to_version: VersionRef
+    event_id: str | None
+    request_id: str | None  # use with GET /sdk/trace/{request_id}
+
+
+@dataclass
+class PromotionEvent:
+    id: str
+    kind: str  # "promote" | "rollback"
+    from_version: int | None
+    to_version: int
+    actor_type: str  # "user" | "api_key"
+    actor_id: str | None
+    api_key_id: str | None
+    request_id: str | None
+    created_at: str

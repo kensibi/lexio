@@ -7,8 +7,12 @@ from typing import Any
 
 import click
 
-from .client import LexioClient
-from .models import RunTestsConfig, PromptEntry
+from .client import DEFAULT_BASE_URL, LexioClient
+from .errors import LexioConflictError, LexioError
+from .models import PromotionResult, RunTestsConfig, PromptEntry
+
+# Exit codes: 0 ok / no-op, 1 failure, 2 usage error, 3 conflict (stale --expect, nothing to roll back to).
+EXIT_CONFLICT = 3
 
 CREDS_DIR = Path.home() / ".lexio"
 CREDS_FILE = CREDS_DIR / "credentials"
@@ -36,7 +40,8 @@ def _client() -> LexioClient:
     if not key:
         click.echo("No API key found. Run: lexio login", err=True)
         sys.exit(2)
-    return LexioClient(api_key=key)
+    # LEXIO_BASE_URL: self-hosted or test deployments; defaults to https://api.lexio.studio.
+    return LexioClient(api_key=key, base_url=os.environ.get("LEXIO_BASE_URL") or DEFAULT_BASE_URL)
 
 
 def _print_table(rows: list[list[str]]) -> None:
@@ -245,6 +250,76 @@ def list_comparisons(prompt_slug: str | None, limit: int, json_output: bool) -> 
         click.echo(json.dumps(result, indent=2))
         return
     click.echo(json.dumps(result, indent=2))
+
+
+def _print_promotion(r: PromotionResult) -> None:
+    frm = f"v{r.from_version.version_number}" if r.from_version else "none"
+    to = f"v{r.to_version.version_number}"
+    verb = "roll back" if r.action == "rollback" else "promote"
+    if r.dry_run:
+        click.echo(
+            f"Dry run: {r.slug} {to} is already live; nothing would change"
+            if r.already_live
+            else f"Dry run: would {verb} {r.slug}: {frm} -> {to}"
+        )
+    elif r.already_live:
+        click.echo(f"{r.slug} {to} is already live; nothing changed")
+    else:
+        click.echo(f"{'Rolled back' if r.action == 'rollback' else 'Promoted'} {r.slug}: {frm} -> {to}")
+    if r.request_id:
+        click.echo(f"request: {r.request_id}")
+
+
+def _run_promotion(call: Any, json_output: bool) -> None:
+    try:
+        result = call(_client())
+    except LexioConflictError as e:
+        click.echo(f"Error: {e}", err=True)
+        sys.exit(EXIT_CONFLICT)
+    except LexioError as e:
+        click.echo(f"Error: {e}", err=True)
+        sys.exit(1)
+    if json_output:
+        from dataclasses import asdict
+
+        click.echo(json.dumps(asdict(result), indent=2))
+    else:
+        _print_promotion(result)
+
+
+@cli.command()
+@click.argument("slug")
+@click.option("--version", "version", type=click.IntRange(min=1), required=True, help="Version number to make live.")
+@click.option("--expect", "expect", type=click.IntRange(min=1), default=None,
+              help="Only act if this version is live now (exit 3 otherwise).")
+@click.option("--dry-run", is_flag=True, help="Show what would change without changing it.")
+@click.option("--idempotency-key", default=None, help="Retries with the same key replay the first result.")
+@click.option("--json", "json_output", is_flag=True)
+def promote(slug: str, version: int, expect: int | None, dry_run: bool, idempotency_key: str | None, json_output: bool) -> None:
+    """Make a version live (the API key needs the promote scope)."""
+    _run_promotion(
+        lambda c: c.promote(slug, version=version, expect_current_version=expect, dry_run=dry_run,
+                            idempotency_key=idempotency_key),
+        json_output,
+    )
+
+
+@cli.command()
+@click.argument("slug")
+@click.option("--to", "to_version", type=click.IntRange(min=1), default=None,
+              help="Version to go back to (default: the version live before the last promotion).")
+@click.option("--expect", "expect", type=click.IntRange(min=1), default=None,
+              help="Only act if this version is live now (exit 3 otherwise).")
+@click.option("--dry-run", is_flag=True, help="Show what would change without changing it.")
+@click.option("--idempotency-key", default=None, help="Retries with the same key replay the first result.")
+@click.option("--json", "json_output", is_flag=True)
+def rollback(slug: str, to_version: int | None, expect: int | None, dry_run: bool, idempotency_key: str | None, json_output: bool) -> None:
+    """Go back to the previous live version."""
+    _run_promotion(
+        lambda c: c.rollback(slug, to_version=to_version, expect_current_version=expect, dry_run=dry_run,
+                             idempotency_key=idempotency_key),
+        json_output,
+    )
 
 
 def main() -> None:

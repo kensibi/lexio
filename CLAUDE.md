@@ -92,7 +92,7 @@ Two auth paths share `get_any_context` dependency:
 - **User (JWT)**: Supabase session token → `verify_jwt()` → `UserContext{user_id, org_id, role, jwt_token}`
 - **API key**: `x-api-key: lx_...` header → SHA-256 hash lookup in `private.api_keys` → `ApiKeyContext{org_id, api_key_id, scopes}`
 
-`get_user_context` requires JWT only. `require_role("admin")` enforces minimum rank (`owner > admin > member > viewer`). API key routes must explicitly check `"write" in ctx.scopes` for mutating operations.
+`get_user_context` requires JWT only. `require_role("admin")` enforces minimum rank (`owner > admin > member > viewer`). API key routes must explicitly check `"write" in ctx.scopes` for mutating operations. Promoting and rolling back need the separate `promote` scope (neither `write` nor `admin` implies it); a key may carry `allowed_prompt_ids` to limit it to specific prompts, and a prompt outside the org or the allowlist is a 404 (`services/promotion.py`). A restricted key is refused (403) on org-wide routes via the `get_unrestricted_context` dependency (use it, not `get_any_context`, for any new SDK route that exposes data beyond a single prompt it was allowed to read).
 
 Two Supabase client helpers in `auth/dependencies.py`:
 - `_service_client()` — service role, bypasses RLS. Used in all backend reads/writes.
@@ -117,7 +117,7 @@ run_comparison job     →  invoke models in loop, write comparison_results
 score_outputs job      →  LLM-as-judge via Vercel AI Gateway, update composite_score
 ```
 
-`score_outputs` only runs when the comparison was created with `eval_criteria`; the SDKs expose that as the optional `eval_criteria` / `evalCriteria` argument. A `deliver_webhook` job exists in the allowlist but nothing enqueues it yet (webhooks are never delivered; see `docs/known-limitations.md`).
+`score_outputs` only runs when the comparison was created with `eval_criteria`; the SDKs expose that as the optional `eval_criteria` / `evalCriteria` argument. `deliver_webhook` is enqueued by promotions and rollbacks (event `prompt.stable.updated`): signed with a timestamp, SSRF-guarded (`services/url_guard.py`), no redirects, retried by the queue consumer.
 
 Delivery is at-least-once, so jobs must be idempotent (`run_comparison` claims the comparison with a conditional `pending → running` update, resumes on redelivery, and reconciles unique-constraint conflicts). The judge uses the `GROQ_*` settings on purpose: `GROQ_BASE_URL=https://ai-gateway.vercel.sh`, `GROQ_JUDGE_MODEL=mistral/mistral-nemo`, `GROQ_API_KEY` = an AI Gateway key with a monthly spend cap.
 
@@ -140,7 +140,7 @@ All application tables are in the `private` schema. Read-only RLS-scoped views a
 - Every object must come from a migration. `public.promote_prompt_version_atomic` existed in production without one, which is how it escaped review.
 - Re-verify with the queries in `docs/operations.md` ("Checking client access to the private schema") after any change to grants. Do not use `information_schema.role_table_grants` for this: it only shows grants visible to the connecting role and reported "no grants" for access that existed. Use `has_table_privilege` / `has_function_privilege`.
 
-Key tables: `organisations`, `users`, `api_keys` (also holds BYOK provider-key pointers, rows named `__byok__<provider>`), `prompts`, `prompt_versions`, `comparisons`, `comparison_results`, `token_usage`, `model_configurations`, `prompt_suggestions`, `test_runs`, `webhooks`, `sdk_invocations`, `api_request_log` (one row per request/job keyed by `request_id`, 30-day retention; `GET /sdk/trace/{request_id}`), and two audit tables: `audit_log` (written by `api.*` functions) and `audit_events` (written by `record_audit_event` in the backend; the Audit Log page merges both). Full list and views: `docs/architecture.md`.
+Key tables: `organisations`, `users`, `api_keys` (also holds BYOK provider-key pointers, rows named `__byok__<provider>`), `prompts`, `prompt_versions`, `comparisons`, `comparison_results`, `token_usage`, `model_configurations`, `prompt_suggestions`, `test_runs`, `webhooks`, `sdk_invocations`, `api_request_log` (one row per request/job keyed by `request_id`, 30-day retention; `GET /sdk/trace/{request_id}`), `promotion_events` (immutable promote/rollback history), `idempotency_keys` (24 h `Idempotency-Key` replay store), and two audit tables: `audit_log` (written by `api.*` functions) and `audit_events` (written by `record_audit_event` in the backend; the Audit Log page merges both). Full list and views: `docs/architecture.md`.
 
 ### SDK endpoints
 
@@ -155,8 +155,11 @@ All SDK routes live under `/sdk/` prefix:
 | `listComparisons()` | `GET /sdk/comparisons` |
 | `getQuotaStatus()` | `GET /sdk/quotas` |
 | `runTests()` | `POST /sdk/tests` (known issue: results are not returned correctly) |
+| `promote(slug, { version, expectCurrentVersion?, dryRun?, idempotencyKey? })` / `promote(slug, *, version, expect_current_version, dry_run, idempotency_key)` | `POST /sdk/prompts/{id or slug}/promote` (needs the `promote` scope; also `lexio promote`) |
+| `rollback(slug, { toVersion?, ... })` / `rollback(slug, *, to_version, ...)` | `POST /sdk/prompts/{id or slug}/rollback` |
+| `listPromotions(slug)` / `list_promotions(slug)` | `GET /sdk/prompts/{id or slug}/promotions` |
 
-The SDKs do not wrap the prompt management endpoints (`POST/PATCH/DELETE /sdk/prompts…`); those are REST-only.
+The SDKs do not wrap the prompt create/edit/delete endpoints (`POST/PATCH/DELETE /sdk/prompts…`); those are REST-only. CI usage of promote/rollback: `docs/ci-promotion.md`.
 
 Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch returns `{ prompt_id, slug, version_id, version_number, label, template, variable_schema }`.
 
@@ -191,7 +194,7 @@ Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`
 - SDKs published at 1.1.0: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI, released by `sdk-publish.yml` (steps in `docs/operations.md`). npm trusted publishing still has to be configured for the next release, and the npm package has no provenance because the repo is private
 - Backend test coverage ~67% (target 80%); backend tests are not run in CI
 - The Playwright smoke test (`frontend/e2e/lexio-smoke.spec.ts`) is run by hand; there is no Playwright config, and the PR workflow's E2E step runs `npx playwright test` from the repo root
-- Webhooks are never delivered, product emails are produced only by the daily health check, and the SDK `runTests` flow is broken: full list in `docs/known-limitations.md`
+- Webhooks fire only for promotions/rollbacks, product emails are produced only by the daily health check, and the SDK `runTests` flow is broken: full list in `docs/known-limitations.md`
 
 ## Documentation
 
