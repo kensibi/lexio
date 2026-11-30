@@ -117,3 +117,56 @@ export interface ListPromptsOptions {
   page?: number;
   pageSize?: number;
 }
+
+// ── Promotion ──────────────────────────────────────────────────────────────
+
+export interface VersionRef {
+  id: string;
+  versionNumber: number;
+}
+
+export interface PromotionResult {
+  promptId: string;
+  slug: string;
+  action: 'promote' | 'rollback';
+  /** false for a dry run or when the version was already live. */
+  changed: boolean;
+  alreadyLive: boolean;
+  dryRun: boolean;
+  /** The version that was live before (null for a first promotion). */
+  from: VersionRef | null;
+  to: VersionRef;
+  eventId: string | null;
+  /** Use it with GET /sdk/trace/{requestId} to see everything this call did. */
+  requestId: string | null;
+}
+
+export interface PromoteOptions {
+  /** Version number to make live. */
+  version: number;
+  /** Only act if this version is live right now; otherwise LexioConflictError. */
+  expectCurrentVersion?: number;
+  dryRun?: boolean;
+  /** Retries with the same key replay the first result. A key is generated when omitted. */
+  idempotencyKey?: string;
+}
+
+export interface RollbackOptions {
+  /** Version number to go back to. Default: the version that was live before the last promotion. */
+  toVersion?: number;
+  expectCurrentVersion?: number;
+  dryRun?: boolean;
+  idempotencyKey?: string;
+}
+
+export interface PromotionEvent {
+  id: string;
+  kind: 'promote' | 'rollback';
+  fromVersion: number | null;
+  toVersion: number;
+  actorType: 'user' | 'api_key';
+  actorId: string | null;
+  apiKeyId: string | null;
+  requestId: string | null;
+  createdAt: string;
+}

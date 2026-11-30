@@ -3,6 +3,12 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { LexioClient } from './client.js';
+import { LexioConflictError } from './errors.js';
+import type { PromotionResult } from './types.js';
+
+// Exit codes: 0 ok / no-op, 1 failure, 2 usage error, 3 conflict (stale --expect, nothing to roll back to).
+const EXIT_USAGE = 2;
+const EXIT_CONFLICT = 3;
 
 const CREDS_DIR = join(homedir(), '.lexio');
 const CREDS_FILE = join(CREDS_DIR, 'credentials');
@@ -29,7 +35,8 @@ function client(): LexioClient {
     console.error('No API key found. Run: lexio login');
     process.exit(2);
   }
-  return new LexioClient({ apiKey: key });
+  // LEXIO_BASE_URL: self-hosted or test deployments; defaults to https://api.lexio.studio.
+  return new LexioClient({ apiKey: key, baseUrl: process.env.LEXIO_BASE_URL || undefined });
 }
 
 function printTable(rows: string[][]): void {
@@ -223,6 +230,84 @@ async function cmdGetResult(args: string[]): Promise<void> {
   printTable(rows);
 }
 
+function usageError(message: string): never {
+  console.error(message);
+  process.exit(EXIT_USAGE);
+}
+
+function parseIntFlag(flag: string, value: string | undefined): number {
+  const n = Number(value);
+  if (value === undefined || !Number.isInteger(n) || n < 1) usageError(`${flag} needs a positive whole number`);
+  return n;
+}
+
+function printPromotion(r: PromotionResult): void {
+  const from = r.from ? `v${r.from.versionNumber}` : 'none';
+  const to = `v${r.to.versionNumber}`;
+  const verb = r.action === 'rollback' ? 'roll back' : 'promote';
+  if (r.dryRun) {
+    console.log(r.alreadyLive
+      ? `Dry run: ${r.slug} ${to} is already live; nothing would change`
+      : `Dry run: would ${verb} ${r.slug}: ${from} -> ${to}`);
+  } else if (r.alreadyLive) {
+    console.log(`${r.slug} ${to} is already live; nothing changed`);
+  } else {
+    console.log(`${r.action === 'rollback' ? 'Rolled back' : 'Promoted'} ${r.slug}: ${from} -> ${to}`);
+  }
+  if (r.requestId) console.log(`request: ${r.requestId}`);
+}
+
+async function cmdPromote(args: string[]): Promise<void> {
+  const slug = args.shift();
+  const usage = 'Usage: lexio promote <slug> --version N [--expect M] [--dry-run] [--idempotency-key K] [--json]';
+  if (!slug || slug.startsWith('--')) usageError(usage);
+
+  let version: number | undefined;
+  let expect: number | undefined;
+  let dryRun = false;
+  let idempotencyKey: string | undefined;
+  let jsonOutput = false;
+
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--version') version = parseIntFlag('--version', args[++i]);
+    else if (args[i] === '--expect') expect = parseIntFlag('--expect', args[++i]);
+    else if (args[i] === '--dry-run') dryRun = true;
+    else if (args[i] === '--idempotency-key') idempotencyKey = args[++i];
+    else if (args[i] === '--json') jsonOutput = true;
+    else usageError(`Unknown option ${args[i]}\n${usage}`);
+  }
+  if (version === undefined) usageError(`--version is required\n${usage}`);
+
+  const result = await client().promote(slug, { version, expectCurrentVersion: expect, dryRun, idempotencyKey });
+  if (jsonOutput) console.log(JSON.stringify(result, null, 2));
+  else printPromotion(result);
+}
+
+async function cmdRollback(args: string[]): Promise<void> {
+  const slug = args.shift();
+  const usage = 'Usage: lexio rollback <slug> [--to N] [--expect M] [--dry-run] [--idempotency-key K] [--json]';
+  if (!slug || slug.startsWith('--')) usageError(usage);
+
+  let toVersion: number | undefined;
+  let expect: number | undefined;
+  let dryRun = false;
+  let idempotencyKey: string | undefined;
+  let jsonOutput = false;
+
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--to') toVersion = parseIntFlag('--to', args[++i]);
+    else if (args[i] === '--expect') expect = parseIntFlag('--expect', args[++i]);
+    else if (args[i] === '--dry-run') dryRun = true;
+    else if (args[i] === '--idempotency-key') idempotencyKey = args[++i];
+    else if (args[i] === '--json') jsonOutput = true;
+    else usageError(`Unknown option ${args[i]}\n${usage}`);
+  }
+
+  const result = await client().rollback(slug, { toVersion, expectCurrentVersion: expect, dryRun, idempotencyKey });
+  if (jsonOutput) console.log(JSON.stringify(result, null, 2));
+  else printPromotion(result);
+}
+
 async function main(): Promise<void> {
   const [, , cmd, ...rest] = process.argv;
 
@@ -234,6 +319,8 @@ async function main(): Promise<void> {
       case 'list-prompts': await cmdListPrompts(rest); break;
       case 'run-tests': await cmdRunTests(rest); break;
       case 'get-result': await cmdGetResult(rest); break;
+      case 'promote': await cmdPromote(rest); break;
+      case 'rollback': await cmdRollback(rest); break;
       default:
         console.log(`Lexio CLI
 
@@ -244,13 +331,16 @@ Commands:
   list-prompts              List available prompts
   run-tests                 Run prompts against models
   get-result <runId>        Fetch result of an async run
+  promote <slug>            Make a version live (key needs the promote scope)
+  rollback <slug>           Go back to the previous live version
 
+Exit codes: 0 ok, 1 error, 2 usage, 3 conflict (stale --expect / nothing to roll back to).
 Run lexio <command> --help for flags.`);
         if (cmd) process.exit(1);
     }
   } catch (err) {
     console.error((err as Error).message);
-    process.exit(1);
+    process.exit(err instanceof LexioConflictError ? EXIT_CONFLICT : 1);
   }
 }
 

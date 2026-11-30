@@ -60,3 +60,18 @@ export class LexioEntitlementError extends LexioError {
     this.name = 'LexioEntitlementError';
   }
 }
+
+/** 409: the request was understood but conflicts with the current state
+ *  (`stale_expected_version`: someone else changed what is live; `no_rollback_target`). */
+export class LexioConflictError extends LexioError {
+  constructor(
+    public readonly code: string,
+    public readonly currentVersion?: number,
+  ) {
+    super(
+      currentVersion !== undefined ? `${code} (live version is ${currentVersion})` : code,
+      409,
+    );
+    this.name = 'LexioConflictError';
+  }
+}
