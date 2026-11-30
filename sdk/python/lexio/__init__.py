@@ -11,8 +11,12 @@ from .models import (
     EvalCriterion,
     PromptMetadata,
     PaginatedList,
+    VersionRef,
+    PromotionResult,
+    PromotionEvent,
 )
 from .errors import (
+    LexioConflictError,
     LexioError,
     LexioAuthenticationError,
     LexioRateLimitError,
@@ -37,6 +41,10 @@ __all__ = [
     "EvalCriterion",
     "PromptMetadata",
     "PaginatedList",
+    "VersionRef",
+    "PromotionResult",
+    "PromotionEvent",
+    "LexioConflictError",
     "LexioError",
     "LexioAuthenticationError",
     "LexioRateLimitError",
