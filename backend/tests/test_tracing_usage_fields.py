@@ -311,6 +311,34 @@ async def test_a_lookup_slower_than_half_a_second_still_attributes_the_burst(moc
     assert all(s.org_id == "org-a" for s in last_states(recorded, 4))
 
 
+async def test_a_revoked_key_is_not_attributed_from_the_cache(mocker, recorded):
+    """Revoking a key must stop attribution at once, not after the 120 s cache period."""
+    from app.middleware.rate_limit import mark_key_revoked
+
+    mocker.patch("app.middleware.rate_limit.resolve_api_key",
+                 new=AsyncMock(return_value=ApiKeyContext(org_id="org-a", api_key_id="key-1", scopes=["read"])))
+    mocker.patch("app.middleware.rate_limit.get_service_client", return_value=MagicMock())
+    app = limited_app(limit=1)
+    await hammer(app, REAL_KEY, 3)  # verified and cached
+    assert last_states(recorded, 1)[0].org_id == "org-a"
+    await mark_key_revoked(app, "key-1")
+    async with client_for(app) as c:
+        r = await c.get("/ping", headers={"x-api-key": REAL_KEY})
+    assert r.status_code == 429
+    state = last_states(recorded, 1)[0]
+    assert state.org_id is None and state.api_key_id is None
+
+
+async def test_mark_key_revoked_never_raises_without_redis():
+    from app.middleware.rate_limit import mark_key_revoked
+
+    app = FastAPI()
+    await mark_key_revoked(app, "key-1")  # no app.state.redis
+    app.state.redis = AsyncMock()
+    app.state.redis.set.side_effect = ConnectionError("down")
+    await mark_key_revoked(app, "key-1")
+
+
 async def test_429s_after_the_cached_outcome_expires_are_attributed_again(mocker, recorded):
     verify = mocker.patch("app.middleware.rate_limit.resolve_api_key",
                           new=AsyncMock(return_value=ApiKeyContext(org_id="org-a", api_key_id="key-1", scopes=["read"])))

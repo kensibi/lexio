@@ -21,6 +21,29 @@ LOCK_WAIT_STEP_S = 0.05    # rejected requests that lose the race wait up to ~2 
 LOCK_WAIT_STEPS = 40       # a lookup slower than that leaves that burst's rows unattributed (an undercount)
 
 
+def _environment(app) -> str:
+    settings = getattr(app.state, "settings", None)
+    return settings.ENVIRONMENT if settings else "development"
+
+
+def _revoked_marker(environment: str, api_key_id: str) -> str:
+    return f"lx:{environment}:keyrevoked:{api_key_id}"
+
+
+async def mark_key_revoked(app, api_key_id: str) -> None:
+    """Called when a key is revoked: stop attributing 429s to it from the cache straight away.
+
+    The attribution cache is keyed by the credential's hash, which a revoke does not have, so a marker
+    keyed by key id (outliving the cache entry) is checked on every cached read. Never raises.
+    """
+    try:
+        redis = getattr(app.state, "redis", None)
+        if redis is not None:
+            await redis.set(_revoked_marker(_environment(app), str(api_key_id)), "1", ex=ATTRIBUTION_TTL_S + 60)
+    except Exception as exc:  # noqa: BLE001 - revocation itself must never fail because of this
+        logger.debug("could not mark key revoked: %r", exc)
+
+
 def _resolve_route(request: Request) -> None:
     """Record which route a rejected request was aimed at.
 
@@ -139,6 +162,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                             break
             if outcome and outcome != NOT_VERIFIABLE and "|" in outcome:
                 org_id, key_id = outcome.split("|", 1)
+                if await redis.exists(_revoked_marker(environment, key_id)):
+                    return  # revoked since it was verified: no longer attributable
                 set_actor(org_id=org_id, actor_type="api_key", actor_id=key_id, api_key_id=key_id)
         except Exception as exc:  # noqa: BLE001 - attribution must never affect the 429
             logger.debug("rate-limit attribution skipped: %r", exc)

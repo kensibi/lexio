@@ -7,10 +7,11 @@ import secrets
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from app.auth.dependencies import _service_client, _user_client, get_user_context, require_role
+from app.middleware.rate_limit import mark_key_revoked
 from app.models.auth import UserContext
 from app.services.audit import record_audit_event
 
@@ -160,6 +161,7 @@ async def generate_api_key(
 @router.delete("/keys/{key_id}")
 async def revoke_key(
     key_id: str,
+    request: Request,
     ctx: Annotated[UserContext, Depends(require_role("owner", "admin"))],
 ):
     db = _service_client()
@@ -183,6 +185,9 @@ async def revoke_key(
             db.rpc("lx_delete_key_hash", {"p_id": vault_id}).execute()
         except Exception:
             pass
+
+    # Stop the rate limiter attributing this key's 429s from its cache (never raises).
+    await mark_key_revoked(request.app, key_id)
 
     record_audit_event(ctx, "api_key.revoke", "api_key", key_id)
     return {"revoked": True}

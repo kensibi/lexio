@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Info, RotateCw } from "lucide-react";
 import { callFunction } from "@/lib/api";
-import type { UsageKeyRow, UsagePromptRow, UsageRange, UsageResponse } from "@/types";
+import { createClient } from "@/lib/supabase";
+import type { UsageRange, UsageResponse } from "@/types";
 import { UsageChart } from "@/components/usage/UsageChart";
 import { FailureBreakdown } from "@/components/usage/FailureBreakdown";
 import { BreakdownTable, type BreakdownRow } from "@/components/usage/BreakdownTable";
@@ -26,10 +27,23 @@ export default function ApiUsagePage() {
   const [data, setData] = useState<UsageResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  // Filter choices come from unfiltered results, so picking one never empties the list.
-  const [keyOptions, setKeyOptions] = useState<UsageKeyRow[]>([]);
-  const [promptOptions, setPromptOptions] = useState<UsagePromptRow[]>([]);
+  // Filter choices are the organisation's full key and prompt lists (not the capped, ranked breakdowns),
+  // so every key and prompt can be selected, including ones with no calls in the period.
+  const [keyOptions, setKeyOptions] = useState<{ id: string; name: string }[]>([]);
+  const [promptOptions, setPromptOptions] = useState<string[]>([]);
   const latest = useRef(0);
+
+  useEffect(() => {
+    const supabase = createClient();
+    void (async () => {
+      const [keys, prompts] = await Promise.all([
+        supabase.schema("api" as never).from("my_api_keys").select("id, name, is_byok").order("name", { ascending: true }),
+        supabase.schema("api" as never).from("my_prompts").select("slug").order("slug", { ascending: true }),
+      ]);
+      setKeyOptions(((keys.data ?? []) as { id: string; name: string; is_byok: boolean }[]).filter((k) => !k.is_byok).map((k) => ({ id: k.id, name: k.name })));
+      setPromptOptions(((prompts.data ?? []) as { slug: string }[]).map((p) => p.slug));
+    })();
+  }, []);
 
   const load = useCallback(async () => {
     const ticket = ++latest.current;
@@ -42,10 +56,6 @@ export default function ApiUsagePage() {
       const res = await callFunction<UsageResponse>(`dashboard/usage?${qs}`, undefined, "GET");
       if (ticket !== latest.current) return; // a newer request superseded this one
       setData(res);
-      if (!keyId && !prompt) {
-        setKeyOptions(res.by_key.filter((k) => k.api_key_id));
-        setPromptOptions(res.by_prompt);
-      }
     } catch (e) {
       if (ticket !== latest.current) return;
       setError(e instanceof Error ? e.message : "Could not load usage");
@@ -97,11 +107,11 @@ export default function ApiUsagePage() {
         </select>
         <select aria-label="API key" className={selectCls} style={{ borderColor: "var(--panel-border)" }} value={keyId} onChange={(e) => setKeyId(e.target.value)}>
           <option value="">All keys</option>
-          {keyOptions.map((k) => <option key={k.api_key_id!} value={k.api_key_id!}>{k.name ?? "Unnamed key"}</option>)}
+          {keyOptions.map((k) => <option key={k.id} value={k.id}>{k.name || "Unnamed key"}</option>)}
         </select>
         <select aria-label="Prompt" className={selectCls} style={{ borderColor: "var(--panel-border)" }} value={prompt} onChange={(e) => setPrompt(e.target.value)}>
           <option value="">All prompts</option>
-          {promptOptions.map((p) => <option key={p.slug} value={p.slug}>{p.slug}</option>)}
+          {promptOptions.map((slug) => <option key={slug} value={slug}>{slug}</option>)}
         </select>
         {hasFilter && (
           <button type="button" onClick={() => { setKeyId(""); setPrompt(""); }} className="text-[13px] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]" style={{ color: "var(--text-soft)" }}>
