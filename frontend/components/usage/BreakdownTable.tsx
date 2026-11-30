@@ -1,4 +1,4 @@
-import { fmtCount, fmtMs, fmtPercent } from "./format";
+import { fmtCount, fmtFailRate, fmtMs } from "./format";
 
 export interface BreakdownRow {
   key: string;
@@ -45,7 +45,7 @@ export function BreakdownTable({ title, nameHeader, rows, showP95, emptyText }: 
                   </td>
                   <td className="py-1.5 pr-3 text-right tabular-nums text-foreground">{fmtCount(r.requests)}</td>
                   <td className="py-1.5 pr-3 text-right tabular-nums text-foreground">{fmtCount(r.failed)}</td>
-                  <td className="py-1.5 text-right tabular-nums text-foreground">{fmtPercent(r.requests ? r.failed / r.requests : null)}</td>
+                  <td className="py-1.5 text-right tabular-nums text-foreground">{fmtFailRate(r.failed, r.requests)}</td>
                   {showP95 && <td className="py-1.5 pl-3 text-right tabular-nums text-foreground">{fmtMs(r.p95 ?? null)}</td>}
                 </tr>
               ))}

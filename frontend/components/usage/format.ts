@@ -19,6 +19,13 @@ export function fmtPercent(rate: number | null): string {
   return `${trim(pct.toFixed(1))}%`;
 }
 
+/** Failure rate for a table cell: never shows "0%" while failures exist. */
+export function fmtFailRate(failed: number, requests: number): string {
+  if (!requests) return "–";
+  if (failed > 0 && failed / requests < 0.001) return "<0.1%";
+  return fmtPercent(failed / requests);
+}
+
 /** Share of `part` in `whole` as a 0..100 number (0 when whole is 0). */
 export function share(part: number, whole: number): number {
   return whole > 0 ? (part / whole) * 100 : 0;
@@ -30,17 +37,17 @@ export function fmtMs(ms: number | null): string {
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
-/** Axis label for a bucket start (an ISO UTC string), shown in the viewer's local time. */
+/** Axis label for a bucket start (an ISO UTC string). Days are UTC days (that is how the database buckets them), so they are formatted in UTC; hours are shown in local time. */
 export function fmtBucket(t: string, bucket: "hour" | "day"): string {
   const d = new Date(t);
-  if (bucket === "day") return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (bucket === "day") return d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 /** Longer label for tooltips and the table view. */
 export function fmtBucketLong(t: string, bucket: "hour" | "day"): string {
   const d = new Date(t);
-  if (bucket === "day") return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  if (bucket === "day") return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
 }
 

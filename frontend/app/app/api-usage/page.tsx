@@ -65,7 +65,7 @@ export default function ApiUsagePage() {
 
   const keyRows: BreakdownRow[] = (data?.by_key ?? []).map((k) => ({
     key: k.api_key_id ?? "none",
-    name: k.name ?? "Deleted key",
+    name: k.api_key_id ? (k.name ?? "Unnamed key") : "Signed-in users (dashboard)",
     detail: k.key_prefix,
     requests: k.requests,
     failed: k.failed,
@@ -97,7 +97,7 @@ export default function ApiUsagePage() {
         </select>
         <select aria-label="API key" className={selectCls} style={{ borderColor: "var(--panel-border)" }} value={keyId} onChange={(e) => setKeyId(e.target.value)}>
           <option value="">All keys</option>
-          {keyOptions.map((k) => <option key={k.api_key_id!} value={k.api_key_id!}>{k.name ?? "Deleted key"}</option>)}
+          {keyOptions.map((k) => <option key={k.api_key_id!} value={k.api_key_id!}>{k.name ?? "Unnamed key"}</option>)}
         </select>
         <select aria-label="Prompt" className={selectCls} style={{ borderColor: "var(--panel-border)" }} value={prompt} onChange={(e) => setPrompt(e.target.value)}>
           <option value="">All prompts</option>
@@ -136,7 +136,7 @@ export default function ApiUsagePage() {
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-[10px] border p-5 lg:col-span-1" style={{ background: "var(--layer-base)", borderColor: "var(--panel-border)" }}>
                     <p className="text-[12px]" style={{ color: "var(--text-soft)" }}>Success rate</p>
-                    <p className="mt-2 text-[48px] font-semibold leading-none text-foreground">{fmtPercent(t.success_rate)}</p>
+                    <p className="mt-2 text-[48px] font-semibold leading-none text-foreground">{fmtPercent(t.requests ? t.succeeded / t.requests : null)}</p>
                     <p className="mt-2 text-[12px]" style={{ color: "var(--text-soft)" }}>{fmtCount(t.succeeded)} of {fmtCount(t.requests)} requests</p>
                   </div>
                   <Stat label="Requests" value={fmtCount(t.requests)} />
@@ -160,7 +160,7 @@ export default function ApiUsagePage() {
 
                 <p className="flex items-start gap-2 text-[12px]" style={{ color: "var(--text-soft)" }}>
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  Only calls made with one of your valid keys are counted. Calls with a wrong, revoked or unknown key can&apos;t be tied to your organisation, so they don&apos;t appear here. Times are shown in your local time zone.
+                  Only calls made with one of your valid keys, or by signed-in users of your organisation, are counted. Calls with a wrong, revoked or unknown key can&apos;t be tied to your organisation, so they don&apos;t appear here. Daily figures are UTC days.
                 </p>
               </>
             )}

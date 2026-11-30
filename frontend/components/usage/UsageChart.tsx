@@ -42,7 +42,7 @@ export function UsageChart({ series, bucket, refreshing }: Props) {
         <div>
           <h2 className="text-[14px] font-semibold text-foreground">Requests over time</h2>
           <p className="mt-0.5 text-[12px]" style={{ color: "var(--text-soft)" }}>
-            {bucket === "hour" ? "Per hour" : "Per day"}, in your local time
+            {bucket === "hour" ? "Per hour, in your local time" : "Per day (UTC days)"}
           </p>
         </div>
         <div className="flex items-center gap-4">

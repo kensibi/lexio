@@ -55,7 +55,7 @@ export function RecentFailures({ rows }: { rows: UsageFailure[] }) {
             </thead>
             <tbody>
               {rows.map((f) => (
-                <tr key={f.request_id} className="border-t" style={{ borderColor: "var(--panel-border)" }}>
+                <tr key={`${f.request_id}-${f.created_at}`} className="border-t" style={{ borderColor: "var(--panel-border)" }}>
                   <td className="whitespace-nowrap py-1.5 pr-3 text-foreground" title={utcTitle(f.created_at)}>{fmtDateTime(f.created_at)}</td>
                   <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-foreground">{f.method} {f.route}</td>
                   <td className="whitespace-nowrap py-1.5 pr-3 text-foreground">
