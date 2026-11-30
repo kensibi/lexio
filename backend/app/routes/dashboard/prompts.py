@@ -144,21 +144,26 @@ async def create_version(
     body: CreateVersionBody,
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
-    db = _user_client(ctx.jwt_token)
+    # Signed-in users have no direct access to `private` tables (migration 20261130120000), so the
+    # prechecks read through the service client with an explicit organisation filter. The version
+    # itself is still created by the user-path RPC, which checks the organisation again.
+    reader = _service_client()
     prompt_check = (
-        db.schema("private")
+        reader.schema("private")
         .from_("prompts")
         .select("id")
         .eq("id", prompt_id)
         .eq("organisation_id", ctx.org_id)
+        .is_("deleted_at", "null")
         .maybe_single()
         .execute()
     )
-    if not prompt_check.data:
+    if not prompt_check or not prompt_check.data:
         raise HTTPException(status_code=404, detail="Prompt not found")
 
+    db = _user_client(ctx.jwt_token)
     version_count = (
-        db.schema("private")
+        reader.schema("private")
         .from_("prompt_versions")
         .select("id", count="exact")
         .eq("prompt_id", prompt_id)
