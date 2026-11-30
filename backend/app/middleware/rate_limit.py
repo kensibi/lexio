@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 ATTRIBUTION_TTL_S = 120
 LOCK_TTL_S = 10            # a crashed verifier never blocks attribution for longer than this
-LOCK_WAIT_STEP_S = 0.05    # rejected requests that lose the race wait up to ~0.5 s for the result
-LOCK_WAIT_STEPS = 10
+LOCK_WAIT_STEP_S = 0.05    # rejected requests that lose the race wait up to ~2 s for the result;
+LOCK_WAIT_STEPS = 40       # a lookup slower than that leaves that burst's rows unattributed (an undercount)
 
 
 def _resolve_route(request: Request) -> None:

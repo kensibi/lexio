@@ -294,6 +294,23 @@ async def test_a_burst_of_429s_is_attributed_while_the_first_lookup_is_still_run
     assert verify.await_count == 1
 
 
+async def test_a_lookup_slower_than_half_a_second_still_attributes_the_burst(mocker, recorded):
+    import asyncio
+
+    async def slow_verify(*_a, **_k):
+        await asyncio.sleep(0.8)  # a slow Supabase or Vault round trip
+        return ApiKeyContext(org_id="org-a", api_key_id="key-1", scopes=["read"])
+
+    mocker.patch("app.middleware.rate_limit.resolve_api_key", new=AsyncMock(side_effect=slow_verify))
+    mocker.patch("app.middleware.rate_limit.get_service_client", return_value=MagicMock())
+    app = limited_app(limit=1)
+    async with client_for(app) as c:
+        await c.get("/ping", headers={"x-api-key": REAL_KEY})
+        results = await asyncio.gather(*[c.get("/ping", headers={"x-api-key": REAL_KEY}) for _ in range(4)])
+    assert all(r.status_code == 429 for r in results)
+    assert all(s.org_id == "org-a" for s in last_states(recorded, 4))
+
+
 async def test_429s_after_the_cached_outcome_expires_are_attributed_again(mocker, recorded):
     verify = mocker.patch("app.middleware.rate_limit.resolve_api_key",
                           new=AsyncMock(return_value=ApiKeyContext(org_id="org-a", api_key_id="key-1", scopes=["read"])))
