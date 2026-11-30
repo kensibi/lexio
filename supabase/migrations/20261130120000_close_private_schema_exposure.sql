@@ -27,9 +27,9 @@
 -- backend reading prompts, because only the owner can read the Vault); trigger helpers such as
 -- private.handle_new_auth_user (cannot be called directly, and a mistake there would break sign-up).
 --
--- Ordering: this timestamp sorts before 20261130110000_promotions.sql (the promote/rollback PR). The
--- deploy pipeline refuses a migration older than the newest one already applied, so this change must
--- be merged BEFORE that PR.
+-- Ordering: this timestamp sorts after 20261130110000_promotions.sql (the promote/rollback change,
+-- already deployed). The deploy pipeline refuses a migration older than the newest one already
+-- applied, so a migration must always carry a timestamp later than everything on main.
 
 -- 1. Objects that already exist -------------------------------------------------------------------
 REVOKE ALL ON ALL TABLES    IN SCHEMA private FROM PUBLIC, anon, authenticated;
