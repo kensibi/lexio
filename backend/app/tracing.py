@@ -21,6 +21,9 @@ class TraceState:
     request_id: str
     method: str = ""
     route: str = ""
+    # Route template resolved by code that answers before routing (the rate limiter's 429);
+    # used only when the router never matched the request.
+    route_hint: str | None = None
     status: int | None = None
     latency_ms: int | None = None
     org_id: str | None = None
@@ -85,6 +88,12 @@ def set_error_code(code: str) -> None:
 
 # ----------------------------------------------------------------------------- usage fields
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-_]{0,63}$")
+
+
+def set_route_hint(template: str | None) -> None:
+    state = current_trace()
+    if state is not None and template:
+        state.route_hint = template
 
 
 def set_prompt(slug: str | None) -> None:

@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import re
 import time
 
 from fastapi import Request
@@ -9,11 +10,45 @@ from starlette.responses import JSONResponse
 from app.auth.api_key import resolve_api_key
 from app.config import get_settings
 from app.db.client import get_service_client
-from app.tracing import set_actor
+from app.tracing import set_actor, set_route_hint
 
 logger = logging.getLogger(__name__)
 
 ATTRIBUTION_TTL_S = 120
+
+
+def _resolve_route(request: Request) -> None:
+    """Record which route a rejected request was aimed at.
+
+    A 429 returns before routing, so ``scope["route"]`` is empty and the request log would say
+    ``unmatched`` (and the usage page's ``/sdk/`` filter would drop it). Match the path against the app's
+    routes here, only on the rejection path. Never raises; no match leaves the route unmatched.
+    """
+    try:
+        for pattern, template in _route_patterns(request.app):
+            if pattern.fullmatch(request.url.path):
+                set_route_hint(template)
+                return
+    except Exception:  # noqa: BLE001 - labelling must never change the 429
+        pass
+
+
+def _route_patterns(app) -> list[tuple[re.Pattern, str]]:
+    """Path templates of every documented route, most specific first, compiled once per app.
+
+    Built from the OpenAPI schema (public API, already holds each route's full template including
+    include_router prefixes) rather than FastAPI's router internals.
+    """
+    cached = getattr(app.state, "_route_patterns", None)
+    if cached is None:
+        cached = []
+        for template in app.openapi().get("paths", {}):
+            parts = re.split(r"\{[^/}]+\}", template)
+            regex = "[^/]+".join(re.escape(p) for p in parts)
+            cached.append((re.compile(regex), template))
+        cached.sort(key=lambda item: (item[1].count("{"), -len(item[1])))
+        app.state._route_patterns = cached
+    return cached
 NOT_VERIFIABLE = "-"
 
 
@@ -50,6 +85,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 count, _ = await pipe.execute()
 
             if count > self.limit:
+                _resolve_route(request)
                 await self._attribute_if_verified(request, redis, environment, rate_key, count)
                 return JSONResponse(
                     status_code=429,

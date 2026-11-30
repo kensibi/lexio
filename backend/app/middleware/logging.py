@@ -103,6 +103,8 @@ class TracingMiddleware:
     def _finish(scope: Scope, state, started: float) -> None:
         state.latency_ms = int((time.monotonic() - started) * 1000)
         state.route = _route_template(scope)
+        if state.route == UNMATCHED and state.route_hint:
+            state.route = state.route_hint
         log = {
             "request_id": state.request_id,
             "method": state.method,

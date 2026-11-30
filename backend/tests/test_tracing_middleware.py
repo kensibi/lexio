@@ -228,6 +228,33 @@ async def test_rate_limited_response_is_recorded(recorded):
     assert recorded.await_args.args[0].status == 429
 
 
+async def test_rate_limited_sdk_request_keeps_its_route_template(recorded):
+    """A 429 short-circuits before routing; it must still be logged under its route
+    template (not 'unmatched') or the usage page's /sdk/% filter drops it."""
+    from fastapi import APIRouter
+
+    app = FastAPI()
+    sdk = APIRouter(prefix="/sdk")
+
+    @sdk.get("/prompts/{prompt_id}")
+    async def prompt(prompt_id: str):
+        return {"ok": True}
+
+    app.include_router(sdk)
+    app.state.redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    app.add_middleware(RateLimitMiddleware, limit=1)
+    app.add_middleware(TracingMiddleware)
+    h = {"authorization": "Bearer t"}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        assert (await c.get("/sdk/prompts/abc123", headers=h)).status_code == 200
+        r = await c.get("/sdk/prompts/abc123", headers=h)
+        r404 = await c.get("/nope/xyz", headers=h)
+    assert r.status_code == 429
+    assert recorded.await_args_list[1].args[0].route == "/sdk/prompts/{prompt_id}"  # template, never the raw path
+    assert recorded.await_args_list[2].args[0].route == "unmatched"  # no route matches: stays unmatched
+    assert r404.status_code in (404, 429)
+
+
 def test_main_app_registers_tracing_outermost():
     from app.main import app
 
