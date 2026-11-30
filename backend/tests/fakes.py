@@ -23,6 +23,7 @@ class FakeDb:
     def __init__(self, tables: dict[str, list[dict]] | None = None):
         self.tables: dict[str, list[dict]] = {k: list(v) for k, v in (tables or {}).items()}
         self.inserts: list[tuple[str, dict]] = []
+        self.updates: list[tuple[str, dict]] = []
         self.upserts: list[tuple[str, dict, dict]] = []
         self.rpc_calls: list[tuple[str, dict]] = []
         self.rpc_result: Any = None
@@ -76,7 +77,13 @@ class FakeDb:
 
     def insert(self, record):
         self.inserts.append((self.table, record))
+        self.tables.setdefault(self.table, []).append({"created_at": datetime.now(timezone.utc).isoformat(), **record})
         self.pending = ("insert", record)
+        return self
+
+    def update(self, values):
+        self.updates.append((self.table, values))
+        self.pending = ("update", values)
         return self
 
     def upsert(self, record, **kwargs):
@@ -119,6 +126,10 @@ class FakeDb:
         if self.pending is not None:
             kind, record = self.pending
             self.pending = None
+            if kind == "update":
+                for row in self.tables.get(self.table, []):
+                    if self._matches(row):
+                        row.update(record)
             return SimpleNamespace(data=[record])
         rows = [dict(r) for r in self.tables.get(self.table, []) if self._matches(r)]
         if self.order_by:

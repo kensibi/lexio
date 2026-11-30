@@ -4,12 +4,14 @@ from __future__ import annotations
 import secrets
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth.dependencies import _service_client, get_user_context, require_role
 from app.models.auth import UserContext
 from app.services.audit import record_audit_event
+from app.services.url_guard import UnsafeUrl, assert_public_https_url
 
 router = APIRouter()
 
@@ -40,6 +42,11 @@ async def create_webhook(
     body: WebhookCreateBody,
     ctx: Annotated[UserContext, Depends(require_role("admin"))],
 ):
+    try:
+        await anyio.to_thread.run_sync(assert_public_https_url, body.url)
+    except UnsafeUrl as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid webhook URL: {exc}")
+
     db = _service_client()
     signing_secret = secrets.token_hex(32)
     result = (
