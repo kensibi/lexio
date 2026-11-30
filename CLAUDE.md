@@ -92,7 +92,7 @@ Two auth paths share `get_any_context` dependency:
 - **User (JWT)**: Supabase session token → `verify_jwt()` → `UserContext{user_id, org_id, role, jwt_token}`
 - **API key**: `x-api-key: lx_...` header → SHA-256 hash lookup in `private.api_keys` → `ApiKeyContext{org_id, api_key_id, scopes}`
 
-`get_user_context` requires JWT only. `require_role("admin")` enforces minimum rank (`owner > admin > member > viewer`). API key routes must explicitly check `"write" in ctx.scopes` for mutating operations. Promoting and rolling back need the separate `promote` scope (neither `write` nor `admin` implies it); a key may carry `allowed_prompt_ids` to limit it to specific prompts, and a prompt outside the org or the allowlist is a 404 (`services/promotion.py`).
+`get_user_context` requires JWT only. `require_role("admin")` enforces minimum rank (`owner > admin > member > viewer`). API key routes must explicitly check `"write" in ctx.scopes` for mutating operations. Promoting and rolling back need the separate `promote` scope (neither `write` nor `admin` implies it); a key may carry `allowed_prompt_ids` to limit it to specific prompts, and a prompt outside the org or the allowlist is a 404 (`services/promotion.py`). A restricted key is refused (403) on org-wide routes via the `get_unrestricted_context` dependency (use it, not `get_any_context`, for any new SDK route that exposes data beyond a single prompt it was allowed to read).
 
 Two Supabase client helpers in `auth/dependencies.py`:
 - `_service_client()` — service role, bypasses RLS. Used in all backend reads/writes.

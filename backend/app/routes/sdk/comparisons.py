@@ -7,7 +7,7 @@ from app.queue import enqueue
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.auth.dependencies import _service_client, get_any_context
+from app.auth.dependencies import _service_client, get_unrestricted_context
 from app.config import get_settings
 from app.models.auth import ApiKeyContext, UserContext
 
@@ -26,7 +26,7 @@ class CreateComparisonBody(BaseModel):
 @router.post("/comparisons")
 async def create_comparison(
     body: CreateComparisonBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     if not body.prompt_version_id and not body.raw_prompt_text:
         raise HTTPException(status_code=400, detail="prompt_version_id or raw_prompt_text is required")
@@ -68,7 +68,7 @@ async def create_comparison(
 
 @router.get("/comparisons")
 async def list_comparisons(
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
     status: str | None = Query(default=None),
     prompt_slug: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
@@ -119,7 +119,7 @@ async def list_comparisons(
 @router.get("/comparisons/{comparison_id}")
 async def get_comparison(
     comparison_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     org_id = ctx.org_id
     db = _service_client()
@@ -156,7 +156,7 @@ async def get_comparison(
 @router.get("/comparisons/{comparison_id}/result")
 async def get_comparison_result(
     comparison_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     org_id = ctx.org_id
     db = _service_client()

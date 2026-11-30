@@ -52,6 +52,16 @@ BEGIN
   ASSERT n = 2, 'no event for a no-op';
   RAISE NOTICE 'ok: already live is idempotent';
 
+  -- 3b. A retry of a promotion that already happened carries the old expectation (v1) while v2
+  -- is now live. The wanted state holds, so it must be a no-op, not a conflict (CI would go red
+  -- after a promotion that actually succeeded).
+  r := private.promote_version_for_org(org_a, p_a, v2, 'api_key', 'key-1', NULL, 'req-3b', 1, false);
+  ASSERT NOT (r->>'changed')::boolean AND (r->>'already_live')::boolean,
+    'a retried promotion with a now-stale expectation must report already_live, not conflict';
+  SELECT count(*) INTO n FROM private.promotion_events WHERE prompt_id = p_a;
+  ASSERT n = 2, 'the retry wrote no event';
+  RAISE NOTICE 'ok: retry after success is a no-op';
+
   -- ------------------------------------------------ 4. stale expected version
   BEGIN
     PERFORM private.promote_version_for_org(org_a, p_a, v3, 'api_key', 'key-1', NULL, 'req-4', 1, false);

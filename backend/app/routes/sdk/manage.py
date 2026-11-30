@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.auth.dependencies import _service_client, _user_client, get_any_context
+from app.auth.dependencies import _service_client, _user_client, get_unrestricted_context
 from app.models.auth import ApiKeyContext, UserContext
 from app.services.audit import record_audit_event
 
@@ -44,7 +44,7 @@ class UpdateVersionBody(BaseModel):
 @router.post("/prompts", status_code=201)
 async def sdk_create_prompt(
     body: CreatePromptBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_write(ctx)
     db = _service_client()
@@ -75,7 +75,7 @@ async def sdk_create_prompt(
 async def sdk_update_prompt(
     prompt_id: str,
     body: UpdatePromptBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_write(ctx)
     db = _service_client()
@@ -104,7 +104,7 @@ async def sdk_update_prompt(
 @router.delete("/prompts/{prompt_id}")
 async def sdk_delete_prompt(
     prompt_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_write(ctx)
     db = _service_client()
@@ -123,7 +123,7 @@ async def sdk_delete_prompt(
 @router.get("/prompts/{prompt_id}/versions")
 async def sdk_list_versions(
     prompt_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     db = _service_client()
     check = (
@@ -148,7 +148,7 @@ async def sdk_list_versions(
 async def sdk_create_version(
     prompt_id: str,
     body: CreateVersionBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_write(ctx)
     db = _service_client()
@@ -199,7 +199,7 @@ async def sdk_update_version(
     prompt_id: str,
     version_id: str,
     body: UpdateVersionBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_write(ctx)
     db = _service_client()
@@ -224,7 +224,7 @@ async def sdk_update_version(
 async def sdk_delete_version(
     prompt_id: str,
     version_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_write(ctx)
     db = _service_client()

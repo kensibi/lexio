@@ -54,7 +54,9 @@ async def _run(
         if not idempotency.valid_key(key):
             raise PromotionError(422, {"error": "invalid_idempotency_key"})
         route = f"{operation}:{prompt_ref}"
-        req_hash = idempotency.request_hash(route, body.model_dump())
+        # expected_current_version is a guard, not part of what the operation is: a CI re-run
+        # recomputes it (it moved because of the first run) and must still replay, not conflict.
+        req_hash = idempotency.request_hash(route, body.model_dump(exclude={"expected_current_version"}))
         hit = await idempotency.lookup(str(ctx.org_id), key, route, req_hash)
         if hit is not None:
             return JSONResponse(hit["response"], status_code=hit["status_code"], headers={"Idempotent-Replayed": "true"})

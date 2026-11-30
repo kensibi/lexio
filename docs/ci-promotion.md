@@ -7,8 +7,9 @@ Make a prompt version live (and roll it back) with one authenticated call, so a 
 Settings → API Keys → Generate. Tick **promote**.
 
 - `promote` is its own scope. `write` and `admin` do **not** imply it, so an existing key keeps doing exactly what it did.
-- A CI key usually needs only `read` + `promote`. Tick *Restrict to specific prompts* to limit it to the prompts that pipeline owns. Such a key can promote only those prompts; any other prompt in your organisation answers `404`, the same as a prompt that does not exist.
-- A restriction is only offered for keys that have `promote` and **no** `write` or `admin` scope (a write-capable key could still edit other prompts, so a restriction would be misleading).
+- A CI key usually needs only `read` + `promote`. Tick *Restrict to specific prompts* to limit it to the prompts that pipeline owns. Such a key can read and promote only those prompts; any other prompt in your organisation answers `404`, the same as a prompt that does not exist.
+- A restricted key is refused (`403`) on everything that exposes organisation-wide data: prompt versions, comparisons and their outputs, test runs, analytics and traces. It can still fetch its own prompts, promote, roll back, read their history and check the quota.
+- A restriction is only offered for keys that have `promote` and **no** `write` or `admin` scope.
 - Keys belong to one organisation. A key can never see or change another organisation's prompts.
 
 Store the key as a CI secret (for example `LEXIO_PROMOTE_KEY`). Users can promote from the dashboard too, but only with the admin or owner role.

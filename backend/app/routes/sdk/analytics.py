@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.auth.dependencies import _service_client, get_any_context
+from app.auth.dependencies import _service_client, get_unrestricted_context
 from app.models.auth import ApiKeyContext, UserContext
 
 router = APIRouter()
@@ -13,7 +13,7 @@ router = APIRouter()
 
 @router.get("/analytics/invocations")
 async def list_invocations(
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     slug: str | None = Query(default=None),

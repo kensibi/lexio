@@ -10,7 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from app.auth.dependencies import _service_client, get_any_context
+from app.auth.dependencies import _service_client, get_unrestricted_context
 from app.config import get_settings
 from app.models.auth import ApiKeyContext, UserContext
 from app.redis_client import quota_exhausted
@@ -132,7 +132,7 @@ async def _enqueue_job(job_name: str, **kwargs) -> None:
 async def run_tests(
     body: RunTestsBody,
     request: Request,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     s = get_settings()
     db = _service_client()
@@ -290,7 +290,7 @@ async def run_tests(
 @router.get("/tests/{run_id}")
 async def get_test_run(
     run_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     db = _service_client()
     org_id = ctx.org_id

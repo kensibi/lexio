@@ -160,6 +160,25 @@ def test_same_idempotency_key_replays_without_promoting_twice(db):
     assert len(db.rpc_calls) == 1
 
 
+def test_a_rerun_with_a_recomputed_expectation_replays_instead_of_conflicting(db):
+    """CI re-runs recompute expected_current_version (it moved because of the first run).
+    The guard is not the identity of the operation, so the same key + same target replays."""
+    as_ctx(CI_KEY)
+    first = post("/sdk/prompts/greet/promote", {"version_number": 2, "expected_current_version": 1}, key="gh-run-1")
+    again = post("/sdk/prompts/greet/promote", {"version_number": 2, "expected_current_version": 2}, key="gh-run-1")
+    assert first.status_code == again.status_code == 200
+    assert again.headers["idempotent-replayed"] == "true"
+    assert again.json() == first.json()
+    assert len(db.rpc_calls) == 1
+
+
+def test_dry_run_and_real_run_with_the_same_key_still_conflict(db):
+    as_ctx(CI_KEY)
+    post("/sdk/prompts/greet/promote", {"version_number": 2, "dry_run": True}, key="k1")
+    r = post("/sdk/prompts/greet/promote", {"version_number": 2}, key="k1")
+    assert r.status_code == 422 and r.json() == {"error": "idempotency_key_reused"}
+
+
 def test_same_key_with_different_body_is_422_and_does_nothing(db):
     as_ctx(CI_KEY)
     post("/sdk/prompts/greet/promote", {"version_number": 2}, key="run-1")

@@ -145,11 +145,6 @@ BEGIN
   SELECT id, version_number INTO v_cur_id, v_cur_num
     FROM private.prompt_versions WHERE prompt_id = p_prompt_id AND is_stable;
 
-  IF p_expected IS NOT NULL AND v_cur_num IS DISTINCT FROM p_expected THEN
-    RAISE EXCEPTION 'stale_expected_version'
-      USING ERRCODE = 'LX409', DETAIL = coalesce(v_cur_num::text, '');
-  END IF;
-
   v_from := CASE WHEN v_cur_id IS NULL THEN NULL
                  ELSE jsonb_build_object('id', v_cur_id, 'version_number', v_cur_num) END;
   v_to   := jsonb_build_object('id', p_target_id, 'version_number', v_to_num);
@@ -157,8 +152,16 @@ BEGIN
     'prompt_id', p_prompt_id, 'action', p_kind, 'from', v_from, 'to', v_to, 'event_id', NULL
   );
 
+  -- Already live: the wanted state holds, whatever the caller expected. Checked BEFORE the
+  -- expectation so a retry of a promotion that already happened (its expectation is now stale
+  -- because the promotion itself moved the live version) is a no-op, not a conflict.
   IF v_cur_id IS NOT DISTINCT FROM p_target_id THEN
     RETURN v_base || jsonb_build_object('changed', false, 'already_live', true, 'dry_run', coalesce(p_dry_run, false));
+  END IF;
+
+  IF p_expected IS NOT NULL AND v_cur_num IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'stale_expected_version'
+      USING ERRCODE = 'LX409', DETAIL = coalesce(v_cur_num::text, '');
   END IF;
 
   IF p_dry_run THEN
