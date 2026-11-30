@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -18,9 +19,53 @@ router = APIRouter()
 SUPPORTED_PROVIDERS = {"anthropic", "openai", "google", "deepseek", "groq"}
 
 
+VALID_SCOPES = frozenset({"read", "write", "admin", "promote"})
+
+
 class GenerateKeyBody(BaseModel):
     name: str
     scopes: list[str]
+    # Optional: restrict a promote-only key to these prompts (see _validated_allowlist).
+    allowed_prompt_ids: list[str] | None = None
+
+
+def _validated_allowlist(db, org_id: str, body: GenerateKeyBody) -> list[str] | None:
+    """Return the de-duplicated allowlist, or None for "whole org".
+
+    The allowlist is enforced on promotion routes only, so it is accepted only on
+    keys whose write-capable powers cannot reach other prompts: it requires the
+    `promote` scope and forbids `write` and `admin`. Every id must be a live
+    prompt of the caller's org.
+    """
+    if body.allowed_prompt_ids is None:
+        return None
+    ids = list(dict.fromkeys(body.allowed_prompt_ids))
+    if not ids:
+        raise HTTPException(status_code=400, detail="allowed_prompt_ids must not be empty")
+    scopes = set(body.scopes)
+    if "promote" not in scopes or scopes & {"write", "admin"}:
+        raise HTTPException(
+            status_code=400,
+            detail="allowed_prompt_ids requires the promote scope and cannot be combined with write or admin",
+        )
+    try:
+        ids = [str(uuid.UUID(i)) for i in ids]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="allowed_prompt_ids must be prompt ids (UUIDs)")
+    found = (
+        db.schema("private")
+        .from_("prompts")
+        .select("id")
+        .eq("organisation_id", org_id)
+        .is_("deleted_at", "null")
+        .in_("id", ids)
+        .execute()
+        .data
+        or []
+    )
+    if {str(r["id"]) for r in found} != set(ids):
+        raise HTTPException(status_code=400, detail="allowed_prompt_ids contains unknown prompts")
+    return ids
 
 
 class ProviderKeyBody(BaseModel):
@@ -40,7 +85,7 @@ async def list_keys(
     result = (
         db.schema("private")
         .from_("api_keys")
-        .select("id, name, key_prefix, scopes, created_at, revoked_at")
+        .select("id, name, key_prefix, scopes, allowed_prompt_ids, created_at, revoked_at")
         .eq("organisation_id", ctx.org_id)
         .is_("revoked_at", "null")
         .is_("byok_provider", "null")
@@ -56,13 +101,17 @@ async def generate_api_key(
 ):
     if not body.name or not body.scopes:
         raise HTTPException(status_code=400, detail="name and scopes are required")
+    unknown_scopes = set(body.scopes) - VALID_SCOPES
+    if unknown_scopes:
+        raise HTTPException(status_code=400, detail=f"unknown scopes: {sorted(unknown_scopes)}")
+
+    db = _service_client()
+    allowed_prompt_ids = _validated_allowlist(db, ctx.org_id, body)
 
     raw_bytes = os.urandom(32)
     raw_key = "lx_live_" + raw_bytes.hex()
     prefix = raw_key[:16] + "_"
     key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
-
-    db = _service_client()
 
     vault_result = db.rpc("lx_store_key_hash", {
         "p_name": f"lx_key_{prefix}",
@@ -89,12 +138,13 @@ async def generate_api_key(
         "key_hash": None,
         "key_vault_id": vault_id,
         "scopes": body.scopes,
+        "allowed_prompt_ids": allowed_prompt_ids,
     }
     insert_result = (
         db.schema("private")
         .from_("api_keys")
         .insert(record)
-        .select("id, name, key_prefix, scopes, created_at")
+        .select("id, name, key_prefix, scopes, allowed_prompt_ids, created_at")
         .execute()
     )
     data = insert_result.data[0] if insert_result.data else None
@@ -102,7 +152,8 @@ async def generate_api_key(
         raise HTTPException(status_code=500, detail="Failed to create API key")
 
     record_audit_event(ctx, "api_key.create", "api_key", data["id"],
-                       after={"name": body.name, "key_prefix": prefix, "scopes": body.scopes})
+                       after={"name": body.name, "key_prefix": prefix, "scopes": body.scopes,
+                              "allowed_prompt_ids": allowed_prompt_ids})
     return {**data, "raw_key": raw_key}
 
 

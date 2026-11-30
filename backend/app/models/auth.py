@@ -12,3 +12,6 @@ class ApiKeyContext(BaseModel):
     org_id: str
     api_key_id: str
     scopes: list[str]
+    # None = the key may act on every prompt in its org; otherwise only on these
+    # prompts. Enforced on promotion routes (see services/promotion.py).
+    prompt_ids: list[str] | None = None
