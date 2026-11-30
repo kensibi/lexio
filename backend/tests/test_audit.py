@@ -65,7 +65,7 @@ def _client():
     ("put", "/dashboard/prompts/p1", {"name": "New"}, "prompt.update", "prompt"),
     ("delete", "/dashboard/prompts/p1", None, "prompt.delete", "prompt"),
     ("post", "/dashboard/prompts/p1/restore", None, "prompt.restore", "prompt"),
-    ("post", "/dashboard/prompts/p1/versions/v1/promote", None, "prompt_version.promote", "prompt_version"),
+    # prompt_version.promote is audited by the shared promotion service; see test_promotion_service.py
 ])
 def test_dashboard_prompt_mutations_record_audit(method, url, body, action, entity_type):
     _override_user()

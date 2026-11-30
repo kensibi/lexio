@@ -115,6 +115,17 @@ def _authorize_read(ctx: Ctx, prompt: dict[str, Any]) -> None:
         raise PromotionError(403, {"error": "insufficient_role"})
 
 
+def check_access(ctx: Ctx, prompt_ref: str) -> dict[str, Any]:
+    """Resolve ``prompt_ref`` inside the caller's org and authorize promotion on it.
+
+    Routes call this before consulting the idempotency store, so a stored response
+    is never replayed to a caller who is not allowed to act on the prompt.
+    """
+    prompt = resolve_prompt(_service_client(), str(ctx.org_id), prompt_ref)
+    authorize(ctx, prompt)
+    return prompt
+
+
 def _actor(ctx: Ctx) -> tuple[str, str, str | None]:
     if isinstance(ctx, ApiKeyContext):
         return "api_key", str(ctx.api_key_id), str(ctx.api_key_id)

@@ -269,6 +269,18 @@ REVOKE ALL ON FUNCTION private.rollback_prompt_for_org(uuid, uuid, integer, text
 GRANT EXECUTE ON FUNCTION private.rollback_prompt_for_org(uuid, uuid, integer, text, text, uuid, text, integer, boolean)
   TO service_role;
 
+-- ── Close the legacy direct path ────────────────────────────────────────────
+-- api.promote_version was callable by every signed-in user straight through the
+-- Data API (no role check, no history, no webhook). The dashboard now promotes
+-- through the backend, which uses the functions above; nothing calls this one.
+DO $$
+BEGIN
+  IF to_regprocedure('api.promote_version(uuid)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION api.promote_version(uuid) FROM PUBLIC, anon, authenticated;
+  END IF;
+END;
+$$;
+
 -- ── Hourly purge of expired idempotency keys ────────────────────────────────
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 

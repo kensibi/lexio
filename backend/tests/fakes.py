@@ -6,6 +6,7 @@ enough to prove tenant filters really filter, which a MagicMock chain cannot.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any
 
@@ -79,7 +80,14 @@ class FakeDb:
         return self
 
     def upsert(self, record, **kwargs):
+        """Honours on_conflict + ignore_duplicates: an existing row with the same
+        conflict columns wins; new rows get a created_at like the real default."""
         self.upserts.append((self.table, record, kwargs))
+        conflict_cols = [c.strip() for c in (kwargs.get("on_conflict") or "").split(",") if c.strip()]
+        rows = self.tables.setdefault(self.table, [])
+        exists = conflict_cols and any(all(r.get(c) == record.get(c) for c in conflict_cols) for r in rows)
+        if not exists:
+            rows.append({"created_at": datetime.now(timezone.utc).isoformat(), **record})
         self.pending = ("upsert", record)
         return self
 

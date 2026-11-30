@@ -187,6 +187,8 @@ BEGIN
   ASSERT NOT has_function_privilege('authenticated', 'private.promote_version_for_org(uuid,uuid,uuid,text,text,uuid,text,int,boolean)', 'EXECUTE'), 'authenticated cannot execute promote';
   ASSERT NOT has_function_privilege('anon', 'private.rollback_prompt_for_org(uuid,uuid,int,text,text,uuid,text,int,boolean)', 'EXECUTE'), 'anon cannot execute rollback';
   ASSERT has_function_privilege('service_role', 'private.promote_version_for_org(uuid,uuid,uuid,text,text,uuid,text,int,boolean)', 'EXECUTE'), 'service_role can execute promote';
+  ASSERT NOT has_function_privilege('authenticated', 'api.promote_version(uuid)', 'EXECUTE'),
+    'the legacy api.promote_version must not be callable by any signed-in user (bypasses role check and history)';
   ASSERT pg_get_functiondef('private.promote_version_for_org(uuid,uuid,uuid,text,text,uuid,text,int,boolean)'::regprocedure) ILIKE '%FOR UPDATE%', 'promote locks the prompt row';
   ASSERT pg_get_functiondef('private.rollback_prompt_for_org(uuid,uuid,int,text,text,uuid,text,int,boolean)'::regprocedure) ILIKE '%FOR UPDATE%', 'rollback locks the prompt row';
   RAISE NOTICE 'ok: privileges and row locks';

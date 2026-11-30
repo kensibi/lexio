@@ -100,21 +100,23 @@ def test_delete_prompt_calls_rpc():
 
 
 # ---------------------------------------------------------------------------
-# test_promote_version_calls_rpc
+# test_promote_version_uses_the_shared_promotion_service
+# (full behaviour: test_promotion_service.py / test_promotion_routes.py)
 # ---------------------------------------------------------------------------
-def test_promote_version_calls_rpc():
+def test_promote_version_uses_the_shared_promotion_service():
+    from unittest.mock import AsyncMock
+
     from app.auth.dependencies import get_user_context
 
-    mock_db = _mock_rpc()
-
     app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
-    with patch("app.routes.dashboard.prompts._user_client", return_value=mock_db):
+    with patch("app.routes.dashboard.prompts.promotion.promote", new=AsyncMock(return_value={})) as promote:
         client = TestClient(app)
         resp = client.post("/dashboard/prompts/prompt-123/versions/ver-456/promote")
 
     app.dependency_overrides.clear()
     assert resp.status_code == 200
-    mock_db.rpc.assert_called_once_with("promote_version", {"p_version_id": "ver-456"})
+    assert resp.json() == {"promoted": True, "prompt_version_id": "ver-456"}
+    promote.assert_awaited_once_with(ADMIN_CTX, "prompt-123", version_id="ver-456")
 
 
 # ---------------------------------------------------------------------------

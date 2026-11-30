@@ -48,7 +48,6 @@ async def test_store_then_lookup_replays(db):
     assert table == "idempotency_keys"
     assert row["org_id"] == ORG and row["key"] == "k1" and row["route"] == ROUTE
     assert kwargs.get("ignore_duplicates") is True  # first writer wins
-    db.tables["idempotency_keys"].append({**row, "created_at": datetime.now(timezone.utc).isoformat()})
     hit = await idempotency.lookup(ORG, "k1", ROUTE, "h")
     assert hit == {"status_code": 200, "response": {"changed": True}}
 
