@@ -4,7 +4,7 @@ Official SDKs for [Lexio](https://lexio.studio), a governed prompt delivery plat
 
 Current version: **1.1.0** for both packages.
 
-With the SDK you can fetch the approved version of a prompt at runtime (with variable interpolation, caching and retries), start multi-model comparisons with optional LLM-as-judge scoring, and check your quota. Creating and editing prompts and versions is done in the dashboard or over the REST API (see the [root README](../README.md#rest-api)); the SDK clients do not wrap those endpoints.
+With the SDK you can fetch the approved version of a prompt at runtime (with variable interpolation, caching and retries), start multi-model comparisons with optional LLM-as-judge scoring, and check your quota. Creating and editing prompts and versions is done in the dashboard or over the REST API (see the [root README](../README.md#rest-api)); the SDK clients do not wrap those endpoints. They do wrap **promote and rollback** (see [Promote and roll back](#promote-and-roll-back)), so a CI/CD pipeline can make a version live.
 
 ---
 
@@ -16,6 +16,7 @@ With the SDK you can fetch the approved version of a prompt at runtime (with var
 - [List prompts](#list-prompts)
 - [Run a comparison](#run-a-comparison)
 - [Test runs (known issue)](#test-runs-known-issue)
+- [Promote and roll back](#promote-and-roll-back)
 - [Quota](#quota)
 - [Command line](#command-line)
 - [Caching, retries and timeouts](#caching-retries-and-timeouts)
@@ -162,6 +163,34 @@ Use `submitComparison` above until this is fixed. Tracked in [`docs/known-limita
 
 ---
 
+## Promote and roll back
+
+Make a version live from a pipeline. The API key needs the **`promote`** scope (Settings → API Keys; it can be limited to specific prompts). Full guide, with a GitHub Actions example and webhooks: [`docs/ci-promotion.md`](../docs/ci-promotion.md).
+
+```ts
+// Make version 7 live, but only if version 6 is live right now (otherwise LexioConflictError).
+const result = await client.promote('greeting', { version: 7, expectCurrentVersion: 6 });
+// { changed, alreadyLive, dryRun, action, from: { versionNumber: 6 }, to: { versionNumber: 7 }, eventId, requestId }
+
+await client.promote('greeting', { version: 7, dryRun: true });   // validate without changing anything
+await client.rollback('greeting');                                  // back to the version live before the last promotion
+await client.rollback('greeting', { toVersion: 5 });                // or a specific one
+const history = await client.listPromotions('greeting', { limit: 20 });
+```
+
+```python
+result = client.promote("greeting", version=7, expect_current_version=6)   # result.to_version.version_number == 7
+client.promote("greeting", version=7, dry_run=True)
+client.rollback("greeting")                                                  # or rollback("greeting", to_version=5)
+history = client.list_promotions("greeting", limit=20)
+```
+
+- **Safe to retry.** Every call carries an `Idempotency-Key` (generated, or pass `idempotencyKey` / `idempotency_key`); the SDK's own retries reuse it, so a repeated call promotes once. Promoting the version that is already live succeeds with `changed: false`.
+- **Guard against races.** `expectCurrentVersion` / `expect_current_version` refuses the change when someone else changed what is live. It throws `LexioConflictError` with `code === 'stale_expected_version'` and `currentVersion`. A rollback with nothing to go back to throws it with `code === 'no_rollback_target'`.
+- Every call returns a `requestId`: `GET /sdk/trace/{requestId}` shows the request and its audit events.
+
+---
+
 ## Quota
 
 ```ts
@@ -188,7 +217,11 @@ lexio list-prompts                            # [--tag support] [--json]
 lexio run-tests ...                           # see the test-run known issue
 lexio get-result <id>
 lexio list-comparisons                        # Python only: [--prompt my-prompt] [--limit 20]
+lexio promote my-prompt --version 7 --expect 6 [--dry-run] [--idempotency-key K] [--json]
+lexio rollback my-prompt [--to 5] [--expect 7] [--dry-run] [--json]
 ```
+
+`promote` and `rollback` exit `0` on success (including "already live"), `1` on error, `2` on a usage error and `3` on a conflict (a stale `--expect`, or nothing to roll back to), so a pipeline can tell the cases apart. `LEXIO_BASE_URL` points the CLI at another deployment.
 
 ---
 
@@ -210,6 +243,7 @@ All errors extend `LexioError`.
 | `LexioQuotaExceededError` | 402: monthly quota used up |
 | `LexioEntitlementError` | 403: the key lacks a required scope or the plan does not allow it |
 | `LexioPromptNotFoundError` | 404: unknown slug, tag, version or run |
+| `LexioConflictError` | 409: `stale_expected_version` (with `currentVersion`) or `no_rollback_target`; never retried |
 | `LexioRateLimitError` | 429, after retries are exhausted |
 | `LexioVariableInterpolationError` | a `{{variable}}` has no value |
 | `LexioNetworkError` | timeout, transport failure or any other non-2xx response |

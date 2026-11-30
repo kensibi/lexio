@@ -122,7 +122,7 @@ Both packages also ship a `lexio` command-line tool (`login`, `status`, `get-pro
 
 **Base URL:** `https://api.lexio.studio` · **Auth:** `x-api-key: lx_live_...` on SDK routes (dashboard routes use a Supabase session JWT).
 
-API keys carry scopes: `read`, `write`, and `admin` (implies write). Mutating endpoints reject read-only keys with 403.
+API keys carry scopes: `read`, `write`, `admin` (implies write) and `promote` (change which version is live; not implied by any other scope, and optionally limited to specific prompts). Mutating endpoints reject keys without the needed scope with 403.
 
 ### Prompts and versions (`/sdk`)
 
@@ -134,6 +134,12 @@ API keys carry scopes: `read`, `write`, and `admin` (implies write). Mutating en
 | `PATCH` / `DELETE` | `/sdk/prompts/{id}` | Update metadata / soft-delete. |
 | `GET` / `POST` | `/sdk/prompts/{id}/versions` | List / create a version (Vault-encrypted). |
 | `PATCH` / `DELETE` | `/sdk/prompts/{id}/versions/{vid}` | Update label / delete a version. |
+| `POST` | `/sdk/prompts/{id or slug}/promote` | Make a version live (`promote` scope). Body: `version_number` or `version_id`, optional `expected_current_version`, `dry_run`; header `Idempotency-Key`. 409 if the live version is not the expected one. |
+| `POST` | `/sdk/prompts/{id or slug}/rollback` | Go back to the previously live version, or `to_version` (`promote` scope). Same guards as promote. |
+| `GET` | `/sdk/prompts/{id or slug}/promotions` | History of promotions and rollbacks, newest first. |
+| `GET` | `/sdk/trace/{request_id}` | The request, the jobs it queued and its audit events (30 days). |
+
+Promotion is built for CI/CD: see [`docs/ci-promotion.md`](docs/ci-promotion.md).
 
 ### Comparisons, tests, quota, analytics (`/sdk`)
 

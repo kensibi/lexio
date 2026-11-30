@@ -101,6 +101,23 @@ async with AsyncLexioClient() as client:
     result = await client.wait_for_result(resp.comparison_id)
 ```
 
+## Promote and roll back
+
+Make a version live from a pipeline. The API key needs the **`promote`** scope (it can be limited to specific prompts). Guide with a GitHub Actions example and webhooks: [`docs/ci-promotion.md`](../../docs/ci-promotion.md).
+
+```python
+# Make version 7 live, but only if version 6 is live right now (otherwise LexioConflictError).
+result = client.promote("greeting", version=7, expect_current_version=6)
+result.changed, result.from_version, result.to_version, result.request_id
+
+client.promote("greeting", version=7, dry_run=True)      # validate without changing anything
+client.rollback("greeting")                               # back to the version live before the last promotion
+client.rollback("greeting", to_version=5)                 # or a specific one
+history = client.list_promotions("greeting", limit=20)    # newest first
+```
+
+`AsyncLexioClient` has the same three methods. Every call carries an `Idempotency-Key` (generated, or pass `idempotency_key=`) that the SDK's own retries reuse, so a repeated call promotes once; promoting the version that is already live succeeds with `changed=False`. `LexioConflictError` has `.code` (`stale_expected_version` or `no_rollback_target`) and `.current_version`.
+
 ## Quota
 
 ```python
@@ -120,7 +137,11 @@ lexio list-prompts [--tag support] [--json]
 lexio run-tests --prompt my-prompt --model openai/gpt-oss-20b [--evaluator] [--async --wait]   # see the run_tests known issue above
 lexio get-result <comparison_id>
 lexio list-comparisons [--prompt my-prompt] [--limit 20]
+lexio promote my-prompt --version 7 [--expect 6] [--dry-run] [--idempotency-key K] [--json]
+lexio rollback my-prompt [--to 5] [--expect 7] [--dry-run] [--json]
 ```
+
+`promote` and `rollback` exit `0` on success (including "already live"), `1` on error, `2` on a usage error and `3` on a conflict (a stale `--expect`, or nothing to roll back to). `LEXIO_BASE_URL` points the CLI at another deployment.
 
 ## Errors
 
@@ -132,6 +153,7 @@ All errors derive from `LexioError`:
 | `LexioQuotaExceededError` | 402: monthly quota used up |
 | `LexioEntitlementError` | 403: the key lacks a required scope or the plan does not allow it |
 | `LexioPromptNotFoundError` | 404: unknown slug, label/tag or version |
+| `LexioConflictError` | 409: `stale_expected_version` (with `current_version`) or `no_rollback_target`; never retried |
 | `LexioRateLimitError` | 429: retried automatically with backoff, raised after retries are exhausted |
 | `LexioVariableInterpolationError` | a `{{variable}}` has no value |
 | `LexioNetworkError` | transport failure or other non-2xx response |

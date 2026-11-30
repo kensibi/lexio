@@ -55,6 +55,7 @@ All application tables are in the `private` schema (not exposed through PostgRES
 | Platform | `model_configurations` (see below), `rate_limit_overrides`, `notifications`, `webhooks`, `webhook_deliveries` |
 | Audit | `audit_log` (written by `api.*` functions) and `audit_events` (written by the backend's `record_audit_event`) |
 | Tracing | `api_request_log` (one row per request and per queue job, 30-day retention; see below) |
+| Promotion | `promotion_events` (immutable history of promotions and rollbacks), `idempotency_keys` (24 h replay store for `Idempotency-Key`) |
 
 `api` views: `my_prompts`, `my_prompt_versions`, `my_comparisons`, `my_comparison_results`, `my_api_keys`, `my_organisation`, `my_team_members`, `my_usage_summary`, `my_eval_usage`, `my_audit_log`, `my_audit_events` (owner/admin only; includes `actor_email`), `my_notifications`, `my_webhooks`, `available_models`.
 `api` functions: `create_prompt`, `update_prompt`, `delete_prompt`, `restore_prompt`, `create_prompt_version`, `promote_version`, `revoke_api_key`, `update_member_role`, `remove_member`, `record_feedback`.
@@ -84,7 +85,7 @@ score_outputs job
 
 A database trigger (`comparison_result_notify`) fires on each result insert so the dashboard updates live over Supabase Realtime. `POST /sdk/tests` is the older multi-prompt endpoint: it runs synchronously, or queues when `async` is set or there are more than 4 prompt×model invocations.
 
-The `deliver_webhook` job exists but nothing enqueues it. See [known limitations](known-limitations.md).
+The `deliver_webhook` job is enqueued by promotions and rollbacks (see [Promotion and rollback](#promotion-and-rollback)).
 
 ## Background jobs and schedules
 
@@ -100,6 +101,26 @@ Schedules run in Supabase `pg_cron` (Vercel Hobby only allows daily crons):
 | `lexio-daily-health-check` | 08:00 daily | calls the `health-check` Edge Function, which probes `/health` and three auth-protected endpoints and emails a report (the only producer of `notifications` rows today) |
 
 Internal routes (`/internal/*`) require a bearer token equal to `INTERNAL_JOB_SECRET` (or `CRON_SECRET`), kept in Vercel and mirrored in Vault as `lexio_cron_secret`; the secret rotates automatically every 90 days, checked weekly (see [`../ops/README.md`](../ops/README.md)).
+
+## Promotion and rollback
+
+Making a version live is one operation shared by the SDK routes, the dashboard button (admin role) and, later, MCP: `backend/app/services/promotion.py`.
+
+```
+POST /sdk/prompts/{ref}/promote | rollback          (ref = prompt id or slug)
+  → check_access: resolve the prompt inside the caller's org (else 404), then
+      API key: `promote` scope (else 403) and, if the key has `allowed_prompt_ids`, the prompt must be listed (else 404)
+      user:    role admin or owner (else 403)
+  → Idempotency-Key? replay the stored response (private.idempotency_keys, 24 h; same key + different body = 422)
+  → private.promote_version_for_org / private.rollback_prompt_for_org   (SQL, one transaction)
+      lock the prompt row (FOR UPDATE) → expected_current_version check (409) → no-op if already live
+      → flip prompt_versions.is_stable → insert private.promotion_events
+  → audit event prompt_version.promote|rollback (with request_id)  → enqueue deliver_webhook for subscribed webhooks
+```
+
+Rollback with no target goes to the version that was live before the latest *promotion* of the current one; if the latest event is itself a rollback, or that version is gone, it is `409 no_rollback_target` (never a toggle back). Error codes from the SQL functions are custom SQLSTATEs (`LX404` prompt, `LX405` version, `LX409` stale expectation, `LX410` no rollback target) that the service maps to HTTP. `promotion_events` has no foreign keys to prompts or versions so history survives deletes. The old `api.promote_version` function (callable by any signed-in user through the Data API) is revoked.
+
+Webhooks: event `prompt.stable.updated` with `action` `promote` or `rollback`. `deliver_webhook` signs the body (`HMAC-SHA256` over `"<timestamp>.<body>"`), refuses non-public addresses (`services/url_guard.py`), does not follow redirects, records every attempt in `webhook_deliveries`, and relies on the queue consumer for retries (up to 5 deliveries). Details for integrators: [`ci-promotion.md`](ci-promotion.md).
 
 ## Tracing and request log
 
