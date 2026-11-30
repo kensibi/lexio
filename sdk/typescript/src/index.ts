@@ -15,6 +15,11 @@ export type {
   PromptMetadata,
   PaginatedList,
   ListPromptsOptions,
+  VersionRef,
+  PromotionResult,
+  PromoteOptions,
+  RollbackOptions,
+  PromotionEvent,
 } from './types.js';
 export {
   LexioError,
@@ -25,4 +30,5 @@ export {
   LexioVariableInterpolationError,
   LexioNetworkError,
   LexioEntitlementError,
+  LexioConflictError,
 } from './errors.js';

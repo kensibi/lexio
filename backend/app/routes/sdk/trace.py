@@ -11,7 +11,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.auth.dependencies import ROLE_RANKS, _service_client, get_any_context
+from app.auth.dependencies import ROLE_RANKS, _service_client, get_unrestricted_context
 from app.models.auth import ApiKeyContext, UserContext
 
 router = APIRouter()
@@ -35,7 +35,7 @@ def _require_read(ctx: UserContext | ApiKeyContext) -> None:
 @router.get("/trace/{request_id}")
 async def get_trace(
     request_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
     _require_read(ctx)
     if not _REQUEST_ID_RE.fullmatch(request_id):

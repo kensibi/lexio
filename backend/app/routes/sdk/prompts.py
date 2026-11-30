@@ -54,6 +54,12 @@ async def list_prompts(
     org_id = ctx.org_id
     db = _service_client()
     api_key_id = ctx.api_key_id if isinstance(ctx, ApiKeyContext) else None
+    # None = no restriction. A key limited to specific prompts only sees those.
+    allowed_prompt_ids = (
+        {str(p) for p in ctx.prompt_ids}
+        if isinstance(ctx, ApiKeyContext) and ctx.prompt_ids is not None
+        else None
+    )
 
     if slug is not None:
         # SDK releases send `tag`; treat it as an alias for `label` (label wins).
@@ -82,6 +88,9 @@ async def list_prompts(
             raise HTTPException(status_code=404, detail="Prompt not found")
 
         p = result.data
+        if allowed_prompt_ids is not None and str(p["id"]) not in allowed_prompt_ids:
+            # A key restricted to specific prompts cannot read any other prompt.
+            raise HTTPException(status_code=404, detail="Prompt not found")
         versions = p.get("prompt_versions_with_template", [])
         if not isinstance(versions, list):
             versions = [versions] if versions else []
@@ -123,6 +132,8 @@ async def list_prompts(
     )
     if tag_list:
         query = query.contains("tags", tag_list)
+    if allowed_prompt_ids is not None:
+        query = query.in_("id", sorted(allowed_prompt_ids))
 
     result = query.execute()
     rows = result.data or []

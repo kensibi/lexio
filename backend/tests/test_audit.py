@@ -65,7 +65,7 @@ def _client():
     ("put", "/dashboard/prompts/p1", {"name": "New"}, "prompt.update", "prompt"),
     ("delete", "/dashboard/prompts/p1", None, "prompt.delete", "prompt"),
     ("post", "/dashboard/prompts/p1/restore", None, "prompt.restore", "prompt"),
-    ("post", "/dashboard/prompts/p1/versions/v1/promote", None, "prompt_version.promote", "prompt_version"),
+    # prompt_version.promote is audited by the shared promotion service; see test_promotion_service.py
 ])
 def test_dashboard_prompt_mutations_record_audit(method, url, body, action, entity_type):
     _override_user()
@@ -187,10 +187,12 @@ def test_remove_member_records_audit():
 # ---------------------------------------------------------------------------
 def test_create_webhook_records_audit():
     _override_user()
-    mock_db = _chain([{"id": "w1", "url": "https://x", "events": ["e"], "created_at": "t"}])
+    mock_db = _chain([{"id": "w1", "url": "https://hooks.example.com/x", "events": ["e"], "created_at": "t"}])
+    public = [(2, 1, 6, "", ("93.184.216.34", 443))]  # the URL guard resolves the host; keep the test offline
     with patch("app.routes.dashboard.webhooks._service_client", return_value=mock_db), \
+         patch("app.services.url_guard.socket.getaddrinfo", return_value=public), \
          patch("app.routes.dashboard.webhooks.record_audit_event") as audit:
-        resp = _client().post("/dashboard/webhooks", json={"url": "https://x", "events": ["e"]})
+        resp = _client().post("/dashboard/webhooks", json={"url": "https://hooks.example.com/x", "events": ["e"]})
     assert resp.status_code == 201
     audit.assert_called_once()
     assert audit.call_args.args[1] == "webhook.create"

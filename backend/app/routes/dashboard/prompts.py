@@ -4,11 +4,14 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.auth.dependencies import _service_client, _user_client, get_user_context
+from app.auth.dependencies import _service_client, _user_client, get_user_context, require_role
 from app.models.auth import UserContext
+from app.services import promotion
 from app.services.audit import record_audit_event
+from app.services.promotion import PromotionError
 
 router = APIRouter()
 
@@ -185,10 +188,11 @@ async def create_version(
 async def promote_version(
     prompt_id: str,
     version_id: str,
-    ctx: Annotated[UserContext, Depends(get_user_context)],
+    ctx: Annotated[UserContext, Depends(require_role("admin"))],
 ):
-    db = _user_client(ctx.jwt_token)
-    result = db.schema("api").rpc("promote_version", {"p_version_id": version_id}).execute()
-    record_audit_event(ctx, "prompt_version.promote", "prompt_version", version_id,
-                       after={"prompt_id": prompt_id})
+    # Same function as the SDK/CI route: role check, history, audit and webhooks.
+    try:
+        await promotion.promote(ctx, prompt_id, version_id=version_id)
+    except PromotionError as exc:
+        return JSONResponse(exc.payload, status_code=exc.status_code)
     return {"promoted": True, "prompt_version_id": version_id}

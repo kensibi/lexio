@@ -39,3 +39,17 @@ class LexioNetworkError(LexioError):
 class LexioEntitlementError(LexioError):
     def __init__(self, message: str):
         super().__init__(message, 403)
+
+
+class LexioConflictError(LexioError):
+    """409: understood, but conflicts with the current state.
+
+    ``code`` is ``stale_expected_version`` (someone else changed what is live;
+    ``current_version`` says which version is live now) or ``no_rollback_target``.
+    """
+
+    def __init__(self, code: str, current_version: int | None = None):
+        message = code if current_version is None else f"{code} (live version is {current_version})"
+        super().__init__(message, 409)
+        self.code = code
+        self.current_version = current_version

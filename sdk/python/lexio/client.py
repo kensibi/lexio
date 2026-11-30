@@ -4,13 +4,16 @@ import re
 import time
 import json
 import asyncio
+import uuid
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
 from .cache import PromptCache
 from .errors import (
     LexioAuthenticationError,
+    LexioConflictError,
     LexioEntitlementError,
     LexioNetworkError,
     LexioPromptNotFoundError,
@@ -25,11 +28,14 @@ from .models import (
     EvaluatorScore,
     PaginatedList,
     PromptEntry,
+    PromotionEvent,
+    PromotionResult,
     PromptMetadata,
     PromptResult,
     RunTestsConfig,
     TestResult,
     TestRunResult,
+    VersionRef,
 )
 from .retry import with_retry, async_with_retry
 
@@ -91,6 +97,9 @@ def _raise_for_response(res: httpx.Response, path: str) -> None:
     if res.status_code == 403:
         data = res.json() if res.content else {}
         raise LexioEntitlementError(data.get("error", "Forbidden"))
+    if res.status_code == 409:
+        data = res.json() if res.content else {}
+        raise LexioConflictError(data.get("error", "conflict"), data.get("current_version"))
     if res.status_code == 404:
         raise LexioPromptNotFoundError(path)
     if res.status_code == 429:
@@ -98,6 +107,64 @@ def _raise_for_response(res: httpx.Response, path: str) -> None:
         raise LexioRateLimitError(retry_after_ms)
     if res.is_error:
         raise LexioNetworkError(f"Lexio API error {res.status_code}: {res.text[:500]}")
+
+
+def _version_ref(raw: dict[str, Any]) -> VersionRef:
+    return VersionRef(id=raw["id"], version_number=raw["version_number"])
+
+
+def _parse_promotion(raw: dict[str, Any]) -> PromotionResult:
+    return PromotionResult(
+        prompt_id=raw["prompt_id"],
+        slug=raw["slug"],
+        action=raw["action"],
+        changed=raw["changed"],
+        already_live=raw["already_live"],
+        dry_run=raw["dry_run"],
+        from_version=_version_ref(raw["from"]) if raw.get("from") else None,
+        to_version=_version_ref(raw["to"]),
+        event_id=raw.get("event_id"),
+        request_id=raw.get("request_id"),
+    )
+
+
+def _parse_promotion_event(raw: dict[str, Any]) -> PromotionEvent:
+    return PromotionEvent(
+        id=raw["id"],
+        kind=raw["kind"],
+        from_version=raw.get("from_version_number"),
+        to_version=raw["to_version_number"],
+        actor_type=raw["actor_type"],
+        actor_id=raw.get("actor_id"),
+        api_key_id=raw.get("api_key_id"),
+        request_id=raw.get("request_id"),
+        created_at=raw["created_at"],
+    )
+
+
+def _promotion_path(slug: str, action: str) -> str:
+    return f"/sdk/prompts/{quote(slug, safe='')}/{action}"
+
+
+def _promote_body(version: int, expect_current_version: int | None, dry_run: bool) -> dict[str, Any]:
+    body: dict[str, Any] = {"version_number": version, "dry_run": dry_run}
+    if expect_current_version is not None:
+        body["expected_current_version"] = expect_current_version
+    return body
+
+
+def _rollback_body(to_version: int | None, expect_current_version: int | None, dry_run: bool) -> dict[str, Any]:
+    body: dict[str, Any] = {"dry_run": dry_run}
+    if to_version is not None:
+        body["to_version"] = to_version
+    if expect_current_version is not None:
+        body["expected_current_version"] = expect_current_version
+    return body
+
+
+def _idempotency_headers(key: str | None) -> dict[str, str]:
+    # One key per call, computed before the request so the SDK's own retries reuse it.
+    return {"Idempotency-Key": key or str(uuid.uuid4())}
 
 
 class LexioClient:
@@ -148,11 +215,12 @@ class LexioClient:
         path: str,
         body: dict[str, Any] | None = None,
         params: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> Any:
         def _do() -> Any:
             url = f"{self._base_url}{path}"
             try:
-                res = self._http.request(method, url, json=body, params=params)
+                res = self._http.request(method, url, json=body, params=params, headers=headers)
             except httpx.TimeoutException as e:
                 raise LexioNetworkError(f"Request timed out: {e}") from e
             except httpx.RequestError as e:
@@ -357,6 +425,58 @@ class LexioClient:
     def get_quota_status(self) -> EntitlementStatus:
         return self.check_entitlement(force=True)
 
+    # ── Promotion (needs an API key with the `promote` scope) ────────────────
+
+    def promote(
+        self,
+        slug: str,
+        *,
+        version: int,
+        expect_current_version: int | None = None,
+        dry_run: bool = False,
+        idempotency_key: str | None = None,
+    ) -> PromotionResult:
+        """Make ``version`` the live version of a prompt.
+
+        Safe to retry: an idempotency key is generated per call (or pass your own) and reused by
+        the SDK's own retries, so a repeated call never promotes twice. Pass
+        ``expect_current_version`` from your pipeline to refuse the change if someone else
+        changed what is live in the meantime (raises ``LexioConflictError``).
+        """
+        raw = self._request(
+            "POST", _promotion_path(slug, "promote"),
+            _promote_body(version, expect_current_version, dry_run),
+            headers=_idempotency_headers(idempotency_key),
+        )
+        return _parse_promotion(raw)
+
+    def rollback(
+        self,
+        slug: str,
+        *,
+        to_version: int | None = None,
+        expect_current_version: int | None = None,
+        dry_run: bool = False,
+        idempotency_key: str | None = None,
+    ) -> PromotionResult:
+        """Go back to the previous live version (or ``to_version``).
+
+        Raises ``LexioConflictError`` with code ``no_rollback_target`` when there is nothing to
+        roll back to automatically.
+        """
+        raw = self._request(
+            "POST", _promotion_path(slug, "rollback"),
+            _rollback_body(to_version, expect_current_version, dry_run),
+            headers=_idempotency_headers(idempotency_key),
+        )
+        return _parse_promotion(raw)
+
+    def list_promotions(self, slug: str, *, limit: int | None = None) -> list[PromotionEvent]:
+        """Who changed what is live, newest first."""
+        params = {"limit": str(limit)} if limit is not None else None
+        raw = self._request("GET", _promotion_path(slug, "promotions"), params=params)
+        return [_parse_promotion_event(e) for e in raw.get("data", [])]
+
 
 class AsyncLexioClient:
     """Async Lexio SDK client (asyncio)."""
@@ -407,9 +527,13 @@ class AsyncLexioClient:
         path: str,
         body: dict[str, Any] | None = None,
         params: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> Any:
-        # Deduplication key
-        req_key = f"{method}:{path}:{json.dumps(body, sort_keys=True)}:{json.dumps(params, sort_keys=True)}"
+        # Deduplication key (headers included: two calls that differ only by Idempotency-Key are distinct)
+        req_key = (
+            f"{method}:{path}:{json.dumps(body, sort_keys=True)}:{json.dumps(params, sort_keys=True)}"
+            f":{json.dumps(headers, sort_keys=True)}"
+        )
         
         if req_key in self._pending_requests:
             return await self._pending_requests[req_key]
@@ -420,7 +544,7 @@ class AsyncLexioClient:
         async def _do() -> Any:
             url = f"{self._base_url}{path}"
             try:
-                res = await self._http.request(method, url, json=body, params=params)
+                res = await self._http.request(method, url, json=body, params=params, headers=headers)
             except httpx.TimeoutException as e:
                 raise LexioNetworkError(f"Request timed out: {e}") from e
             except httpx.RequestError as e:
@@ -627,3 +751,45 @@ class AsyncLexioClient:
 
     async def get_quota_status(self) -> EntitlementStatus:
         return await self.check_entitlement(force=True)
+
+    # ── Promotion (needs an API key with the `promote` scope) ────────────────
+
+    async def promote(
+        self,
+        slug: str,
+        *,
+        version: int,
+        expect_current_version: int | None = None,
+        dry_run: bool = False,
+        idempotency_key: str | None = None,
+    ) -> PromotionResult:
+        """Async version of ``LexioClient.promote``."""
+        raw = await self._request(
+            "POST", _promotion_path(slug, "promote"),
+            _promote_body(version, expect_current_version, dry_run),
+            headers=_idempotency_headers(idempotency_key),
+        )
+        return _parse_promotion(raw)
+
+    async def rollback(
+        self,
+        slug: str,
+        *,
+        to_version: int | None = None,
+        expect_current_version: int | None = None,
+        dry_run: bool = False,
+        idempotency_key: str | None = None,
+    ) -> PromotionResult:
+        """Async version of ``LexioClient.rollback``."""
+        raw = await self._request(
+            "POST", _promotion_path(slug, "rollback"),
+            _rollback_body(to_version, expect_current_version, dry_run),
+            headers=_idempotency_headers(idempotency_key),
+        )
+        return _parse_promotion(raw)
+
+    async def list_promotions(self, slug: str, *, limit: int | None = None) -> list[PromotionEvent]:
+        """Async version of ``LexioClient.list_promotions``."""
+        params = {"limit": str(limit)} if limit is not None else None
+        raw = await self._request("GET", _promotion_path(slug, "promotions"), params=params)
+        return [_parse_promotion_event(e) for e in raw.get("data", [])]
