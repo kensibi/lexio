@@ -183,6 +183,18 @@ BEGIN
     VALUES (org_a, user_a, 'one-prompt', 'lx_live_gh78', repeat('d', 64), ARRAY['promote'], ARRAY[p_a]);
   RAISE NOTICE 'ok: promote scope and allowlist constraints';
 
+  -- The dashboard reads keys through api.my_api_keys, so it must expose the allowlist.
+  -- (A local replay of the repo's migrations needs an auth.jwt() stub for this view to exist.)
+  ASSERT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'api' AND table_name = 'my_api_keys' AND column_name = 'allowed_prompt_ids'
+  ), 'api.my_api_keys must expose allowed_prompt_ids';
+  ASSERT (SELECT array_agg(column_name::text ORDER BY ordinal_position) FROM information_schema.columns
+           WHERE table_schema = 'api' AND table_name = 'my_api_keys' AND column_name <> 'allowed_prompt_ids')
+       = ARRAY['id','name','key_prefix','scopes','byok_provider','is_byok','last_used_at','expires_at','revoked_at','created_at'],
+    'the existing view columns must be unchanged';
+  RAISE NOTICE 'ok: api.my_api_keys exposes the allowlist';
+
   -- ------------------------------------------------ 14. privileges and locking
   ASSERT NOT has_function_privilege('authenticated', 'private.promote_version_for_org(uuid,uuid,uuid,text,text,uuid,text,int,boolean)', 'EXECUTE'), 'authenticated cannot execute promote';
   ASSERT NOT has_function_privilege('anon', 'private.rollback_prompt_for_org(uuid,uuid,int,text,text,uuid,text,int,boolean)', 'EXECUTE'), 'anon cannot execute rollback';

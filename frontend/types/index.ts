@@ -107,6 +107,8 @@ export interface ApiKey {
   last_used_at: string | null;
   expires_at: string | null;
   created_at: string;
+  /** Promote-only keys can be limited to these prompts; null/absent = every prompt in the org. */
+  allowed_prompt_ids?: string[] | null;
 }
 
 export interface ModelConfig {

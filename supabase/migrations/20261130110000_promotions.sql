@@ -24,6 +24,26 @@ ALTER TABLE private.api_keys ADD CONSTRAINT api_keys_allowed_prompts_nonempty
 COMMENT ON COLUMN private.api_keys.allowed_prompt_ids IS
   'NULL = the key may act on every prompt in its org; otherwise only on these prompts.';
 
+-- The dashboard lists keys through this view; expose the allowlist (new column last,
+-- everything else unchanged, so existing grants and consumers are untouched).
+CREATE OR REPLACE VIEW api.my_api_keys AS
+SELECT
+  k.id,
+  k.name,
+  k.key_prefix,
+  k.scopes,
+  k.byok_provider,
+  (k.byok_provider IS NOT NULL) AS is_byok,
+  k.last_used_at,
+  k.expires_at,
+  k.revoked_at,
+  k.created_at,
+  k.allowed_prompt_ids
+FROM private.api_keys k
+WHERE k.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::uuid
+  AND k.revoked_at IS NULL
+  AND k.name NOT LIKE '__byok__%';
+
 -- ── Promotion history ───────────────────────────────────────────────────────
 -- No foreign keys to prompts/versions on purpose: history must survive deletes.
 CREATE TABLE private.promotion_events (

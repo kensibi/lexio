@@ -27,7 +27,9 @@ export async function callFunction<T = unknown>(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error((err as { error?: string }).error ?? `${name} failed: ${res.status}`);
+    const { error, detail } = err as { error?: string; detail?: unknown };
+    // FastAPI's HTTPException uses `detail` (a string); the app's own errors use `error`.
+    throw new Error(error ?? (typeof detail === "string" ? detail : `${name} failed: ${res.status}`));
   }
   return res.json() as T;
 }
