@@ -158,6 +158,20 @@ async def test_record_request_is_bounded_when_db_hangs(mocker):
     assert time.monotonic() - started < 1.0
 
 
+async def test_record_request_default_bound_is_about_one_second(mocker):
+    """The default cap on the post-response insert is 1 s (worst case added to a request)."""
+    import time
+
+    client = MagicMock()
+    client.schema.return_value.from_.return_value.insert.return_value.execute.side_effect = (
+        lambda: time.sleep(3)
+    )
+    mocker.patch("app.auth.dependencies._service_client", return_value=client)
+    started = time.monotonic()
+    await request_log.record_request(TraceState(request_id="r", method="GET", route="/x", status=200, latency_ms=1))
+    assert time.monotonic() - started < 1.6
+
+
 async def test_record_request_inserts_expected_columns(mocker):
     client = MagicMock()
     mocker.patch("app.auth.dependencies._service_client", return_value=client)

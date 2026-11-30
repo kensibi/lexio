@@ -1,7 +1,7 @@
 """Persist one row per request/job into private.api_request_log.
 
 Never raises and never blocks the caller for long: the (synchronous) Supabase
-call runs in a worker thread under a 2 s timeout, and every failure is logged
+call runs in a worker thread under a 1 s timeout, and every failure is logged
 and swallowed.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from app.tracing import TraceState
 
 logger = logging.getLogger(__name__)
 
-INSERT_TIMEOUT_S = 2
+INSERT_TIMEOUT_S = 1
 MAX_CONCURRENT_INSERTS = 8
 
 _insert_limiter: anyio.CapacityLimiter | None = None
