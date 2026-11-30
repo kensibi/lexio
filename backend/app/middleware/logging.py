@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 import time
 
@@ -21,6 +22,7 @@ from app.tracing import normalize_request_id, start_trace
 logger = logging.getLogger(__name__)
 
 UNMATCHED = "unmatched"
+_SDK_VERSION_RE = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
 
 
 def _route_template(scope: Scope) -> str:
@@ -55,12 +57,16 @@ class TracingMiddleware:
             return
 
         raw_id = None
+        raw_sdk_version = None
         for name, value in scope.get("headers", []):
             if name == b"x-request-id":
                 raw_id = value.decode("latin-1")
-                break
+            elif name == b"x-lexio-sdk-version":
+                raw_sdk_version = value.decode("latin-1")
         state = start_trace(normalize_request_id(raw_id))
         state.method = scope.get("method", "")
+        if raw_sdk_version is not None and _SDK_VERSION_RE.fullmatch(raw_sdk_version):
+            state.sdk_version = raw_sdk_version
         started = time.monotonic()
         response_started = False
 

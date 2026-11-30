@@ -43,6 +43,8 @@ async def record_request(state: TraceState) -> None:
             "status": state.status,
             "latency_ms": state.latency_ms,
             "error_code": state.error_code,
+            "prompt_slug": state.prompt_slug,
+            "sdk_version": state.sdk_version,
         }
 
         def _insert() -> None:

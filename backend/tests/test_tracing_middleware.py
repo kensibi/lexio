@@ -188,7 +188,7 @@ async def test_record_request_inserts_expected_columns(mocker):
         "request_id": "r1", "org_id": "org-1", "api_key_id": "key-1",
         "key_prefix": "lx_abcdef012345_", "actor_type": "api_key", "actor_id": "key-1",
         "method": "POST", "route": "/sdk/comparisons", "status": 201,
-        "latency_ms": 12, "error_code": None,
+        "latency_ms": 12, "error_code": None, "prompt_slug": None, "sdk_version": None,
     }
 
 

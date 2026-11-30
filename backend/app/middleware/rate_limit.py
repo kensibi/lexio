@@ -1,8 +1,20 @@
+import hashlib
+import logging
 import time
-import json
-from fastapi import Request, Response
+
+from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
+
+from app.auth.api_key import resolve_api_key
+from app.config import get_settings
+from app.db.client import get_service_client
+from app.tracing import set_actor
+
+logger = logging.getLogger(__name__)
+
+ATTRIBUTION_TTL_S = 120
+NOT_VERIFIABLE = "-"
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -20,7 +32,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         try:
-            import hashlib
             rate_key = hashlib.sha256(auth_header.encode()).hexdigest()[:32]
 
             environment = "development"
@@ -39,6 +50,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 count, _ = await pipe.execute()
 
             if count > self.limit:
+                await self._attribute_if_verified(request, redis, environment, rate_key, count)
                 return JSONResponse(
                     status_code=429,
                     content={"error": "Rate limit exceeded"},
@@ -49,3 +61,34 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             pass
 
         return await call_next(request)
+
+    async def _attribute_if_verified(self, request: Request, redis, environment: str, rate_key: str, count: int) -> None:
+        """Tie a rate-limited call to an organisation, but only if its credential is really valid.
+
+        A rejected call is otherwise unattributed (the limiter runs before authentication). Attributing
+        by anything the caller merely *claims*, such as a key prefix that the dashboard displays, would
+        let a stranger pad another organisation's failure numbers. So the key is verified (its hash is
+        checked) once, on the first rejected request in the window, and the outcome, including "could
+        not be verified", is cached for the window: junk credentials cost one lookup each at most, and
+        later rejected calls cost none. Only API keys sent alone in x-api-key qualify. Never raises.
+        """
+        try:
+            raw_key = request.headers.get("x-api-key")
+            if not raw_key or request.headers.get("authorization"):
+                return
+            cache_key = f"lx:{environment}:keyorg:{rate_key}"
+            outcome = await redis.get(cache_key)
+            if outcome is None and count == self.limit + 1:
+                outcome = NOT_VERIFIABLE
+                try:
+                    settings = getattr(request.app.state, "settings", None) or get_settings()
+                    ctx = await resolve_api_key(raw_key, get_service_client(settings))
+                    outcome = f"{ctx.org_id}|{ctx.api_key_id}"
+                except Exception:
+                    pass
+                await redis.set(cache_key, outcome, ex=ATTRIBUTION_TTL_S)
+            if outcome and outcome != NOT_VERIFIABLE and "|" in outcome:
+                org_id, key_id = outcome.split("|", 1)
+                set_actor(org_id=org_id, actor_type="api_key", actor_id=key_id, api_key_id=key_id)
+        except Exception as exc:  # noqa: BLE001 - attribution must never affect the 429
+            logger.debug("rate-limit attribution skipped: %r", exc)

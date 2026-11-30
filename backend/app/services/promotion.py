@@ -25,7 +25,7 @@ from app.auth.dependencies import ROLE_RANKS, _service_client
 from app.models.auth import ApiKeyContext, UserContext
 from app.queue import enqueue
 from app.services.audit import record_audit_event
-from app.tracing import current_request_id
+from app.tracing import current_request_id, set_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +73,9 @@ def resolve_prompt(db, org_id: str, ref: str) -> dict[str, Any]:
     )
     if not rows:
         raise PromotionError(404, {"error": "prompt_not_found"})
+    # Recorded only now, after the prompt is confirmed to be in the caller's org, so usage can be
+    # broken down per prompt and another org's slugs never reach this org's numbers.
+    set_prompt(rows[0].get("slug"))
     return rows[0]
 
 

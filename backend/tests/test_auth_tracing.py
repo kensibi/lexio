@@ -22,7 +22,7 @@ SETTINGS = Settings(
     REDIS_URL="redis://localhost:6379/0",
     ENVIRONMENT="test",
 )
-RAW_KEY = "abcdefghijklmnop_myapikey_extra"
+RAW_KEY = "lx_live_abcdef0123456789_myapikey_extra"  # a Lexio key: only these have a prefix recorded
 
 
 @pytest.fixture(autouse=True)

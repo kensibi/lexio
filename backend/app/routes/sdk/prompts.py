@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from app.auth.dependencies import get_any_context, _service_client
 from app.models.auth import ApiKeyContext, UserContext
+from app.tracing import set_prompt
 
 router = APIRouter()
 
@@ -62,6 +63,7 @@ async def list_prompts(
     )
 
     if slug is not None:
+        set_prompt(slug)  # well-formed slugs only; recorded even if not found, so a 404 counts per prompt
         # SDK releases send `tag`; treat it as an alias for `label` (label wins).
         requested_label = label or tag
         # An explicit version selects by version_number; otherwise default to stable.
