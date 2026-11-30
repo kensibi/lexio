@@ -2,9 +2,33 @@ import hashlib
 from fastapi import HTTPException
 
 from app.models.auth import ApiKeyContext
+from app.tracing import set_actor, set_error_code
 
 
 async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
+    """Resolve an API key and record the caller on the current trace.
+
+    Only the 16-char prefix is ever traced, never the key itself. On failure the
+    trace keeps the prefix (no org is known) and gets error_code=invalid_api_key.
+    """
+    key_prefix = raw_key[:16]
+    set_actor(org_id=None, actor_type=None, actor_id=None, key_prefix=key_prefix)
+    try:
+        ctx = await _resolve_api_key(raw_key, supabase_service)
+    except HTTPException:
+        set_error_code("invalid_api_key")
+        raise
+    set_actor(
+        org_id=ctx.org_id,
+        actor_type="api_key",
+        actor_id=ctx.api_key_id,
+        api_key_id=ctx.api_key_id,
+        key_prefix=key_prefix,
+    )
+    return ctx
+
+
+async def _resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
     hash_hex = hashlib.sha256(raw_key.encode()).hexdigest()
     prefix = raw_key[:16] + "_"
 
