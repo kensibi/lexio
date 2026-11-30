@@ -280,7 +280,11 @@ async def notify_webhooks(org_id: str, prompt: dict[str, Any], result: dict[str,
             "request_id": current_request_id(),
         }
         for hook in hooks:
-            if WEBHOOK_EVENT in (hook.get("events") or []):
+            if WEBHOOK_EVENT not in (hook.get("events") or []):
+                continue
+            try:
                 await enqueue("deliver_webhook", webhook_id=hook["id"], event_type=WEBHOOK_EVENT, payload=payload)
+            except Exception as exc:  # noqa: BLE001 - one subscriber's failure must not skip the others
+                logger.warning("could not queue webhook %s: %r", hook.get("id"), exc)
     except Exception as exc:  # noqa: BLE001 - announcing must never fail a promotion
         logger.warning("webhook notification failed: %r", exc)

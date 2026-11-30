@@ -276,6 +276,21 @@ async def test_notify_webhooks_enqueues_only_subscribed_active_hooks(db, mocker)
     }
 
 
+async def test_one_failed_enqueue_does_not_stop_the_other_subscribers(db, mocker):
+    """Each webhook is announced independently: a failure for one must not skip the rest."""
+    enqueue = mocker.patch(
+        "app.services.promotion.enqueue",
+        new=AsyncMock(side_effect=[RuntimeError("queue rejected the first"), None, None]),
+    )
+    db.tables["webhooks"] = [
+        {"id": f"h{i}", "organisation_id": ORG_A, "is_active": True, "events": ["prompt.stable.updated"]}
+        for i in (1, 2, 3)
+    ]
+    out = await promotion.promote(key_ctx(), "greet", version_number=2)
+    assert out["changed"] is True
+    assert [c.kwargs["webhook_id"] for c in enqueue.await_args_list] == ["h1", "h2", "h3"]
+
+
 async def test_notify_webhooks_swallows_database_errors(mocker):
     mocker.patch("app.services.promotion._service_client", side_effect=RuntimeError("db down"))
     enqueue = mocker.patch("app.services.promotion.enqueue", new=AsyncMock())
