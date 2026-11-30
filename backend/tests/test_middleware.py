@@ -8,7 +8,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from app.middleware.rate_limit import RateLimitMiddleware
-from app.middleware.logging import RequestLoggingMiddleware
+from app.middleware.logging import TracingMiddleware
 
 
 def _make_app_with_rate_limit(redis_instance=None, limit=60):
@@ -82,9 +82,10 @@ def test_rate_limit_fails_open_on_redis_errors():
     assert client.get("/ping", headers={"authorization": "Bearer t"}).status_code == 200
 
 
-def test_logging_middleware_sets_request_id():
+def test_logging_middleware_sets_request_id(mocker):
+    mocker.patch("app.services.request_log.record_request", new=AsyncMock())
     app = FastAPI()
-    app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(TracingMiddleware)
 
     @app.get("/log-test")
     async def log_test():

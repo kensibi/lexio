@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.redis_client import get_redis_client
 from app.db.worker import init_worker_pool, close_worker_pool
-from app.middleware.logging import RequestLoggingMiddleware
+from app.middleware.logging import TracingMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.routes.health import router as health_router
 from app.routes.sdk import router as sdk_router
@@ -39,10 +39,12 @@ app.add_middleware(
         "http://127.0.0.1:3000",
     ],
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "x-api-key", "x-org-id", "x-lexio-sdk-version"],
+    allow_headers=["Authorization", "Content-Type", "x-api-key", "x-org-id", "x-lexio-sdk-version", "x-request-id"],
+    expose_headers=["X-Request-ID"],
 )
-app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(RateLimitMiddleware)
+# Added last = outermost, so it sees every response (429s and unhandled 500s included).
+app.add_middleware(TracingMiddleware)
 
 app.include_router(health_router)
 app.include_router(sdk_router)
