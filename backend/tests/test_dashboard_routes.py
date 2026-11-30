@@ -186,6 +186,27 @@ def test_revoke_key_calls_rpc():
     assert audit.call_args.args[1] == "api_key.revoke"
 
 
+def test_revoke_key_stops_rate_limit_attribution_immediately():
+    from unittest.mock import AsyncMock
+
+    from app.auth.dependencies import get_user_context
+
+    user_db = _mock_rpc()
+    service_db = _mock_supabase_chain({"key_vault_id": "vault-1"})
+
+    app.dependency_overrides[get_user_context] = lambda: ADMIN_CTX
+    with patch("app.routes.dashboard.keys._user_client", return_value=user_db), \
+         patch("app.routes.dashboard.keys._service_client", return_value=service_db), \
+         patch("app.routes.dashboard.keys.record_audit_event"), \
+         patch("app.routes.dashboard.keys.mark_key_revoked", new=AsyncMock()) as mark:
+        resp = TestClient(app).delete("/dashboard/keys/key-abc")
+
+    app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    mark.assert_awaited_once()
+    assert mark.await_args.args[1] == "key-abc"
+
+
 def test_revoke_key_failure_returns_error_and_no_audit():
     from app.auth.dependencies import get_user_context
 

@@ -2,17 +2,18 @@ import hashlib
 from fastapi import HTTPException
 
 from app.models.auth import ApiKeyContext
-from app.tracing import set_actor, set_error_code
+from app.tracing import set_actor, set_error_code, set_key_prefix
 
 
 async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
     """Resolve an API key and record the caller on the current trace.
 
-    Only the 16-char prefix is ever traced, never the key itself. On failure the
-    trace keeps the prefix (no org is known) and gets error_code=invalid_api_key.
+    Only the 16-char prefix of a Lexio key is ever traced (never the key itself, and nothing for a
+    value that is not a Lexio key), for operators. A request is attributed to an organisation only
+    here, after the key's hash has been verified: on failure no org is set and the trace gets
+    error_code=invalid_api_key.
     """
-    key_prefix = raw_key[:16]
-    set_actor(org_id=None, actor_type=None, actor_id=None, key_prefix=key_prefix)
+    set_key_prefix(raw_key)
     try:
         ctx = await _resolve_api_key(raw_key, supabase_service)
     except HTTPException:
@@ -23,7 +24,6 @@ async def resolve_api_key(raw_key: str, supabase_service) -> ApiKeyContext:
         actor_type="api_key",
         actor_id=ctx.api_key_id,
         api_key_id=ctx.api_key_id,
-        key_prefix=key_prefix,
     )
     return ctx
 

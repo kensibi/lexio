@@ -141,6 +141,8 @@ API keys carry scopes: `read`, `write`, `admin` (implies write) and `promote` (c
 
 Promotion is built for CI/CD: see [`docs/ci-promotion.md`](docs/ci-promotion.md).
 
+Usage: the dashboard's **API usage** page (and `GET /dashboard/usage`, session token, member or above) shows your organisation's calls, how many succeeded or failed and why, by key, prompt, endpoint and SDK version, for up to 30 days. Only calls made with one of your valid keys, or by signed-in users of your organisation, are counted. Daily figures are UTC days.
+
 ### Comparisons, tests, quota, analytics (`/sdk`)
 
 | Method | Path | Description |
