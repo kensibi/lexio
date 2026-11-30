@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 import re
@@ -15,6 +16,9 @@ from app.tracing import set_actor, set_route_hint
 logger = logging.getLogger(__name__)
 
 ATTRIBUTION_TTL_S = 120
+LOCK_TTL_S = 10            # a crashed verifier never blocks attribution for longer than this
+LOCK_WAIT_STEP_S = 0.05    # rejected requests that lose the race wait up to ~0.5 s for the result
+LOCK_WAIT_STEPS = 10
 
 
 def _resolve_route(request: Request) -> None:
@@ -104,9 +108,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         A rejected call is otherwise unattributed (the limiter runs before authentication). Attributing
         by anything the caller merely *claims*, such as a key prefix that the dashboard displays, would
         let a stranger pad another organisation's failure numbers. So the key is verified (its hash is
-        checked) once, on the first rejected request in the window, and the outcome, including "could
-        not be verified", is cached for the window: junk credentials cost one lookup each at most, and
-        later rejected calls cost none. Only API keys sent alone in x-api-key qualify. Never raises.
+        checked) by one request at a time (a short Redis lock; concurrent rejected requests wait briefly for
+        its result), and the outcome, including "could not be verified", is cached for 120 s: junk
+        credentials cost one lookup per cache period at most, and other rejected calls cost none. Only API keys sent alone in x-api-key qualify. Never raises.
         """
         try:
             raw_key = request.headers.get("x-api-key")
@@ -114,15 +118,25 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 return
             cache_key = f"lx:{environment}:keyorg:{rate_key}"
             outcome = await redis.get(cache_key)
-            if outcome is None and count == self.limit + 1:
-                outcome = NOT_VERIFIABLE
-                try:
-                    settings = getattr(request.app.state, "settings", None) or get_settings()
-                    ctx = await resolve_api_key(raw_key, get_service_client(settings))
-                    outcome = f"{ctx.org_id}|{ctx.api_key_id}"
-                except Exception:
-                    pass
-                await redis.set(cache_key, outcome, ex=ATTRIBUTION_TTL_S)
+            if outcome is None:
+                # Exactly one request per credential verifies (a short lock); concurrent rejected
+                # requests wait briefly for its result instead of being logged unattributed.
+                if await redis.set(f"{cache_key}:lock", "1", nx=True, ex=LOCK_TTL_S):
+                    outcome = NOT_VERIFIABLE
+                    try:
+                        settings = getattr(request.app.state, "settings", None) or get_settings()
+                        ctx = await resolve_api_key(raw_key, get_service_client(settings))
+                        outcome = f"{ctx.org_id}|{ctx.api_key_id}"
+                    except Exception:
+                        pass
+                    await redis.set(cache_key, outcome, ex=ATTRIBUTION_TTL_S)
+                    await redis.delete(f"{cache_key}:lock")
+                else:
+                    for _ in range(LOCK_WAIT_STEPS):
+                        await asyncio.sleep(LOCK_WAIT_STEP_S)
+                        outcome = await redis.get(cache_key)
+                        if outcome is not None:
+                            break
             if outcome and outcome != NOT_VERIFIABLE and "|" in outcome:
                 org_id, key_id = outcome.split("|", 1)
                 set_actor(org_id=org_id, actor_type="api_key", actor_id=key_id, api_key_id=key_id)

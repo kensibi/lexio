@@ -273,6 +273,42 @@ async def test_redis_errors_during_attribution_leave_the_429_unattributed_but_in
     assert all(s.org_id is None for s in last_states(recorded, 2))
 
 
+async def test_a_burst_of_429s_is_attributed_while_the_first_lookup_is_still_running(mocker, recorded):
+    """Rejected requests that arrive before the first verification has finished must still be
+    attributed, and still cost only one lookup."""
+    import asyncio
+
+    async def slow_verify(*_a, **_k):
+        await asyncio.sleep(0.15)
+        return ApiKeyContext(org_id="org-a", api_key_id="key-1", scopes=["read"])
+
+    verify = mocker.patch("app.middleware.rate_limit.resolve_api_key", new=AsyncMock(side_effect=slow_verify))
+    mocker.patch("app.middleware.rate_limit.get_service_client", return_value=MagicMock())
+    app = limited_app(limit=1)
+    async with client_for(app) as c:
+        await c.get("/ping", headers={"x-api-key": REAL_KEY})  # uses the one allowed request
+        results = await asyncio.gather(*[c.get("/ping", headers={"x-api-key": REAL_KEY}) for _ in range(6)])
+    assert all(r.status_code == 429 for r in results)
+    rejected = last_states(recorded, 6)
+    assert all(s.org_id == "org-a" and s.api_key_id == "key-1" for s in rejected)
+    assert verify.await_count == 1
+
+
+async def test_429s_after_the_cached_outcome_expires_are_attributed_again(mocker, recorded):
+    verify = mocker.patch("app.middleware.rate_limit.resolve_api_key",
+                          new=AsyncMock(return_value=ApiKeyContext(org_id="org-a", api_key_id="key-1", scopes=["read"])))
+    mocker.patch("app.middleware.rate_limit.get_service_client", return_value=MagicMock())
+    app = limited_app(limit=1)
+    await hammer(app, REAL_KEY, 3)
+    async for k in app.state.redis.scan_iter(match="*keyorg*"):
+        await app.state.redis.delete(k)  # the cached outcome expired mid-window
+    async with client_for(app) as c:
+        r = await c.get("/ping", headers={"x-api-key": REAL_KEY})
+    assert r.status_code == 429
+    assert last_states(recorded, 1)[0].org_id == "org-a"
+    assert verify.await_count == 2
+
+
 async def test_attribution_is_scoped_to_the_exact_credential(mocker, recorded):
     """A verified key's cache entry must not attribute a different credential's 429."""
     mocker.patch("app.middleware.rate_limit.resolve_api_key",
