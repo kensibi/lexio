@@ -71,6 +71,31 @@ def test_route_is_template_not_raw_path(recorded):
     assert recorded.await_args.args[0].route == "/items/{item_id}"
 
 
+def test_route_template_includes_router_prefixes(recorded):
+    """Nested/prefixed routers must log the full template, or /sdk/x and /dashboard/x collide."""
+    from fastapi import APIRouter
+
+    inner = APIRouter()
+
+    @inner.get("/prompts/{prompt_id}/versions")
+    async def versions(prompt_id: str):
+        return {}
+
+    sdk = APIRouter(prefix="/sdk")
+    sdk.include_router(inner)
+    dash = APIRouter(prefix="/dashboard")
+    dash.include_router(inner)
+    app = FastAPI()
+    app.include_router(sdk)
+    app.include_router(dash)
+    app.add_middleware(TracingMiddleware)
+    client = TestClient(app)
+    client.get("/sdk/prompts/abc-123/versions")
+    assert recorded.await_args.args[0].route == "/sdk/prompts/{prompt_id}/versions"
+    client.get("/dashboard/prompts/abc-123/versions")
+    assert recorded.await_args.args[0].route == "/dashboard/prompts/{prompt_id}/versions"
+
+
 def test_unmatched_path_recorded_as_unmatched(recorded):
     r = TestClient(_traced_app()).get("/no/such/route/abc")
     assert r.status_code == 404

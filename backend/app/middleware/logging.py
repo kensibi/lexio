@@ -23,6 +23,28 @@ logger = logging.getLogger(__name__)
 UNMATCHED = "unmatched"
 
 
+def _route_template(scope: Scope) -> str:
+    """Full route template, e.g. ``/sdk/prompts/{prompt_id}``, never the raw path.
+
+    FastAPI reports only the route's path *relative to its router* in
+    ``scope["route"]``, so ``/sdk/prompts`` and ``/dashboard/prompts`` would both
+    read ``/prompts``. Recover the prefix from the request path: it is whatever
+    precedes the route's own path rendered with the actual path params.
+    """
+    route = scope.get("route")
+    template = getattr(route, "path", None)
+    if not template:
+        return UNMATCHED
+    try:
+        tail = getattr(route, "path_format", template).format(**scope.get("path_params", {}))
+        path = scope.get("path", "")
+        if tail and path.endswith(tail):
+            return path[: len(path) - len(tail)] + template
+    except Exception:  # noqa: BLE001 - labelling must never fail a request
+        pass
+    return template
+
+
 class TracingMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -74,8 +96,7 @@ class TracingMiddleware:
     @staticmethod
     def _finish(scope: Scope, state, started: float) -> None:
         state.latency_ms = int((time.monotonic() - started) * 1000)
-        route = scope.get("route")
-        state.route = getattr(route, "path", None) or UNMATCHED
+        state.route = _route_template(scope)
         log = {
             "request_id": state.request_id,
             "method": state.method,
