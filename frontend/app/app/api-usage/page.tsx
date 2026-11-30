@@ -82,7 +82,7 @@ export default function ApiUsagePage() {
   }));
   const promptRows: BreakdownRow[] = (data?.by_prompt ?? []).map((p) => ({ key: p.slug, name: p.slug, requests: p.requests, failed: p.failed }));
   const routeRows: BreakdownRow[] = (data?.by_route ?? []).map((r) => ({ key: r.route, name: r.route, requests: r.requests, failed: r.failed, p95: r.p95_ms }));
-  const sdkRows: BreakdownRow[] = (data?.by_sdk_version ?? []).map((s) => ({ key: s.sdk_version, name: s.sdk_version, requests: s.requests, failed: s.failed }));
+  const sdkRows: BreakdownRow[] = (data?.by_sdk_version ?? []).map((s) => ({ key: s.sdk_version, name: s.sdk_version === "none" ? "Not reported" : s.sdk_version, requests: s.requests, failed: s.failed }));
 
   const selectCls =
     "h-9 rounded-[7px] border bg-transparent px-2.5 text-[13px] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
@@ -156,10 +156,8 @@ export default function ApiUsagePage() {
 
                 <UsageChart series={data.series} bucket={data.range.bucket} refreshing={loading} />
 
-                <div className="grid gap-5 xl:grid-cols-2">
-                  <FailureBreakdown totals={t} />
-                  <RecentFailures rows={data.recent_failures} />
-                </div>
+                <FailureBreakdown totals={t} />
+                <RecentFailures rows={data.recent_failures} />
 
                 <div className="grid gap-5 xl:grid-cols-2">
                   <BreakdownTable title="By API key" nameHeader="Key" rows={keyRows} emptyText="No calls from a known key in this period." />

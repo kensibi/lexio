@@ -10,6 +10,7 @@ const LABELS: Record<string, string> = {
   prompts:    "Prompts",
   compare:    "Compare",
   usage:      "Analytics",
+  "api-usage": "API usage",
   "api-keys": "API Keys",
   webhooks:   "Webhooks",
   team:       "Team",
