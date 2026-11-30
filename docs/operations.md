@@ -67,6 +67,7 @@ select id, status_code, error_msg, created from net._http_response order by crea
 - `lexio-retention-purge` runs at 03:15 UTC; its audit rows appear on the Audit Log page as `retention.purge`.
 - `lexio-idempotency-purge` runs hourly (minute 45) and deletes `idempotency_keys` rows older than 24 hours.
 - `lexio-request-log-purge` runs hourly (minute 30) and deletes `api_request_log` rows older than 30 days, in batches of 20,000 (up to 25 per run).
+- API usage: the **API usage** page (sidebar, Insights) shows the organisation's own calls, successes and failures for up to 30 days. A customer's complaint "my calls fail but I see nothing" usually means the key is wrong or revoked, which cannot be attributed to them; look the request up by id with `GET /sdk/trace/{request_id}` or in `private.api_request_log`. After changing `private.usage_summary`, rerun `supabase/tests/manual/usage.sql` against the local container.
 - Backend logs: Vercel dashboard → project `lexio-backend` → Logs. The queue consumer logs under the function `_py_subscribers/app-queue__consumer`; `vercel logs` from the CLI did not return those lines.
 - The daily health check emails a report to the operator address configured in the `health-check` Edge Function.
 

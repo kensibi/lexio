@@ -137,6 +137,16 @@ Every HTTP request gets one `request_id`: the client's `X-Request-ID` if it matc
 - `GET /sdk/trace/{request_id}` (API key with a read/write/admin scope, or a member+ user) returns the org's request-log rows and audit events (without before/after payloads) for that id; anything else, including another org's id, is a 404.
 - `api_request_log` is service-role only (RLS on, no policies). The hourly `lexio-request-log-purge` job deletes rows older than 30 days in batches.
 
+## API usage dashboard
+
+`/app/api-usage` (members and above) shows how many calls the organisation's API keys and SDKs made, how many succeeded and failed, and why. It reads `GET /dashboard/usage?range=24h|7d|30d&scope=sdk|all&api_key_id=&prompt=`, which calls `private.usage_summary` (service role only) with the organisation taken from the token, never from the query.
+
+**Definitions.** A request counts when its `api_request_log` row has this organisation's `org_id`, is not a queue job (`method <> 'JOB'`) and, for the default `scope=sdk`, its route starts with `/sdk/`. *Succeeded* is status below 400. *Failed* is 400 and above, split into not allowed (401, 403), rate limited (429), bad request or not found (other 4xx) and Lexio error (5xx). Buckets are UTC hours (24h range) or days; the browser shows them in local time. Response time is the p50 and p95 of `duration_ms`.
+
+**Only verified calls are attributed.** `org_id` is set only after a credential has been verified (API key hash lookup or JWT). A key prefix is shown in the UI, so it is never used to attribute a request: otherwise anyone could inject fake failures into another organisation's numbers. A 429 is attributed only when the rate limiter itself verifies the `x-api-key` (once per credential per window; the result is cached 120 s). Consequences, all shown on the page: calls with an unknown or wrong key, calls with a key that has been revoked (its hash is deleted from the Vault on revocation, so use cannot be verified) and unauthenticated calls belong to no organisation and appear nowhere. Retaining the hash on revoke would make revoked-key use visible; it is a follow-up.
+
+`api_request_log` also records `prompt_slug` (only after the prompt is confirmed to be in the caller's organisation, or the validated slug of a `GET /sdk/prompts` request) and `sdk_version` (from the `X-Lexio-SDK-Version` header, `^[A-Za-z0-9._-]{1,32}$`). Rows are kept 30 days, so the longest range is 30 days. Check the function against hand counts with `supabase/tests/manual/usage.sql`.
+
 ## Rate limiting and quota
 
 - **Per credential:** `RateLimitMiddleware` allows 60 requests per minute per API key or token (Redis `INCR` + `EXPIRE`; fails open if Redis is unavailable). It returns 429 with `Retry-After: 60`.

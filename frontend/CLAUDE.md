@@ -56,6 +56,7 @@ Prefer the CSS variables over hardcoded hex values. Some existing screens (API k
 | `/app/prompts`, `/app/prompts/new`, `/app/prompts/[slug]` | Protected | prompt list, create, detail (versions, promote) |
 | `/app/compare`, `/app/compare/[id]` | Protected | start and view comparisons |
 | `/app/usage` | Protected | analytics and rate-limit panel |
+| `/app/api-usage` | Protected | API calls made with the org's keys: succeeded/failed, causes, by key/prompt/endpoint/SDK version (`components/usage/*`, recharts; reads `GET dashboard/usage`) |
 | `/app/audit` | Protected | audit log (merges `my_audit_log` and `my_audit_events`) |
 | `/app/docs` | Protected | in-app docs |
 | `/app/settings/api-keys`, `/provider-keys`, `/team`, `/billing` | Protected | settings pages (billing is disabled/placeholder) |
