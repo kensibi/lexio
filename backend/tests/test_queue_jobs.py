@@ -227,7 +227,7 @@ async def test_consumer_success():
         await qc.handle_job(_msg("run_comparison", {"comparison_id": "c"}))
     rj.assert_awaited_once_with(
         "run_comparison", {"comparison_id": "c"},
-        delivery={"count": 1, "max": qc.MAX_DELIVERIES}, request_id=None,
+        delivery={"count": 1, "max": qc.MAX_DELIVERIES}, request_id=None, org_id=None,
     )
 
 

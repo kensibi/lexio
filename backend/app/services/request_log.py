@@ -15,6 +15,16 @@ from app.tracing import TraceState
 logger = logging.getLogger(__name__)
 
 INSERT_TIMEOUT_S = 2
+MAX_CONCURRENT_INSERTS = 8
+
+_insert_limiter: anyio.CapacityLimiter | None = None
+
+
+def _limiter() -> anyio.CapacityLimiter:
+    global _insert_limiter
+    if _insert_limiter is None:
+        _insert_limiter = anyio.CapacityLimiter(MAX_CONCURRENT_INSERTS)
+    return _insert_limiter
 
 
 async def record_request(state: TraceState) -> None:
@@ -38,8 +48,13 @@ async def record_request(state: TraceState) -> None:
         def _insert() -> None:
             _service_client().schema("private").from_("api_request_log").insert(row).execute()
 
+        # abandon_on_cancel: the blocking supabase call cannot be interrupted, so on
+        # timeout we stop waiting for the thread instead of holding the request open.
+        # The dedicated limiter keeps slow inserts from using up the shared threadpool
+        # that sync auth dependencies need; when it is saturated the wait times out
+        # and the row is dropped (logged), never queued behind the request.
         with anyio.fail_after(INSERT_TIMEOUT_S):
-            await anyio.to_thread.run_sync(_insert)
+            await anyio.to_thread.run_sync(_insert, abandon_on_cancel=True, limiter=_limiter())
     except BaseException as exc:  # noqa: BLE001 - recording must never break a request
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise

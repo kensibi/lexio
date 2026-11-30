@@ -108,9 +108,9 @@ Every HTTP request gets one `request_id`: the client's `X-Request-ID` if it matc
 - `TracingMiddleware` (`app/middleware/logging.py`, pure ASGI, outermost) prints one JSON log line per request (`request_id, method, route, status, duration_ms, org_id, actor_type, actor_id, key_prefix, error_code`) and, after the response, inserts a row into `private.api_request_log`. It logs the route template (or `unmatched`), never the raw path, query string, headers or bodies. `GET /health` is not recorded.
 - Auth fills in the caller (`app/tracing.py`): user or API key, the org, and for API keys only the first 16 characters of the key. A rejected key (401) is recorded with that prefix, a null org and `error_code=invalid_api_key`.
 - `record_audit_event` stamps `audit_events.request_id` from the current trace.
-- `enqueue()` adds `request_id` to the Vercel queue envelope (not the job payload). The consumer runs the job under that id and `run_job` writes a `JOB` row (`route = job:<name>`, status 200 or 500) to `api_request_log`. The legacy `arq` backend does not propagate the id.
+- `enqueue()` adds `request_id` (and the caller's `org_id`, when known) to the Vercel queue envelope (not the job payload). The consumer runs the job under that id and `run_job` writes a `JOB` row (`route = job:<name>`, status 200 or 500) to `api_request_log`. The legacy `arq` backend does not propagate the id.
 - `GET /sdk/trace/{request_id}` (API key with a read/write/admin scope, or a member+ user) returns the org's request-log rows and audit events (without before/after payloads) for that id; anything else, including another org's id, is a 404.
-- `api_request_log` is service-role only (RLS on, no policies). The daily `lexio-request-log-purge` job (03:30 UTC) deletes rows older than 30 days.
+- `api_request_log` is service-role only (RLS on, no policies). The hourly `lexio-request-log-purge` job deletes rows older than 30 days in batches.
 
 ## Rate limiting and quota
 

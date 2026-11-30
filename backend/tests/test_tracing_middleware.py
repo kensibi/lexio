@@ -143,6 +143,21 @@ async def test_record_request_swallows_db_errors(mocker):
     )
 
 
+async def test_record_request_is_bounded_when_db_hangs(mocker):
+    """A hung insert must not hold the request open (the blocking call is abandoned)."""
+    import time
+
+    mocker.patch.object(request_log, "INSERT_TIMEOUT_S", 0.2)
+    client = MagicMock()
+    client.schema.return_value.from_.return_value.insert.return_value.execute.side_effect = (
+        lambda: time.sleep(2)
+    )
+    mocker.patch("app.auth.dependencies._service_client", return_value=client)
+    started = time.monotonic()
+    await request_log.record_request(TraceState(request_id="r", method="GET", route="/x", status=200, latency_ms=1))
+    assert time.monotonic() - started < 1.0
+
+
 async def test_record_request_inserts_expected_columns(mocker):
     client = MagicMock()
     mocker.patch("app.auth.dependencies._service_client", return_value=client)

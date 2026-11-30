@@ -136,6 +136,42 @@ async def test_run_job_without_request_id_records_nothing(mocker):
     rec.assert_not_awaited()
 
 
+async def test_enqueue_vercel_includes_org_id_when_known(monkeypatch):
+    monkeypatch.setenv("QUEUE_BACKEND", "vercel")
+    start_trace("req-88")
+    tracing.set_actor(org_id="org-1", actor_type="api_key", actor_id="k1", api_key_id="k1")
+    with patch("vercel.queue.send", AsyncMock(return_value="m1")) as send:
+        await q.enqueue("score_outputs", result_id="r1")
+    assert send.await_args.args[1]["org_id"] == "org-1"
+
+
+async def test_consumer_passes_envelope_org_id_to_run_job():
+    from app import queue_consumer as qc
+
+    with patch.object(qc, "run_job", AsyncMock(return_value=1)) as rj:
+        await qc.handle_job(
+            _msg({"job": "run_comparison", "payload": {"comparison_id": "c"},
+                  "request_id": "req-5", "org_id": "org-1"})
+        )
+    assert rj.await_args.kwargs["org_id"] == "org-1"
+
+
+async def test_job_row_carries_org_id_so_trace_endpoint_can_return_it(mocker):
+    """Job rows with a NULL org would be filtered out by GET /sdk/trace/{id}."""
+    rec = mocker.patch("app.services.request_log.record_request", new=AsyncMock())
+
+    async def fake(ctx, comparison_id):
+        return "ok"
+
+    with patch.dict(dispatch.JOBS, {"run_comparison": fake}):
+        await dispatch.run_job(
+            "run_comparison", {"comparison_id": "c"}, request_id="req-3", org_id="org-1"
+        )
+    state = rec.await_args.args[0]
+    assert state.org_id == "org-1"
+    assert state.actor_type is None  # a job is not a user or key
+
+
 async def test_run_job_invalid_request_id_is_replaced(mocker):
     mocker.patch("app.services.request_log.record_request", new=AsyncMock())
     seen = {}

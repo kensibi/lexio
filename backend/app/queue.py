@@ -17,7 +17,7 @@ from arq import create_pool
 from arq.connections import RedisSettings
 
 from app.config import get_settings
-from app.tracing import current_request_id
+from app.tracing import current_trace
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +55,13 @@ async def _enqueue_vercel(name: str, payload: dict[str, Any]) -> None:
     from vercel.queue import send  # lazy: only needed on Vercel
 
     message: dict[str, Any] = {"job": name, "payload": payload}
-    request_id = current_request_id()
-    if request_id:
+    trace = current_trace()
+    if trace is not None:
         # Envelope-level (not in payload): job signatures are validated against the payload.
-        message["request_id"] = request_id
+        message["request_id"] = trace.request_id
+        if trace.org_id:
+            # Lets the job's log row be attributed to the org, so GET /sdk/trace/{id} returns it.
+            message["org_id"] = trace.org_id
     await send(TOPIC, message)
 
 

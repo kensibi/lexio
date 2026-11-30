@@ -35,6 +35,7 @@ async def handle_job(message: Message[dict[str, Any]]) -> None:
             name, payload,
             delivery={"count": message.metadata.delivery_count, "max": MAX_DELIVERIES},
             request_id=request_id,
+            org_id=body.get("org_id"),
         )
         logger.info(
             "queue job succeeded: job=%s message_id=%s result=%.200s",

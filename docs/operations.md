@@ -65,7 +65,7 @@ select id, status_code, error_msg, created from net._http_response order by crea
 ```
 
 - `lexio-retention-purge` runs at 03:15 UTC; its audit rows appear on the Audit Log page as `retention.purge`.
-- `lexio-request-log-purge` runs at 03:30 UTC and deletes `api_request_log` rows older than 30 days.
+- `lexio-request-log-purge` runs hourly (minute 30) and deletes `api_request_log` rows older than 30 days, in batches of 20,000 (up to 25 per run).
 - Backend logs: Vercel dashboard → project `lexio-backend` → Logs. The queue consumer logs under the function `_py_subscribers/app-queue__consumer`; `vercel logs` from the CLI did not return those lines.
 - The daily health check emails a report to the operator address configured in the `health-check` Edge Function.
 

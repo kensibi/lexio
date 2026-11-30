@@ -46,6 +46,7 @@ async def run_job(
     payload: dict[str, Any] | None = None,
     delivery: dict[str, Any] | None = None,
     request_id: str | None = None,
+    org_id: str | None = None,
 ) -> Any:
     """``delivery`` (Vercel queue consumer only): {"count": n, "max": N}, exposed as ctx["delivery"].
 
@@ -77,6 +78,7 @@ async def run_job(
     state = start_trace(normalize_request_id(request_id))
     state.method = "JOB"
     state.route = f"job:{name}"
+    state.org_id = str(org_id) if org_id else None
     started = time.monotonic()
     try:
         result = await func(ctx, **payload)
