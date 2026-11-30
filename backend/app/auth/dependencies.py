@@ -6,6 +6,7 @@ from app.models.auth import UserContext, ApiKeyContext
 from app.auth.jwt import verify_jwt
 from app.auth.api_key import resolve_api_key
 from app.db.client import get_service_client
+from app.tracing import set_actor
 
 
 def _service_client():
@@ -26,6 +27,18 @@ def _user_client(jwt_token: str):
 ROLE_RANKS = {"owner": 4, "admin": 3, "member": 2, "viewer": 1}
 
 
+def _user_context_from_claims(token: str, claims: dict) -> UserContext:
+    """Build the UserContext and record the caller on the current trace."""
+    ctx = UserContext(
+        user_id=claims["user_id"],
+        org_id=claims["org_id"],
+        role=claims["role"],
+        jwt_token=token,
+    )
+    set_actor(org_id=ctx.org_id, actor_type="user", actor_id=ctx.user_id)
+    return ctx
+
+
 def get_user_context(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
@@ -35,12 +48,7 @@ def get_user_context(
     if not token:
         raise HTTPException(status_code=401, detail="Missing authorization header")
     claims = verify_jwt(token, settings)
-    return UserContext(
-        user_id=claims["user_id"],
-        org_id=claims["org_id"],
-        role=claims["role"],
-        jwt_token=token,
-    )
+    return _user_context_from_claims(token, claims)
 
 
 async def get_api_key_context(
@@ -72,12 +80,7 @@ async def get_any_context(
         settings = get_settings()
         token = authorization.removeprefix("Bearer ").strip()
         claims = verify_jwt(token, settings)
-        return UserContext(
-            user_id=claims["user_id"],
-            org_id=claims["org_id"],
-            role=claims["role"],
-            jwt_token=token,
-        )
+        return _user_context_from_claims(token, claims)
     raise HTTPException(status_code=401, detail="Missing credentials")
 
 

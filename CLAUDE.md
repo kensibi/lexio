@@ -133,7 +133,7 @@ The in-code judge defaults (`GROQ_JUDGE_MODEL=openai/gpt-oss-20b`, `GROQ_BASE_UR
 
 All application tables are in the `private` schema. Read-only RLS-scoped views are in the `api` schema (prefixed `my_`). The frontend reads directly from `api.*` views via Supabase JS client; the backend uses `_service_client().schema("private")`.
 
-Key tables: `organisations`, `users`, `api_keys` (also holds BYOK provider-key pointers, rows named `__byok__<provider>`), `prompts`, `prompt_versions`, `comparisons`, `comparison_results`, `token_usage`, `model_configurations`, `prompt_suggestions`, `test_runs`, `webhooks`, `sdk_invocations`, and two audit tables: `audit_log` (written by `api.*` functions) and `audit_events` (written by `record_audit_event` in the backend; the Audit Log page merges both). Full list and views: `docs/architecture.md`.
+Key tables: `organisations`, `users`, `api_keys` (also holds BYOK provider-key pointers, rows named `__byok__<provider>`), `prompts`, `prompt_versions`, `comparisons`, `comparison_results`, `token_usage`, `model_configurations`, `prompt_suggestions`, `test_runs`, `webhooks`, `sdk_invocations`, `api_request_log` (one row per request/job keyed by `request_id`, 30-day retention; `GET /sdk/trace/{request_id}`), and two audit tables: `audit_log` (written by `api.*` functions) and `audit_events` (written by `record_audit_event` in the backend; the Audit Log page merges both). Full list and views: `docs/architecture.md`.
 
 ### SDK endpoints
 

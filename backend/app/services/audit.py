@@ -14,6 +14,7 @@ import logging
 from typing import Any, Union
 
 from app.models.auth import ApiKeyContext, UserContext
+from app.tracing import current_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +47,14 @@ def record_audit_event(
     after: dict[str, Any] | None = None,
     request_id: str | None = None,
 ) -> None:
-    """Record an audit event. Never raises."""
+    """Record an audit event. Never raises.
+
+    ``request_id`` defaults to the id of the request being traced, so every
+    audit row can be joined to ``private.api_request_log``.
+    """
     try:
+        if request_id is None:
+            request_id = current_request_id()
         from app.auth.dependencies import _service_client
 
         if isinstance(ctx, UserContext):

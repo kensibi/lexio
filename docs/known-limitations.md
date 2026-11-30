@@ -14,6 +14,7 @@ Current as of 2026-11-28. This replaces `pending_changes.md` and `free-tier-ui-m
 - **`organisations.raw_output_storage_enabled` is ignored.** Honouring it needs a design change because scoring reads the stored output text.
 - **Retention covers raw output text only.** The nightly purge blanks `comparison_results.output_text` after `retention_days` (default 90). It does not touch prompts, versions, scores, usage or audit logs. There is no UI for changing `retention_days`.
 - **Billing is intentionally disabled** (free plan only). Pro/Team show as "Paused / Not selectable" on the billing page, and upgrade and Stripe portal entry points are removed from the UI. The backend only exposes `GET /dashboard/billing/entitlement`; there is no billing-portal route. All other UI surfaces (API keys, provider keys, team, comparisons, usage) are fully available.
+- **Request ids are not propagated on the legacy `arq` queue backend.** Only the Vercel queue envelope carries `request_id`, so jobs run through Redis/ARQ (local use) do not appear under the originating id in `api_request_log`.
 - **A late failure can overwrite a completed comparison.** The exception path of `run_comparison` sets `failed` without the "never downgrade a completed comparison" guard used on the normal path.
 
 ## Authentication

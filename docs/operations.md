@@ -65,6 +65,7 @@ select id, status_code, error_msg, created from net._http_response order by crea
 ```
 
 - `lexio-retention-purge` runs at 03:15 UTC; its audit rows appear on the Audit Log page as `retention.purge`.
+- `lexio-request-log-purge` runs hourly (minute 30) and deletes `api_request_log` rows older than 30 days, in batches of 20,000 (up to 25 per run).
 - Backend logs: Vercel dashboard → project `lexio-backend` → Logs. The queue consumer logs under the function `_py_subscribers/app-queue__consumer`; `vercel logs` from the CLI did not return those lines.
 - The daily health check emails a report to the operator address configured in the `health-check` Edge Function.
 
@@ -82,4 +83,5 @@ select id, status_code, error_msg, created from net._http_response order by crea
 | npm publish fails with 403 "OIDC permission denied" | The npm trusted-publisher entry does not exactly match owner `kensibi`, repo `lexio`, workflow `sdk-publish.yml`, empty environment. |
 | npm publish fails with E422 about provenance | `--provenance` is not allowed for private repositories; the workflow no longer passes it. |
 | npm publish succeeds but the version is not installable | It is waiting in npm → Settings → Staged Packages for approval. |
+| A customer reports a failed call | Ask for the `X-Request-ID` response header (or send your own `X-Request-ID` when reproducing). `GET /sdk/trace/{request_id}` with the customer's key shows the request, the jobs it queued and its audit events; as the operator, query `private.api_request_log where request_id = '…'` (kept 30 days). Rejected keys appear with `key_prefix` and no org. |
 | A queued job seems stuck | Check Vercel Queues (topic `lexio-jobs`) and the consumer function logs; delivery is at-least-once and jobs are idempotent, so a redelivery is safe. |

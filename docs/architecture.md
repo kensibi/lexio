@@ -54,6 +54,7 @@ All application tables are in the `private` schema (not exposed through PostgRES
 | Suggestions | `prompt_suggestions`, `suggestion_events` |
 | Platform | `model_configurations` (see below), `rate_limit_overrides`, `notifications`, `webhooks`, `webhook_deliveries` |
 | Audit | `audit_log` (written by `api.*` functions) and `audit_events` (written by the backend's `record_audit_event`) |
+| Tracing | `api_request_log` (one row per request and per queue job, 30-day retention; see below) |
 
 `api` views: `my_prompts`, `my_prompt_versions`, `my_comparisons`, `my_comparison_results`, `my_api_keys`, `my_organisation`, `my_team_members`, `my_usage_summary`, `my_eval_usage`, `my_audit_log`, `my_audit_events` (owner/admin only; includes `actor_email`), `my_notifications`, `my_webhooks`, `available_models`.
 `api` functions: `create_prompt`, `update_prompt`, `delete_prompt`, `restore_prompt`, `create_prompt_version`, `promote_version`, `revoke_api_key`, `update_member_role`, `remove_member`, `record_feedback`.
@@ -99,6 +100,17 @@ Schedules run in Supabase `pg_cron` (Vercel Hobby only allows daily crons):
 | `lexio-daily-health-check` | 08:00 daily | calls the `health-check` Edge Function, which probes `/health` and three auth-protected endpoints and emails a report (the only producer of `notifications` rows today) |
 
 Internal routes (`/internal/*`) require a bearer token equal to `INTERNAL_JOB_SECRET` (or `CRON_SECRET`), kept in Vercel and mirrored in Vault as `lexio_cron_secret`; the secret rotates automatically every 90 days, checked weekly (see [`../ops/README.md`](../ops/README.md)).
+
+## Tracing and request log
+
+Every HTTP request gets one `request_id`: the client's `X-Request-ID` if it matches `^[A-Za-z0-9_-]{1,64}$`, otherwise a generated UUID. It is returned in the `X-Request-ID` response header (also on 429s and 500s) and carried through the system:
+
+- `TracingMiddleware` (`app/middleware/logging.py`, pure ASGI, outermost) prints one JSON log line per request (`request_id, method, route, status, duration_ms, org_id, actor_type, actor_id, key_prefix, error_code`) and, after the response, inserts a row into `private.api_request_log`. It logs the route template (or `unmatched`), never the raw path, query string, headers or bodies. `GET /health` is not recorded.
+- Auth fills in the caller (`app/tracing.py`): user or API key, the org, and for API keys only the first 16 characters of the key. A rejected key (401) is recorded with that prefix, a null org and `error_code=invalid_api_key`.
+- `record_audit_event` stamps `audit_events.request_id` from the current trace.
+- `enqueue()` adds `request_id` (and the caller's `org_id`, when known) to the Vercel queue envelope (not the job payload). The consumer runs the job under that id and `run_job` writes a `JOB` row (`route = job:<name>`, status 200 or 500) to `api_request_log`. The legacy `arq` backend does not propagate the id.
+- `GET /sdk/trace/{request_id}` (API key with a read/write/admin scope, or a member+ user) returns the org's request-log rows and audit events (without before/after payloads) for that id; anything else, including another org's id, is a 404.
+- `api_request_log` is service-role only (RLS on, no policies). The hourly `lexio-request-log-purge` job deletes rows older than 30 days in batches.
 
 ## Rate limiting and quota
 
