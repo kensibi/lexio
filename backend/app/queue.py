@@ -17,6 +17,7 @@ from arq import create_pool
 from arq.connections import RedisSettings
 
 from app.config import get_settings
+from app.tracing import current_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,12 @@ async def _enqueue_arq(name: str, payload: dict[str, Any]) -> None:
 async def _enqueue_vercel(name: str, payload: dict[str, Any]) -> None:
     from vercel.queue import send  # lazy: only needed on Vercel
 
-    await send(TOPIC, {"job": name, "payload": payload})
+    message: dict[str, Any] = {"job": name, "payload": payload}
+    request_id = current_request_id()
+    if request_id:
+        # Envelope-level (not in payload): job signatures are validated against the payload.
+        message["request_id"] = request_id
+    await send(TOPIC, message)
 
 
 async def _enqueue_inline(name: str, payload: dict[str, Any]) -> None:

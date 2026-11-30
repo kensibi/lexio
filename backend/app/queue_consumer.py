@@ -24,15 +24,17 @@ async def handle_job(message: Message[dict[str, Any]]) -> None:
     body = message.payload or {}
     name = body.get("job")
     payload = body.get("payload") or {}
+    request_id = body.get("request_id")
     logger.info(
-        "queue job received: job=%s message_id=%s delivery_count=%s payload_keys=%s",
-        name, message.message_id, message.metadata.delivery_count,
+        "queue job received: job=%s request_id=%s message_id=%s delivery_count=%s payload_keys=%s",
+        name, request_id, message.message_id, message.metadata.delivery_count,
         sorted(payload) if isinstance(payload, dict) else type(payload).__name__,
     )
     try:
         result = await run_job(
             name, payload,
             delivery={"count": message.metadata.delivery_count, "max": MAX_DELIVERIES},
+            request_id=request_id,
         )
         logger.info(
             "queue job succeeded: job=%s message_id=%s result=%.200s",
