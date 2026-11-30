@@ -38,6 +38,7 @@ class FakeDb:
         self.order_by: tuple[str, bool] | None = None
         self.limit_n: int | None = None
         self.pending: tuple | None = None
+        self.single = False
 
     def schema(self, _name):
         return self
@@ -73,6 +74,10 @@ class FakeDb:
 
     def limit(self, n):
         self.limit_n = n
+        return self
+
+    def maybe_single(self):
+        self.single = True
         return self
 
     def insert(self, record):
@@ -139,4 +144,6 @@ class FakeDb:
             rows = rows[: self.limit_n]
         if self.cols:
             rows = [{c: r.get(c) for c in self.cols} for r in rows]
-        return SimpleNamespace(data=rows)
+        if self.single:  # maybe_single(): one row or None, like postgrest
+            return SimpleNamespace(data=rows[0] if rows else None, count=len(rows))
+        return SimpleNamespace(data=rows, count=len(rows))

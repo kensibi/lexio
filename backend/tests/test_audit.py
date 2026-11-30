@@ -84,6 +84,7 @@ def test_dashboard_create_version_records_audit_without_template():
     _override_user()
     mock_db = _chain([{"id": "v1"}], count=0)
     with patch("app.routes.dashboard.prompts._user_client", return_value=mock_db), \
+         patch("app.routes.dashboard.prompts._service_client", return_value=mock_db), \
          patch("app.routes.dashboard.prompts.record_audit_event") as audit:
         resp = _client().post(
             "/dashboard/prompts/p1/versions",

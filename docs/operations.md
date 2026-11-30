@@ -70,6 +70,34 @@ select id, status_code, error_msg, created from net._http_response order by crea
 - Backend logs: Vercel dashboard → project `lexio-backend` → Logs. The queue consumer logs under the function `_py_subscribers/app-queue__consumer`; `vercel logs` from the CLI did not return those lines.
 - The daily health check emails a report to the operator address configured in the `health-check` Edge Function.
 
+## Checking client access to the private schema
+
+`private` is reachable through the REST API (for the backend), so confirm the browser roles cannot use it. Run these read-only (`supabase db query --remote=<ref> --read-only "…"`); each should return **no rows**:
+
+```sql
+-- 1. Tables/views in private that a signed-in or anonymous caller can touch
+select n.nspname||'.'||c.relname as rel
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'private' and c.relkind in ('r','v','m','p','S')
+  and (has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+       or has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE'));
+
+-- 2. Functions anyone but the backend (or the user-path helpers) can execute
+select p.oid::regprocedure::text as fn
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname in ('private','public') and p.prokind = 'f' and p.prosecdef
+  and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+  and p.proname not in ('create_prompt_version_with_vault','current_org_id','current_actor_user_id',
+                        'validate_comparison_access',          -- the 1-argument public one reads the caller's org from the JWT
+                        'handle_new_auth_user','rls_auto_enable'); -- trigger helpers: cannot be called directly
+
+-- 3. Tables in private without row level security
+select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'private' and c.relkind = 'r' and not c.relrowsecurity;
+```
+
+Anything query 2 lists is a `SECURITY DEFINER` function that bypasses table rules and is callable by `anon` or signed-in users: it must check the caller's organisation itself, otherwise revoke it. Do **not** use `information_schema.role_table_grants` for query 1: it only shows grants visible to the connecting role and reported "no grants" while `has_table_privilege` showed access. After any migration that changes grants, also run `supabase/tests/manual/private_schema_exposure.sql` against a local database prepared like production (see its header).
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
