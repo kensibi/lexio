@@ -115,6 +115,10 @@
   --shadow-elevated:            0 18px 60px rgba(31, 35, 54, 0.12);
 }
 
+/* API usage chart: validated pair (dataviz validator, both surfaces). Failed is the reserved "critical" status colour. */
+:root { --usage-ok: #257de0; --usage-bad: #dc3c3d; }
+.dark { --usage-ok: #338ced; --usage-bad: #dc3c3d; }
+
 .dark {
   --background:           #0b0e14;
   --foreground:           #e8f0ff;

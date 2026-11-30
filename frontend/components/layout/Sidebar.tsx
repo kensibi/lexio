@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   FileText, Columns2, BarChart2,
   Key, Users, CreditCard,
-  LogOut, ShieldCheck, X, History,
+  LogOut, ShieldCheck, X, History, Activity,
 } from "lucide-react";
 import { LexioLogo } from "./LexioLogo";
 import { createClient } from "@/lib/supabase";
@@ -32,6 +32,7 @@ const qualityNav: NavItem[] = [
 
 const insightsNav: NavItem[] = [
   { href: "/app/usage", label: "Analytics", icon: BarChart2 },
+  { href: "/app/api-usage", label: "API usage", icon: Activity },
   { href: "/app/audit", label: "Audit Log", icon: History },
 ];
 

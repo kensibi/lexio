@@ -144,3 +144,53 @@ export interface RateLimitStatus {
   limit: number;
   resets_at: string | null;
 }
+
+// ── API usage (GET /dashboard/usage) ───────────────────────────────────────────
+
+export type UsageRange = "24h" | "7d" | "30d";
+
+export interface UsageFailedBy {
+  auth: number;
+  rate_limited: number;
+  client: number;
+  server: number;
+}
+
+export interface UsageTotals {
+  requests: number;
+  succeeded: number;
+  failed: number;
+  failed_by: UsageFailedBy;
+  /** 0..1, null when there were no requests */
+  success_rate: number | null;
+}
+
+export interface UsageSeriesPoint { t: string; succeeded: number; failed: number }
+export interface UsageKeyRow { api_key_id: string | null; name: string | null; key_prefix: string | null; requests: number; failed: number }
+export interface UsagePromptRow { slug: string; requests: number; failed: number }
+export interface UsageRouteRow { route: string; requests: number; failed: number; p95_ms: number | null }
+export interface UsageSdkRow { sdk_version: string; requests: number; failed: number }
+
+export interface UsageFailure {
+  request_id: string;
+  route: string;
+  method: string;
+  status: number;
+  error_code: string | null;
+  key_name: string | null;
+  key_prefix: string | null;
+  prompt_slug: string | null;
+  created_at: string;
+}
+
+export interface UsageResponse {
+  totals: UsageTotals;
+  latency: { p50_ms: number | null; p95_ms: number | null };
+  series: UsageSeriesPoint[];
+  by_key: UsageKeyRow[];
+  by_prompt: UsagePromptRow[];
+  by_route: UsageRouteRow[];
+  by_sdk_version: UsageSdkRow[];
+  recent_failures: UsageFailure[];
+  range: { key: UsageRange; from: string; to: string; bucket: "hour" | "day" };
+}
