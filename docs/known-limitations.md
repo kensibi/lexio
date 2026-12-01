@@ -22,6 +22,8 @@ Current as of 2026-11-28. This replaces `pending_changes.md` and `free-tier-ui-m
 - **The API usage page only shows verified calls.** Calls with a wrong, unknown or revoked key, and unauthenticated calls, cannot be tied to an organisation and are not shown to anyone (see `docs/architecture.md`, "API usage dashboard"). 429s appear only when the rate limiter could verify the key; rejected requests wait up to about 2 s for the key check, so a burst during a slower lookup is undercounted. History is 30 days.
 - **Request ids are not propagated on the legacy `arq` queue backend.** Only the Vercel queue envelope carries `request_id`, so jobs run through Redis/ARQ (local use) do not appear under the originating id in `api_request_log`.
 - **A late failure can overwrite a completed comparison.** The exception path of `run_comparison` sets `failed` without the "never downgrade a completed comparison" guard used on the normal path.
+- **A failed first-version create can leave an orphaned vault secret.** If the version RPC commits but the backend then treats the step as failed (for example an empty response), the compensation in `POST /dashboard/prompts` deletes the version row but not its encrypted template in `vault.secrets` (secret named `prompt_<id>_v<n>`). Rare; clean up by hand.
+- **`system_prompt` is never stored.** `POST /dashboard/prompts/{id}/versions` and `initial_version` accept it, but only the user template is saved.
 
 ## Authentication
 

@@ -27,8 +27,11 @@ cd frontend
 # NEXT_PUBLIC_LEXIO_API_URL=http://localhost:8000   (or https://api.lexio.studio)
 npm run dev        # :3000
 npx tsc --noEmit   # type-check
+npm test           # vitest unit tests (config vitest.config.mts)
 npm run lint       # one known pre-existing error in app/(auth)/login/page.tsx
 ```
+Unit tests cover the pure helpers in `lib/prompts.ts` (slugify, slug validation, variable extraction, New Prompt validation). The New Prompt page keeps its state in `hooks/useNewPromptForm.ts` and renders from `components/prompts/new/*`.
+
 `NEXT_PUBLIC_*` values are baked in at build time; `npm run build` fails without them.
 
 ## Design system

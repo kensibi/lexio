@@ -41,6 +41,7 @@ npm run dev        # :3000 with Turbopack
 npm run build
 npm run lint
 npx tsc --noEmit   # type-check
+npm test           # vitest unit tests
 npx playwright test e2e/lexio-smoke.spec.ts  # smoke test (not yet in CI)
 ```
 
