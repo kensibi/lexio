@@ -31,7 +31,7 @@ Two credential types share the `get_any_context` dependency (`backend/app/auth/d
 - **User JWT**: Supabase session token, verified against the project's JWKS (ES256, audience `authenticated`). The organisation and role come from the token's `app_metadata` (`organisation_id`, `org_role`). Yields `UserContext`.
 - **API key**: `x-api-key: lx_live_...`, looked up by SHA-256 hash in `private.api_keys`, ignoring revoked keys. Yields `ApiKeyContext` with the key's scopes (`read`, `write`, `admin`). Mutating SDK routes check for `write`.
 
-`get_user_context` accepts JWTs only. `require_role(...)` enforces `owner > admin > member > viewer`. Dashboard routes (`/dashboard/*`) are JWT-only; SDK routes (`/sdk/*`) accept either.
+`get_user_context` accepts JWTs only. `require_role(...)` enforces `owner > admin > member > viewer`. Dashboard routes (`/dashboard/*`) are JWT-only; SDK routes (`/sdk/*`) accept either. The exception is the suggestion routes (`/dashboard/suggestions*`), which accept either and use `get_unrestricted_context`, so a prompt-restricted key gets 403. `generate`, `apply` and `feedback` also call `require_write_access`: a JWT user below `member`, or an API key without the `write` scope, gets 403; listing suggestions stays readable by viewers and read-only keys.
 
 Sign-in methods: email/password, Google and GitHub through Supabase Auth, with the redirect handled by `frontend/app/(auth)/callback/route.ts`.
 
