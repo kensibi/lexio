@@ -88,7 +88,7 @@ A comparison is `failed` when every model fails (for example no key saved for th
 client = LexioClient(byok_keys={"anthropic": "sk-ant-..."})
 ```
 
-Inline keys are used in memory for synchronous runs only (at most 4 prompt × model invocations). An asynchronous run that would use an inline key is **rejected with HTTP 400** (raised as the normal API error); for those, save the key in the dashboard (Settings → Provider Keys). Inline keys for providers the run does not use are ignored.
+Inline keys are used in memory for synchronous runs only (at most 4 prompt × model invocations). An asynchronous run that would use an inline key is **rejected with HTTP 400** (raised as the normal API error); for those, save the key in the dashboard (Settings → Provider Keys). A client-level `byok_keys` is sent with every `run_tests` call, so to use a saved key on a run with more than 4 invocations, use a client created without inline keys; before this change such runs silently used the saved key instead. Inline keys for providers the run does not use are ignored.
 
 ## Async client
 

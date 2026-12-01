@@ -252,8 +252,8 @@ def test_run_tests_quota_exhausted_returns_429():
 # ---------------------------------------------------------------------------
 ASYNC_BYOK_DETAIL = (
     "Inline BYOK keys (byok_keys) cannot be used for asynchronous runs. "
-    "Save the provider key in the dashboard (Settings → Provider Keys), "
-    "or run synchronously with async=false and at most 4 prompt × model invocations."
+    "Omit byok_keys for this run to use the provider key saved in the dashboard (Settings → Provider Keys), "
+    "or keep the run to at most 4 prompt × model invocations so it runs synchronously."
 )
 SECRET = "sk-inline-secret-value"
 
@@ -394,3 +394,30 @@ def test_run_tests_async_inline_key_provider_case_insensitive():
     assert resp.json() == {"detail": ASYNC_BYOK_DETAIL}
     _no_writes(db)
     enq.assert_not_called()
+
+
+def test_run_tests_validation_error_does_not_echo_byok_keys():
+    from app.auth.dependencies import get_any_context
+    from app.main import app as real_app
+
+    real_app.dependency_overrides[get_any_context] = lambda: MOCK_CTX
+    try:
+        resp = TestClient(real_app, raise_server_exceptions=False).post(
+            "/sdk/tests", json={"models": ["m"], "byok_keys": {"openai": "sk-SECRET1"}}
+        )
+    finally:
+        real_app.dependency_overrides.clear()
+    assert resp.status_code == 422
+    assert "sk-SECRET" not in resp.text
+    detail = resp.json()["detail"]
+    assert detail and all("loc" in d and "msg" in d for d in detail)
+
+
+def test_run_tests_sync_inline_key_provider_case_insensitive():
+    db = _byok_db({"gpt-4": "openai"})
+    resp, enq, inv = _post_byok(db, {
+        "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"], "byok_keys": {"OpenAI": SECRET},
+    })
+    assert resp.status_code == 200, resp.text
+    inv.assert_called()
+    assert SECRET in (list(inv.call_args.args) + list(inv.call_args.kwargs.values()))

@@ -281,6 +281,20 @@ def _post_create_comparison(payload):
         app.dependency_overrides.clear()
 
 
+def _post_real_app(path, payload):
+    """POST through the real app (app.main) so its global 422 handler is exercised."""
+    from app.auth.dependencies import get_any_context
+    from app.main import app as real_app
+
+    real_app.dependency_overrides[get_any_context] = lambda: ApiKeyContext(
+        org_id="org-1", api_key_id="key-1", scopes=["read", "write"]
+    )
+    try:
+        return TestClient(real_app, raise_server_exceptions=False).post(path, json=payload)
+    finally:
+        real_app.dependency_overrides.clear()
+
+
 def test_create_comparison_rejects_inline_byok_keys():
     secret = "sk-inline-secret-value"
     resp, db, enq = _post_create_comparison({
@@ -290,7 +304,7 @@ def test_create_comparison_rejects_inline_byok_keys():
     assert resp.json() == {"detail": (
         "Inline BYOK keys (byok_keys) are not supported on POST /sdk/comparisons, "
         "which always runs asynchronously. "
-        "Save the provider key in the dashboard (Settings → Provider Keys)."
+        "Omit byok_keys and save the provider key in the dashboard (Settings → Provider Keys)."
     )}
     assert secret not in resp.text
     db.insert.assert_not_called()
@@ -308,11 +322,19 @@ def test_create_comparison_without_inline_keys_unchanged(extra):
 
 
 def test_create_comparison_malformed_byok_keys_does_not_echo_value():
-    resp, db, enq = _post_create_comparison({
+    resp = _post_real_app("/sdk/comparisons", {
         "raw_prompt_text": "hi", "model_ids": ["gpt-4"], "byok_keys": "sk-SECRET",
     })
-    assert resp.status_code == 400
-    assert resp.json()["detail"].startswith("Inline BYOK keys (byok_keys) are not supported")
+    assert resp.status_code == 422
     assert "sk-SECRET" not in resp.text
-    db.insert.assert_not_called()
-    enq.assert_not_called()
+    assert all("loc" in d and "msg" in d for d in resp.json()["detail"])
+
+
+def test_create_comparison_validation_error_does_not_echo_byok_keys():
+    resp = _post_real_app("/sdk/comparisons", {
+        "raw_prompt_text": "hi", "byok_keys": {"openai": "sk-SECRET1"},
+    })
+    assert resp.status_code == 422
+    assert "sk-SECRET" not in resp.text
+    detail = resp.json()["detail"]
+    assert detail and all("loc" in d and "msg" in d for d in detail)

@@ -21,9 +21,7 @@ class CreateComparisonBody(BaseModel):
     variables: dict | None = None
     eval_criteria: list[dict] | None = None
     sample_inputs: list[dict] | None = None
-    # Untyped on purpose: any truthy value is rejected with a 400, so a malformed value
-    # never reaches FastAPI's 422 (which would echo the input, i.e. the key).
-    byok_keys: Any = None
+    byok_keys: dict[str, str] | None = None
 
 
 @router.post("/comparisons")
@@ -44,7 +42,7 @@ async def create_comparison(
             detail=(
                 "Inline BYOK keys (byok_keys) are not supported on POST /sdk/comparisons, "
                 "which always runs asynchronously. "
-                "Save the provider key in the dashboard (Settings \u2192 Provider Keys)."
+                "Omit byok_keys and save the provider key in the dashboard (Settings \u2192 Provider Keys)."
             ),
         )
 

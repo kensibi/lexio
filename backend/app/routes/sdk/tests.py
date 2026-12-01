@@ -22,8 +22,8 @@ _TEMPLATE_VAR_RE = re.compile(r"\{\{(\w+)\}\}")
 
 _ASYNC_BYOK_DETAIL = (
     "Inline BYOK keys (byok_keys) cannot be used for asynchronous runs. "
-    "Save the provider key in the dashboard (Settings \u2192 Provider Keys), "
-    "or run synchronously with async=false and at most 4 prompt \u00d7 model invocations."
+    "Omit byok_keys for this run to use the provider key saved in the dashboard (Settings \u2192 Provider Keys), "
+    "or keep the run to at most 4 prompt \u00d7 model invocations so it runs synchronously."
 )
 
 
@@ -84,8 +84,11 @@ def _missing_vars(template: str, variables: dict) -> list[str]:
 
 
 async def _resolve_byok_key(db: Any, org_id: str, provider: str, byok_keys: dict | None) -> str | None:
-    if byok_keys and provider in byok_keys:
-        return byok_keys[provider]
+    if byok_keys:
+        wanted = (provider or "").lower()
+        for name, value in byok_keys.items():
+            if name.lower() == wanted:
+                return value
     res = (
         db.schema("private")
         .from_("api_keys")
