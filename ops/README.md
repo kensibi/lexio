@@ -44,8 +44,7 @@ back to the old value only if you still hold it; otherwise re-run rotation.
 
 ## No longer used (already removed)
 The environments `secrets-admin` / `secrets-revoke`, `SECRETS_ADMIN_PAT`, OCI Vault / `OCI_*` and the VM SSH secret
-`VM_SSH_PRIVATE_KEY` no longer exist (verified 2026-11-28). The GitHub environments that do exist are `prod`,
-`prod-destructive` and `pypi`; none has required reviewers.
+`VM_SSH_PRIVATE_KEY` no longer exist (verified 2026-11-28). The GitHub environments that do exist are `prod` and `pypi`; none has required reviewers. (A leftover `prod-destructive` environment is unused and can be deleted.)
 
 ## Temporary publish credentials
 `NPM_TOKEN` is not a standing secret. It was added once to publish the re-created `@kenlexio/sdk` and then deleted;

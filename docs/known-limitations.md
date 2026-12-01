@@ -31,7 +31,7 @@ Current as of 2026-11-28. This replaces `pending_changes.md` and `free-tier-ui-m
 
 ## Delivery and tooling
 
-- **The destructive-migration approval gate does not gate.** The `prod-destructive` GitHub environment has no required reviewers, so "Approve Destructive Migration" passes automatically. Add a required reviewer under Settings → Environments to make it a real approval.
+- **No branch protection or environment reviewers.** The repo is private on the free GitHub plan, so a PR with failing tests can still be merged. It cannot deploy: `deploy-production.yml` runs backend tests and the frontend type-check before migrating, and destructive migrations need a manual `APPLY-DESTRUCTIVE` dispatch (see `operations.md`).
 - **Next SDK release needs npm publishing set up.** `@kenlexio/sdk` was re-created and published with a one-time token (since deleted). npm trusted publishing is not configured yet (owner `kensibi` in lowercase, repo `lexio`, workflow `sdk-publish.yml`, no environment). npm may also hold token publishes in "Staged Packages" for manual approval. The package has no provenance because the source repository is private (npm rejects provenance for private repos).
 - **The npm package is ESM only** (`import`, not `require`), Node ≥ 18.
 - **Tests in CI.** Backend `pytest` (147 tests) is not run by any workflow. The PR workflow runs a frontend build, a migration safety check against a local Supabase, Edge Function lint/type-check and an E2E step that runs `npx playwright test` from the repo root, where no Playwright config exists.

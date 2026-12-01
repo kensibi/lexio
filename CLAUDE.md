@@ -165,7 +165,7 @@ Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch re
 
 ### Deployment
 
-Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`: pre-deploy checks → Supabase migrations → edge functions → email templates → smoke test → frontend and backend to Vercel. Do not deploy by hand unless the pipeline is broken. The stack runs on the Vercel **Hobby** plan on purpose (cost is the priority): 300 s function limit, no sub-daily Vercel crons.
+Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`: pre-deploy checks → Supabase migrations → edge functions → email templates → smoke test → frontend and backend to Vercel. Before migrating it runs backend `pytest` and frontend `tsc --noEmit`; destructive migrations need the manual `APPLY-DESTRUCTIVE` dispatch (`docs/operations.md`). Do not deploy by hand unless the pipeline is broken. The stack runs on the Vercel **Hobby** plan on purpose (cost is the priority): 300 s function limit, no sub-daily Vercel crons.
 
 - **Frontend**: Vercel project `lexio` (`lexio.studio`), deployed from `frontend/` (`cd frontend && vercel --prod` if by hand). The `.vercel/project.json` at the repo root is stale; always run from `frontend/`.
 - **Backend**: Vercel project `lexio-backend` (Root Directory `backend/`, region `dub1`, `api.lexio.studio`). The FastAPI app is auto-detected from `app/main.py`; a second function, `_py_subscribers/app-queue__consumer`, is the Vercel Queues consumer (declared in `backend/pyproject.toml`). Avoid a package or directory named `public` under `backend/` — Vercel drops it from the bundle. By hand: `cd backend && vercel deploy --prod`. The Oracle VM is retired; `backend/deploy/` is historical.

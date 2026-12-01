@@ -24,12 +24,21 @@ Current as of 2026-11-28. Architecture is in [`architecture.md`](architecture.md
 
 ## Production pipeline (`deploy-production.yml`, on push to `main` or manual dispatch)
 
-`pre-deploy` (checks, flags destructive migrations) → `approve-destructive` (environment `prod-destructive`; runs only when a destructive migration is detected) → `migrate-production` (`supabase db push`) → `deploy-functions-production` (Edge Functions) → `deploy-email-templates-production` → `smoke-tests-production` → `deploy-backend` and `deploy-frontend` in parallel, each followed by a health check (`https://api.lexio.studio/health`; `https://lexio.studio/login` containing "Lexio" plus `/privacy`). If smoke tests fail, `rollback-on-failure` redeploys the previous Edge Functions (it does not roll back migrations, the backend or the frontend).
+`checks` (backend `pytest`, frontend `tsc --noEmit`) and `pre-deploy` (checks, destructive-migration gate) → `migrate-production` (`supabase db push`; needs both) → `deploy-functions-production` (Edge Functions) → `deploy-email-templates-production` → `smoke-tests-production` → `deploy-backend` and `deploy-frontend` in parallel, each followed by a health check (`https://api.lexio.studio/health`; `https://lexio.studio/login` containing "Lexio" plus `/privacy`). If smoke tests fail, `rollback-on-failure` redeploys the previous Edge Functions (it does not roll back migrations, the backend or the frontend).
 
-- **Migrations:** schema and data changes ship only as files in `supabase/migrations/` through a PR. Never apply them to the remote project by hand. The Supabase CLI needs `--yes` for any hosted change. Read-only checks are fine: `supabase db query --remote --read-only "<sql>"`. The approval gate currently has no required reviewer, so it passes automatically (see known limitations).
+- **Migrations:** schema and data changes ship only as files in `supabase/migrations/` through a PR. Never apply them to the remote project by hand. The Supabase CLI needs `--yes` for any hosted change. Read-only checks are fine: `supabase db query --remote --read-only "<sql>"`. Destructive migrations need a manual approval (next section).
 - **Rolling back the apps:** redeploy a previous deployment of the Vercel project (`vercel rollback` or promote it in the dashboard). The old Oracle VM is retired and is not a rollback target.
 - **Do not deploy by hand** unless the pipeline is broken. Vercel's Git integration is disabled (root `vercel.json`); if you must deploy manually, run `cd frontend && vercel --prod` or `cd backend && vercel deploy --prod`.
 - Vercel environment variables apply to new deployments only: redeploy after changing one. `NEXT_PUBLIC_*` values are inlined into the frontend at build time.
+
+### Destructive migrations
+
+`pre-deploy` runs `.github/scripts/destructive-migrations.sh` (local test: `.github/scripts/test-destructive-migrations.sh`). It only inspects migrations added or modified since the last successful production deploy (the head commit of the last successful `deploy-production.yml` run on `main`; renames count as delete plus add). It flags `DROP TABLE`, `DROP COLUMN` and `DROP SCHEMA` (case-insensitive, any whitespace, including inside SQL comments).
+
+- A push run that finds one fails with an error before any migration or deploy.
+- To apply it: Actions → Deploy to Production → Run workflow on `main`, and type `APPLY-DESTRUCTIVE` in `confirm_destructive`. The run summary records who approved, the commit and the files.
+- Fail-closed: if no previous successful run exists, the base is not usable, or any git command fails, every migration is checked (or the run fails).
+- The old `approve-destructive` job and `prod-destructive` environment are unused; the environment can be deleted in repo settings.
 
 Other workflows: `pr.yml` (PR checks), `deploy-staging.yml` (push to `develop`), `rotate-secrets.yml` and `revoke-secrets.yml` (see [`../ops/README.md`](../ops/README.md)), `sdk-publish.yml` (below).
 
