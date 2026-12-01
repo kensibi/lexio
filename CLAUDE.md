@@ -189,7 +189,7 @@ Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`
 
 ## Known constraints
 
-- BYOK inline keys are not forwarded to async jobs (queue payloads) — only registered vault keys work for async runs
+- BYOK inline keys are never forwarded to async jobs; the API rejects them with HTTP 400 on async runs (`POST /sdk/tests` when async and the key matches a requested model's provider; `POST /sdk/comparisons` whenever `byok_keys` is present). Only registered vault keys work for async runs
 - Billing/subscription UI is intentionally disabled (Day 2 feature)
 - SDKs published at 1.1.0: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI, released by `sdk-publish.yml` (steps in `docs/operations.md`). npm trusted publishing still has to be configured for the next release, and the npm package has no provenance because the repo is private
 - Backend test coverage ~67% (target 80%); backend tests are not run in CI
