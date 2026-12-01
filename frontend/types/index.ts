@@ -91,8 +91,6 @@ export interface ComparisonResult {
   composite_score: number | null;
   scores: Record<string, number> | null;
   error_message: string | null;
-  safety_status: "safe" | "flagged" | "blocked" | null;
-  pii_redacted: boolean;
   raw_output_stored: boolean;
   created_at: string;
 }

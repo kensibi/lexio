@@ -208,17 +208,14 @@ export default function CompareDetailPage() {
                 </div>
               </div>
               <div className="p-4">
-                {/* Safety / PII badges */}
-                {(r.pii_redacted || r.safety_status === "flagged" || r.raw_output_stored === false) && (
+                {r.raw_output_stored === false && (
                   <div className="flex gap-2 mb-2 flex-wrap">
-                    {r.pii_redacted && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(245,158,11,0.15)", color: "#f59e0b" }}>PII Redacted</span>}
-                    {r.safety_status === "flagged" && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(204,75,75,0.15)", color: "#cc4b4b" }}>Safety Warning</span>}
-                    {r.raw_output_stored === false && <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded" style={{ background: "rgba(80,80,80,0.3)", color: "#888" }}>Output Redacted by Policy</span>}
+                    <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Output removed (retention)</span>
                   </div>
                 )}
                 <p className="text-[12px] text-[#d0d0f0] font-mono whitespace-pre-wrap mb-3 min-h-[80px]">
                   {r.raw_output_stored === false
-                    ? <span className="text-[#505050] italic">[Output not stored per org policy]</span>
+                    ? <span className="text-muted-foreground italic">[Output removed after the organisation&apos;s retention period]</span>
                     : r.output_text ?? <span className="text-[#cc4b4b]">No output</span>}
                 </p>
                 <div className="flex gap-4 text-[10px] text-[#7878a0] border-t border-white/[0.04] pt-2">
