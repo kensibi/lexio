@@ -7,6 +7,11 @@ interface PromptEditorProps {
   onChange: (v: string) => void;
   placeholder?: string;
   minHeight?: number;
+  id?: string;
+  ariaLabel?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
+  onBlur?: () => void;
 }
 
 function highlightVariables(text: string): string {
@@ -16,7 +21,9 @@ function highlightVariables(text: string): string {
   );
 }
 
-export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: PromptEditorProps) {
+export function PromptEditor({
+  value, onChange, placeholder, minHeight = 160, id, ariaLabel, ariaInvalid, ariaDescribedBy, onBlur,
+}: PromptEditorProps) {
   const editRef = useRef<HTMLDivElement>(null);
   const [isFocused, setIsFocused] = useState(false);
 
@@ -58,38 +65,29 @@ export function PromptEditor({ value, onChange, placeholder, minHeight = 160 }: 
     }
   }, [value]);
 
+  const boxStyle = { minHeight };
+
   return (
     <div className="relative">
-      <style>{`
-        .var-highlight {
-          background: rgba(245,158,11,0.2);
-          color: #f59e0b;
-          border-radius: 2px;
-          padding: 0 1px;
-          font-style: normal;
-        }
-      `}</style>
       <div
         ref={editRef}
+        id={id}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
         contentEditable
         suppressContentEditableWarning
         onInput={syncHighlights}
         onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+        onBlur={() => { setIsFocused(false); onBlur?.(); }}
         data-placeholder={placeholder}
-        className={`font-mono text-[12px] leading-relaxed p-3 rounded-[4px] outline-none transition-colors whitespace-pre-wrap break-words empty:before:content-[attr(data-placeholder)] empty:before:pointer-events-none`}
-        style={{
-          minHeight,
-          fontFamily: "var(--font-jetbrains), monospace",
-          color: "#d0d0f0",
-          background: "rgba(14,15,26,0.8)",
-          border: `1px solid ${isFocused ? "#8b5cf6" : "rgba(255,255,255,0.06)"}`,
-          boxShadow: isFocused ? "0 0 0 1px rgba(139,92,246,0.2)" : "none",
-        }}
+        style={boxStyle}
+        className={`font-mono text-[12px] leading-relaxed p-3 rounded-[4px] outline-none transition-colors whitespace-pre-wrap break-words text-foreground bg-muted border empty:before:content-[attr(data-placeholder)] empty:before:pointer-events-none empty:before:text-muted-foreground [&_.var-highlight]:rounded-[2px] [&_.var-highlight]:px-px [&_.var-highlight]:bg-primary/15 [&_.var-highlight]:text-primary ${
+          ariaInvalid ? "border-destructive" : isFocused ? "border-primary ring-1 ring-primary/20" : "border-border"
+        }`}
       />
-      <style>{`
-        [data-placeholder]:empty::before { color: #3a3a5a; }
-      `}</style>
     </div>
   );
 }

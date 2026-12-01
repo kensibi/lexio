@@ -22,7 +22,7 @@ export function PromptEditorPanel({ form }: { form: NewPromptForm }) {
         </button>
         {!form.systemCollapsed && (
           <div className="p-3">
-            <PromptEditor value={form.systemPrompt} onChange={form.setSystemPrompt} placeholder="You are a helpful assistant..." minHeight={120} />
+            <PromptEditor ariaLabel="System prompt" value={form.systemPrompt} onChange={form.setSystemPrompt} placeholder="You are a helpful assistant..." minHeight={120} />
           </div>
         )}
       </div>
@@ -32,8 +32,10 @@ export function PromptEditorPanel({ form }: { form: NewPromptForm }) {
           <span className="text-[12px] font-semibold text-foreground">User Prompt</span>
           <span className="text-[10px] text-muted-foreground">Use {"{{variable}}"} for dynamic values</span>
         </div>
-        <div className="p-3 flex-1" onBlur={() => form.touch("userPrompt")} aria-invalid={!!errors.userPrompt}>
-          <PromptEditor value={form.userPrompt} onChange={form.setUserPrompt} placeholder={"Help me with {{task}}. Context: {{context}}"} minHeight={240} />
+        <div className="p-3 flex-1">
+          <PromptEditor value={form.userPrompt} onChange={form.setUserPrompt} placeholder={"Help me with {{task}}. Context: {{context}}"} minHeight={240}
+            ariaLabel="User prompt" ariaInvalid={!!errors.userPrompt} ariaDescribedBy={errors.userPrompt ? "user-prompt-error" : undefined}
+            onBlur={() => form.touch("userPrompt")} />
           {errors.userPrompt && <p id="user-prompt-error" role="alert" className="text-[11px] mt-1 text-destructive">{errors.userPrompt}</p>}
         </div>
         <div className="px-4 py-2 border-t border-border flex items-center justify-between">
