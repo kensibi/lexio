@@ -16,61 +16,38 @@
 -- A view cannot lose columns through CREATE OR REPLACE, hence DROP + CREATE (as in
 -- 20260614000200_expose_result_safety_fields.sql). The recreated view has the same remaining columns in
 -- the same order and the same WHERE clause, and no view options (a definer view, like the original).
--- The migrations never grant on this view explicitly (access comes from the api schema's default
--- privileges), so the DO block copies whatever privileges the view has before it is dropped and applies
--- them to the new one. No CASCADE anywhere: if anything else depended on the view, the DROP would fail.
+-- No CASCADE: if anything else depended on the view, the DROP would fail.
 --
 -- Searched all migrations first: no other view, function, trigger, policy or index references the five
 -- columns (the only mentions are the migration that added them and the view recreated here), and no view
 -- uses SELECT * over private.organisations or private.comparison_results.
 
 -- 1. View ----------------------------------------------------------------------------------------------
-DO $$
-DECLARE
-  g record;
-BEGIN
-  CREATE TEMP TABLE _my_comparison_results_grants ON COMMIT DROP AS
-    SELECT
-      CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE quote_ident(r.rolname) END AS grantee,
-      a.privilege_type
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    CROSS JOIN LATERAL aclexplode(c.relacl) a
-    LEFT JOIN pg_roles r ON r.oid = a.grantee
-    WHERE n.nspname = 'api'
-      AND c.relname = 'my_comparison_results'
-      AND a.grantee <> c.relowner;
+DROP VIEW IF EXISTS api.my_comparison_results;
 
-  DROP VIEW IF EXISTS api.my_comparison_results;
+CREATE VIEW api.my_comparison_results AS
+SELECT
+  cr.id,
+  cr.comparison_id,
+  cr.model_id,
+  cr.invocation_source,
+  cr.output_text,
+  cr.input_tokens,
+  cr.output_tokens,
+  cr.latency_ms,
+  cr.cost_usd,
+  cr.scores,
+  cr.composite_score,
+  cr.error_message,
+  cr.raw_output_stored,
+  cr.created_at
+FROM private.comparison_results cr
+JOIN private.comparisons c ON c.id = cr.comparison_id
+WHERE c.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::uuid;
 
-  CREATE VIEW api.my_comparison_results AS
-  SELECT
-    cr.id,
-    cr.comparison_id,
-    cr.model_id,
-    cr.invocation_source,
-    cr.output_text,
-    cr.input_tokens,
-    cr.output_tokens,
-    cr.latency_ms,
-    cr.cost_usd,
-    cr.scores,
-    cr.composite_score,
-    cr.error_message,
-    cr.raw_output_stored,
-    cr.created_at
-  FROM private.comparison_results cr
-  JOIN private.comparisons c ON c.id = cr.comparison_id
-  WHERE c.organisation_id = (auth.jwt() -> 'app_metadata' ->> 'organisation_id')::uuid;
-
-  FOR g IN SELECT grantee, privilege_type FROM _my_comparison_results_grants LOOP
-    EXECUTE format('GRANT %s ON api.my_comparison_results TO %s', g.privilege_type, g.grantee);
-  END LOOP;
-END;
-$$;
-
--- The dashboard reads this view as a signed-in user; make that explicit even if the copied list was empty.
-GRANT SELECT ON api.my_comparison_results TO authenticated;
+-- Production ACL is owner + anon=SELECT + authenticated=SELECT; set it explicitly so it does not depend on default privileges.
+REVOKE ALL ON api.my_comparison_results FROM anon, authenticated;
+GRANT SELECT ON api.my_comparison_results TO anon, authenticated;
 
 -- 2. Columns -------------------------------------------------------------------------------------------
 -- The CHECK constraints on safety_status and safety_policy_level are dropped with their columns.
