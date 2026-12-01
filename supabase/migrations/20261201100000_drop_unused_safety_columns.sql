@@ -62,3 +62,5 @@ ALTER TABLE private.organisations
   DROP COLUMN IF EXISTS pii_redaction_enabled,
   DROP COLUMN IF EXISTS safety_policy_level,
   DROP COLUMN IF EXISTS raw_output_storage_enabled;
+
+RESET lock_timeout;
