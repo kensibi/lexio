@@ -21,6 +21,7 @@ class CreateComparisonBody(BaseModel):
     variables: dict | None = None
     eval_criteria: list[dict] | None = None
     sample_inputs: list[dict] | None = None
+    byok_keys: dict[str, str] | None = None
 
 
 @router.post("/comparisons")
@@ -34,6 +35,16 @@ async def create_comparison(
         raise HTTPException(status_code=400, detail="model_ids must have 1–5 entries")
     if isinstance(ctx, ApiKeyContext) and "write" not in ctx.scopes:
         raise HTTPException(status_code=403, detail="API key requires 'write' scope")
+
+    if body.byok_keys:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Inline BYOK keys (byok_keys) are not supported on POST /sdk/comparisons, "
+                "which always runs asynchronously. "
+                "Save the provider key in the dashboard (Settings \u2192 Provider Keys)."
+            ),
+        )
 
     org_id = ctx.org_id
     db = _service_client()

@@ -258,3 +258,50 @@ def test_quotas_concurrent_comparisons_allowed_varies_by_plan(plan, expected_con
     body = resp.json()
     assert body["plan"] == plan
     assert body["concurrent_comparisons_allowed"] == expected_concurrency
+
+
+# ---------------------------------------------------------------------------
+# POST /sdk/comparisons rejects inline BYOK keys (#115)
+# ---------------------------------------------------------------------------
+def _post_create_comparison(payload):
+    from unittest.mock import AsyncMock
+    from app.auth.dependencies import get_any_context
+
+    mock_db = _mock_supabase_chain([{"id": "cmp-1"}])
+    mock_db.insert.return_value = mock_db
+    app.dependency_overrides[get_any_context] = lambda: ApiKeyContext(
+        org_id="org-1", api_key_id="key-1", scopes=["read", "write"]
+    )
+    try:
+        with patch("app.routes.sdk.comparisons._service_client", return_value=mock_db), \
+             patch("app.routes.sdk.comparisons.enqueue", new_callable=AsyncMock) as enq:
+            resp = TestClient(app).post("/sdk/comparisons", json=payload)
+            return resp, mock_db, enq
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_create_comparison_rejects_inline_byok_keys():
+    secret = "sk-inline-secret-value"
+    resp, db, enq = _post_create_comparison({
+        "raw_prompt_text": "hi", "model_ids": ["gpt-4"], "byok_keys": {"openai": secret},
+    })
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": (
+        "Inline BYOK keys (byok_keys) are not supported on POST /sdk/comparisons, "
+        "which always runs asynchronously. "
+        "Save the provider key in the dashboard (Settings → Provider Keys)."
+    )}
+    assert secret not in resp.text
+    db.insert.assert_not_called()
+    enq.assert_not_called()
+
+
+@pytest.mark.parametrize("extra", [{}, {"byok_keys": None}, {"byok_keys": {}}])
+def test_create_comparison_without_inline_keys_unchanged(extra):
+    resp, db, enq = _post_create_comparison(
+        {"raw_prompt_text": "hi", "model_ids": ["gpt-4"], **extra}
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"comparison_id": "cmp-1", "status": "pending"}
+    enq.assert_called_once()
