@@ -60,3 +60,7 @@ bruno/environments/
 rotation-state.json
 frontend/test-results/
 frontend/playwright-report/
+
+# python
+.coverage
+.venv/
