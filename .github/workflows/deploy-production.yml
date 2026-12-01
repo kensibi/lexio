@@ -5,6 +5,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      confirm_destructive:
+        description: "Type APPLY-DESTRUCTIVE to apply pending destructive migrations"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   actions: read
@@ -15,8 +21,6 @@ jobs:
     name: Pre-deploy Checks
     runs-on: ubuntu-latest
     # No environment: here — keeps repo-level secrets accessible without environment gates
-    outputs:
-      has_destructive: ${{ steps.destructive-check.outputs.has_destructive }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,40 +44,98 @@ jobs:
             exit 1
           fi
 
-      - name: Check for destructive migrations
-        id: destructive-check
+      - name: Find last successful production deploy
+        id: base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Scan migration files directly — no Supabase CLI or auth needed
-          if grep -rliE "DROP TABLE|DROP COLUMN|DROP SCHEMA" supabase/migrations/ 2>/dev/null; then
+          # Empty on any failure: the detection script then checks every migration (fail closed)
+          sha="$(gh run list --workflow deploy-production.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""' 2>/dev/null || true)"
+          echo "Last successful production deploy: ${sha:-none}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check pending migrations for destructive statements
+        id: destructive-check
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          # A non-zero exit from the script fails this step (never read as "safe")
+          files="$(.github/scripts/destructive-migrations.sh "$BASE_SHA" "$HEAD_SHA")"
+          if [ -n "$files" ]; then
             echo "has_destructive=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::Destructive migration detected — manual approval required"
-            grep -riE "DROP TABLE|DROP COLUMN|DROP SCHEMA" supabase/migrations/ || true
+            {
+              echo "files<<DESTRUCTIVE_FILES_EOF"
+              echo "$files"
+              echo "DESTRUCTIVE_FILES_EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "::warning::Pending migrations contain destructive statements:"
+            echo "$files"
           else
             echo "has_destructive=false" >> "$GITHUB_OUTPUT"
-            echo "No destructive statements found in migration files"
+            echo "No destructive statements in pending migrations"
           fi
 
-  approve-destructive:
-    name: Approve Destructive Migration
+      - name: Destructive migration gate
+        if: steps.destructive-check.outputs.has_destructive == 'true'
+        env:
+          FILES: ${{ steps.destructive-check.outputs.files }}
+          CONFIRM: ${{ inputs.confirm_destructive }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$REF" = "refs/heads/main" ] && [ "$CONFIRM" = "APPLY-DESTRUCTIVE" ]; then
+            {
+              echo "### Destructive migrations approved"
+              echo "- Approved by: $ACTOR"
+              echo "- Commit: $COMMIT"
+              echo "- Files:"
+              while IFS= read -r f; do echo "  - $f"; done <<< "$FILES"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Destructive migrations approved by $ACTOR for $COMMIT"
+          else
+            echo "::error::Pending migrations contain destructive statements (DROP TABLE/COLUMN/SCHEMA) and were not approved:"
+            echo "$FILES"
+            echo "::error::To proceed: Actions -> Deploy to Production -> Run workflow on main, and type APPLY-DESTRUCTIVE in confirm_destructive."
+            exit 1
+          fi
+
+  checks:
+    name: Tests
     runs-on: ubuntu-latest
-    needs: pre-deploy
-    if: needs.pre-deploy.outputs.has_destructive == 'true'
-    environment: prod-destructive
     steps:
-      - name: Destructive migration approved
-        run: echo "Destructive migration manually approved — proceeding"
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          pip install -e ".[dev]"
+          pytest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend type-check
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
 
   migrate-production:
     name: Apply Migrations to Production
     runs-on: ubuntu-latest
-    needs:
-      - pre-deploy
-      - approve-destructive
-    if: |
-      always() &&
-      needs.pre-deploy.result == 'success' &&
-      (needs.pre-deploy.outputs.has_destructive == 'false' ||
-       needs.approve-destructive.result == 'success')
+    needs: [pre-deploy, checks]
     environment: prod
     steps:
       - uses: actions/checkout@v4
