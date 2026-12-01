@@ -6,6 +6,8 @@ import { callFunction } from "@/lib/api";
 import { extractVariables, slugify, validateNewPrompt } from "@/lib/prompts";
 import type { VariableDefinition } from "@/types";
 
+const SLUG_TAKEN = "A prompt with this slug already exists";
+
 type Field = "name" | "slug" | "userPrompt";
 
 export function useNewPromptForm() {
@@ -24,6 +26,7 @@ export function useNewPromptForm() {
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [conflictSlug, setConflictSlug] = useState<string | null>(null);
 
   const slug = slugManual ? manualSlug : slugify(name);
   const variables = extractVariables(systemPrompt + "\n" + userPrompt).map(
@@ -34,6 +37,7 @@ export function useNewPromptForm() {
 
   const allErrors = validateNewPrompt({ name, slug, userPrompt });
   const errors: typeof allErrors = {};
+  if (conflictSlug !== null && conflictSlug === slug && !allErrors.slug) errors.slug = SLUG_TAKEN;
   (Object.keys(allErrors) as Field[]).forEach(f => {
     if (attempted || touched[f] || (f === "slug" && slugManual)) errors[f] = allErrors[f];
   });
@@ -85,7 +89,9 @@ export function useNewPromptForm() {
       });
       router.push("/app/prompts");
     } catch (e) {
-      setSubmitError((e as Error).message);
+      const message = (e as Error).message;
+      if (message === SLUG_TAKEN) setConflictSlug(slug);
+      else setSubmitError(message);
       setSaving(false);
     }
   }

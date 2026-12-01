@@ -15,7 +15,7 @@ export function VariableSidebar({ variables, onChange }: VariableSidebarProps) {
     return (
       <div className="p-4 text-center">
         <p className="text-[11px] text-muted-foreground">
-          Use <code className="px-1 rounded font-mono bg-muted text-primary">{"{{variable}}"}</code> in your prompt to define variables.
+          Use <code className="px-1 rounded font-mono bg-primary/15 text-foreground">{"{{variable}}"}</code> in your prompt to define variables.
         </p>
       </div>
     );
@@ -31,7 +31,7 @@ export function VariableSidebar({ variables, onChange }: VariableSidebarProps) {
       {variables.map(v => (
         <div key={v.name} className="rounded p-2.5 space-y-2 border border-border">
           <div className="flex items-center gap-2">
-            <code className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted text-primary">
+            <code className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-primary/15 text-foreground">
               {"{{"}{v.name}{"}}"}
             </code>
           </div>

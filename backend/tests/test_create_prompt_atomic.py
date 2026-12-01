@@ -4,6 +4,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from fastapi import FastAPI
+from postgrest.exceptions import APIError
 from fastapi.testclient import TestClient
 
 from app.auth.dependencies import get_user_context
@@ -115,7 +116,7 @@ def test_version_rpc_raising_compensates_and_returns_502():
     service_db = _service_db()
     resp, audit = _post(user_db, service_db)
     assert resp.status_code == 502
-    assert resp.json()["detail"] == "Could not create the first version; nothing was saved"
+    assert resp.json()["detail"] == "Could not create the prompt; nothing was saved"
     assert _deleted_tables(service_db)[-2:] == ["prompt_versions", "prompts"]
     service_db.eq.assert_any_call("prompt_id", "p-1")
     service_db.eq.assert_any_call("id", "p-1")
@@ -148,3 +149,37 @@ def test_compensation_failure_still_returns_502():
     resp, audit = _post(user_db, service_db)
     assert resp.status_code == 502
     audit.assert_not_called()
+
+
+def test_duplicate_slug_returns_409():
+    user_db = MagicMock()
+    user_db.schema.return_value = user_db
+    user_db.rpc.return_value.execute.side_effect = APIError(
+        {"message": "duplicate key value", "code": "23505", "details": "", "hint": ""}
+    )
+    resp, audit = _post(user_db, _service_db())
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "A prompt with this slug already exists"
+    audit.assert_not_called()
+
+
+def test_other_api_error_is_not_converted_to_409():
+    user_db = MagicMock()
+    user_db.schema.return_value = user_db
+    user_db.rpc.return_value.execute.side_effect = APIError(
+        {"message": "nope", "code": "42501", "details": "", "hint": ""}
+    )
+    app.dependency_overrides[get_user_context] = lambda: CTX
+    try:
+        with patch(f"{MOD}._user_client", return_value=user_db), \
+             patch(f"{MOD}._service_client", return_value=_service_db()), \
+             patch(f"{MOD}.record_audit_event"):
+            resp = TestClient(app, raise_server_exceptions=False).post("/dashboard/prompts", json=BODY)
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 500
+
+
+def test_underscore_slug_rejected_with_422():
+    resp, _ = _post(_user_db(), _service_db(), {**BODY, "slug": "my_prompt"})
+    assert resp.status_code == 422

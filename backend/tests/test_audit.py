@@ -265,6 +265,12 @@ def test_sdk_manage_mutations_record_audit(method, url, body, action):
     assert "SECRET" not in str(audit.call_args)
 
 
+def test_sdk_create_prompt_rejects_underscore_slug():
+    _override_api_key()
+    resp = _client().post("/sdk/prompts", json={"slug": "my_prompt", "name": "N"})
+    assert resp.status_code == 422
+
+
 def test_sdk_empty_patch_skips_update_and_audit():
     _override_api_key()
     mock_db = _chain({"id": "p1"})

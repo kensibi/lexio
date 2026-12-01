@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
 
 from app.auth.dependencies import _service_client, _user_client, get_user_context, require_role
@@ -26,7 +27,7 @@ class CreateVersionBody(BaseModel):
 
 
 class CreatePromptBody(BaseModel):
-    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9\-_]{0,63}$')
+    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9-]{0,63}$')
     name: str
     description: str | None = None
     tags: list[str] = []
@@ -80,11 +81,16 @@ async def create_prompt(
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
     db = _user_client(ctx.jwt_token)
-    result = db.schema("api").rpc("create_prompt", {
-        "p_slug": body.slug,
-        "p_name": body.name,
-        "p_description": body.description,
-    }).execute()
+    try:
+        result = db.schema("api").rpc("create_prompt", {
+            "p_slug": body.slug,
+            "p_name": body.name,
+            "p_description": body.description,
+        }).execute()
+    except APIError as exc:
+        if exc.code == "23505":
+            raise HTTPException(status_code=409, detail="A prompt with this slug already exists") from exc
+        raise
     prompt_id = result.data
 
     version_id: str | None = None
@@ -103,7 +109,7 @@ async def create_prompt(
             if isinstance(exc, HTTPException):
                 raise
             raise HTTPException(
-                status_code=502, detail="Could not create the first version; nothing was saved"
+                status_code=502, detail="Could not create the prompt; nothing was saved"
             ) from exc
 
     record_audit_event(ctx, "prompt.create", "prompt", prompt_id,

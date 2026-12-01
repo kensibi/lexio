@@ -1,7 +1,7 @@
 import type { VariableDefinition } from "@/types";
 
-/** Identical to the backend `CreatePromptBody` slug pattern. */
-export const SLUG_PATTERN = /^[a-z0-9][a-z0-9\-_]{0,63}$/;
+/** Matches the backend `CreatePromptBody` pattern and the `prompts_slug_format` DB check (no underscore). */
+export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 export function slugify(s: string): string {
   return s
@@ -39,7 +39,7 @@ export function validateNewPrompt(input: {
   if (!input.slug) errors.slug = "Slug is required";
   else if (!isValidSlug(input.slug))
     errors.slug =
-      "Use lowercase letters, numbers, - or _; start with a letter or number; max 64 characters";
+      "Use lowercase letters, numbers or -; start with a letter or number; max 64 characters";
   if (!input.userPrompt.trim()) errors.userPrompt = "User prompt is required";
   return errors;
 }

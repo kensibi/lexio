@@ -37,11 +37,12 @@ describe("slugify", () => {
 
 describe("isValidSlug", () => {
   it("accepts valid slugs", () => {
-    expect(isValidSlug("my-prompt_1")).toBe(true);
+    expect(isValidSlug("my-prompt-1")).toBe(true);
     expect(isValidSlug("a".repeat(64))).toBe(true);
   });
   it("rejects uppercase, leading hyphen, too long, empty", () => {
     expect(isValidSlug("My-Prompt")).toBe(false);
+    expect(isValidSlug("my_prompt")).toBe(false);
     expect(isValidSlug("-abc")).toBe(false);
     expect(isValidSlug("a".repeat(65))).toBe(false);
     expect(isValidSlug("")).toBe(false);
@@ -76,7 +77,7 @@ describe("validateNewPrompt", () => {
   });
   it("rejects invalid slug", () => {
     expect(validateNewPrompt({ ...ok, slug: "Bad Slug" }).slug).toBe(
-      "Use lowercase letters, numbers, - or _; start with a letter or number; max 64 characters",
+      "Use lowercase letters, numbers or -; start with a letter or number; max 64 characters",
     );
   });
   it("requires non-blank user prompt", () => {

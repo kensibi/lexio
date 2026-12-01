@@ -84,7 +84,7 @@ export function PromptEditor({
         onBlur={() => { setIsFocused(false); onBlur?.(); }}
         data-placeholder={placeholder}
         style={boxStyle}
-        className={`font-mono text-[12px] leading-relaxed p-3 rounded-[4px] outline-none transition-colors whitespace-pre-wrap break-words text-foreground bg-muted border empty:before:content-[attr(data-placeholder)] empty:before:pointer-events-none empty:before:text-muted-foreground [&_.var-highlight]:rounded-[2px] [&_.var-highlight]:px-px [&_.var-highlight]:bg-primary/15 [&_.var-highlight]:text-primary ${
+        className={`font-mono text-[12px] leading-relaxed p-3 rounded-[4px] outline-none transition-colors whitespace-pre-wrap break-words text-foreground bg-muted border empty:before:content-[attr(data-placeholder)] empty:before:pointer-events-none empty:before:text-muted-foreground [&_.var-highlight]:rounded-[2px] [&_.var-highlight]:px-px [&_.var-highlight]:bg-primary/15 [&_.var-highlight]:text-foreground ${
           ariaInvalid ? "border-destructive" : isFocused ? "border-primary ring-1 ring-primary/20" : "border-border"
         }`}
       />
