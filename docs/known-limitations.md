@@ -1,6 +1,6 @@
 # Known limitations
 
-Current as of 2026-11-28. This replaces `pending_changes.md` and `free-tier-ui-mode.md`. Each item says how it was established; "code reading" means it was derived from the source and not exercised against production.
+Current as of 2026-12-01. This replaces `pending_changes.md` and `free-tier-ui-mode.md`. Each item says how it was established; "code reading" means it was derived from the source and not exercised against production.
 
 ## Product and API
 
@@ -17,7 +17,7 @@ Current as of 2026-11-28. This replaces `pending_changes.md` and `free-tier-ui-m
 - **Only providers with a saveable key can run.** Keys can be registered for Anthropic, OpenAI, Google, Groq and DeepSeek. Configured models exist for Anthropic (`claude-haiku-4-5-20251001`), DeepSeek and Groq (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`). The OpenRouter models in `model_configurations` cannot run (OpenRouter is not a supported key provider), there are no OpenAI or Google models, and the self-hosted `phi35-eval-v1` has no endpoint. Groq retired its Llama 3.x, Mixtral and Gemma 2 models; those rows are inactive.
 - **Inline BYOK keys are not forwarded to queued runs.** Keys passed to the SDK client work for synchronous calls only; asynchronous runs use keys saved in the dashboard.
 - **Retention covers raw output text only.** The nightly purge blanks `comparison_results.output_text` after `retention_days` (default 90). It does not touch prompts, versions, scores, usage or audit logs. There is no UI for changing `retention_days`.
-- **No PII redaction or safety checks on outputs.** Lexio stores and shows model output as returned; it does not redact PII or run safety checks. The unused columns for these (`pii_redacted`, `safety_status` and related organisation settings) were dropped.
+- **No PII redaction or safety checks on model inputs or outputs.** Lexio stores and shows prompts and model output as supplied or returned; it does not redact PII or run safety checks, and no setting enables either (code and schema reading). The old `pii_redacted`, `safety_status` and related organisation columns were removed, so ignore them in older schemas.
 - **Billing is intentionally disabled** (free plan only). Pro/Team show as "Paused / Not selectable" on the billing page, and upgrade and Stripe portal entry points are removed from the UI. The backend only exposes `GET /dashboard/billing/entitlement`; there is no billing-portal route. All other UI surfaces (API keys, provider keys, team, comparisons, usage) are fully available.
 - **The API usage page only shows verified calls.** Calls with a wrong, unknown or revoked key, and unauthenticated calls, cannot be tied to an organisation and are not shown to anyone (see `docs/architecture.md`, "API usage dashboard"). 429s appear only when the rate limiter could verify the key; rejected requests wait up to about 2 s for the key check, so a burst during a slower lookup is undercounted. History is 30 days.
 - **Request ids are not propagated on the legacy `arq` queue backend.** Only the Vercel queue envelope carries `request_id`, so jobs run through Redis/ARQ (local use) do not appear under the originating id in `api_request_log`.

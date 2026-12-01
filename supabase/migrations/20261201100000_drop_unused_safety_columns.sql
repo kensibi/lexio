@@ -22,6 +22,9 @@
 -- columns (the only mentions are the migration that added them and the view recreated here), and no view
 -- uses SELECT * over private.organisations or private.comparison_results.
 
+-- Fail fast instead of queuing reads behind a long transaction while the ACCESS EXCLUSIVE locks are taken.
+SET lock_timeout = '5s';
+
 -- 1. View ----------------------------------------------------------------------------------------------
 DROP VIEW IF EXISTS api.my_comparison_results;
 
