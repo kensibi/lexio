@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase";
@@ -126,17 +126,12 @@ function LoginForm() {
   const supabase = createClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() =>
+    searchParams.get("error") === "auth_callback_failed" ? "Authentication failed. Please try again." : null
+  );
   const [loading, setLoading] = useState(false);
   const [githubLoading, setGithubLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-
-  useEffect(() => {
-    const urlError = searchParams.get("error");
-    if (urlError === "auth_callback_failed") {
-      setError("Authentication failed. Please try again.");
-    }
-  }, [searchParams]);
 
   async function handleGitHub() {
     setGithubLoading(true);

@@ -31,7 +31,7 @@ pytest -k "test_health"                # single test
 
 Requires `.env` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`. Optional: `REDIS_URL` (set `REDIS_URL=none` to run without Redis; rate limits and quota then fail open) and `QUEUE_BACKEND` (`arq` default, `vercel`, or `inline` to run jobs in-process with no worker or Redis).
 
-Backend suite: 147 tests, all passing (coverage ~67%). The production deploy workflow runs them (and the frontend type-check) before migrating; PR checks are added separately in PR #123, so still run `pytest` yourself before opening a PR.
+Backend suite: ~450 tests, all passing (coverage ~77%). `deploy-production.yml` runs it (and the frontend `tsc` type-check) in its `checks` job before migrating. `pr.yml` also has a `Backend Tests` job plus frontend `tsc` and lint, but the `PR Checks` workflow is currently disabled in the repository settings, so those do not run until it is re-enabled; run `pytest` yourself before opening a PR.
 
 ### Frontend
 
@@ -192,7 +192,7 @@ Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`
 - BYOK inline keys are not forwarded to async jobs (queue payloads) — only registered vault keys work for async runs
 - Billing/subscription UI is intentionally disabled (Day 2 feature)
 - SDKs published at 1.1.0: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI, released by `sdk-publish.yml` (steps in `docs/operations.md`). npm trusted publishing still has to be configured for the next release, and the npm package has no provenance because the repo is private
-- Backend test coverage ~67% (target 80%); backend tests run only in the production deploy workflow (PR checks: PR #123)
+- Backend test coverage ~77% (target 80%); `deploy-production.yml` runs the backend suite and frontend type-check before migrating; `pr.yml` has the same checks plus lint, but the `PR Checks` workflow is currently disabled in repository settings
 - The Playwright smoke test (`frontend/e2e/lexio-smoke.spec.ts`) is run by hand; there is no Playwright config, and the PR workflow's E2E step runs `npx playwright test` from the repo root
 - Webhooks fire only for promotions/rollbacks, product emails are produced only by the daily health check, and the SDK `runTests` flow is broken: full list in `docs/known-limitations.md`
 
