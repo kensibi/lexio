@@ -100,6 +100,15 @@ async def get_unrestricted_context(
     return ctx
 
 
+def require_write_access(ctx: Union[UserContext, ApiKeyContext]) -> None:
+    """Refuse callers that may not change data: a user below member, or an API key without `write`."""
+    if isinstance(ctx, ApiKeyContext):
+        if "write" not in ctx.scopes:
+            raise HTTPException(status_code=403, detail="API key missing write scope")
+    elif ROLE_RANKS.get(ctx.role, 0) < ROLE_RANKS["member"]:
+        raise HTTPException(status_code=403, detail="Insufficient role")
+
+
 def require_role(*roles: str):
     """Accept one role (minimum_role) or multiple allowed roles."""
     def dependency(user: Annotated[UserContext, Depends(get_user_context)]) -> UserContext:
