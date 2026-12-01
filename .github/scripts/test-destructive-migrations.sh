@@ -77,6 +77,70 @@ RC=$?
 set -e
 check "8 wrong arg count exits 2" "2" "$RC"
 
+# ---- fix round 1 cases (fresh repo each) ----
+newrepo() { rm -rf "$TMP/r2"; mkdir "$TMP/r2"; cd "$TMP/r2"; g init -q -b main .; }
+run2() { (cd "$TMP/r2" && "$SCRIPT" "$@" 2>/dev/null); }
+
+newrepo
+mig 001_a.sql "create table x (id int);"
+B=$(commit b)
+g mv supabase/migrations/001_a.sql supabase/migrations/002_b.sql
+printf 'drop table x;\n' >>supabase/migrations/002_b.sql
+H=$(commit rename-edit)
+check "9 rename plus edit adding DROP printed" "supabase/migrations/002_b.sql" "$(run2 "$B" "$H")"
+
+newrepo
+mig 001_a.sql "drop table x;"
+B=$(commit b)
+g mv supabase/migrations/001_a.sql supabase/migrations/002_b.sql
+H=$(commit pure-rename)
+check "10 pure rename of destructive file printed" "supabase/migrations/002_b.sql" "$(run2 "$B" "$H")"
+
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+mig $'002_caf\303\251.sql' "DROP TABLE x;"
+mig "003 spaced name.sql" "DROP TABLE y;"
+H=$(commit odd-names)
+EXP=$(printf '%s\n%s' "supabase/migrations/002_café.sql" "supabase/migrations/003 spaced name.sql")
+check "11 non-ASCII and spaced names printed (diff)" "$EXP" "$(run2 "$B" "$H" | sort)"
+check "12 non-ASCII and spaced names printed (fallback)" "$EXP" "$(run2 "" "$H" | sort)"
+
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+{ echo "DROP TABLE big;"; head -c 1500000 /dev/zero | tr '\0' 'a'; echo; } >supabase/migrations/002_big.sql
+H=$(commit big)
+check "13 large file with DROP on line 1 printed" "supabase/migrations/002_big.sql" "$(run2 "$B" "$H")"
+
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+mig 002_two.sql "DROP  TABLE x;"
+printf 'DROP\tTABLE x;\n' >supabase/migrations/003_tab.sql
+printf 'DROP\nTABLE x;\n' >supabase/migrations/004_nl.sql
+H=$(commit ws)
+EXP=$(printf '%s\n%s\n%s' supabase/migrations/002_two.sql supabase/migrations/003_tab.sql supabase/migrations/004_nl.sql)
+check "14 whitespace variants printed" "$EXP" "$(run2 "$B" "$H" | sort)"
+
+# git failure: a missing blob must make the script fail, not report nothing
+newrepo
+mig 001_a.sql "drop table x;"
+H=$(commit z)
+BLOB=$(git rev-parse "$H:supabase/migrations/001_a.sql")
+rm -f ".git/objects/${BLOB%"${BLOB#??}"}/${BLOB#??}"
+set +e
+(cd "$TMP/r2" && "$SCRIPT" "" "$H" >/dev/null 2>&1)
+RC=$?
+set -e
+if [ "$RC" -ne 0 ]; then echo "PASS: 15 git failure exits non-zero ($RC)"; else echo "FAIL: 15 git failure exited 0"; FAILS=$((FAILS + 1)); fi
+set +e
+(cd "$TMP/r2" && "$SCRIPT" "" "deadbeef" >/dev/null 2>&1)
+RC=$?
+set -e
+check "16 unknown HEAD exits 2" "2" "$RC"
+cd "$TMP/repo"
+
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failure(s)"
   exit 1
