@@ -80,7 +80,7 @@ A comparison is `failed` when every model fails (for example no key saved for th
 
 ## Test runs (`run_tests`)
 
-`run_tests(RunTestsConfig(prompts=[PromptEntry(slug=...)], models=[...], evaluator=True))` runs several prompts across several models (runs above 4 invocations, or with `async_mode=True`, are queued). **Known issue:** the SDK reads the result from the comparison endpoint using the run id and expects a top-level `results` list, which the test-run endpoints do not return, so `run_tests` and `wait_for_result(run_id)` do not currently return usable results. Use `submit_comparison` above until this is fixed. See [`docs/known-limitations.md`](../../docs/known-limitations.md).
+`run_tests(RunTestsConfig(prompts=[PromptEntry(slug=...)], models=[...], evaluator=True))` runs several prompts across several models (runs above 4 prompt × model invocations are queued; the explicit async flag is currently ignored by the API, see [`docs/known-limitations.md`](../../docs/known-limitations.md)). **Known issue:** the SDK reads the result from the comparison endpoint using the run id and expects a top-level `results` list, which the test-run endpoints do not return, so `run_tests` and `wait_for_result(run_id)` do not currently return usable results. Use `submit_comparison` above until this is fixed. See [`docs/known-limitations.md`](../../docs/known-limitations.md).
 
 ## BYOK keys at call time
 
