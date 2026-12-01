@@ -57,9 +57,9 @@ async def list_prompts(
     return {"data": result.data or [], "total": len(result.data or [])}
 
 
-def _discard_new_prompt(ctx: UserContext, prompt_id: Any) -> None:
+def _discard_new_prompt(ctx: UserContext, prompt_id: Any) -> bool:
     """Hard-delete a prompt created moments ago (versions first: prompt_versions.prompt_id has
-    no ON DELETE CASCADE) so the slug is free for a retry. Never raises."""
+    no ON DELETE CASCADE) so the slug is free for a retry. Never raises; returns whether it worked."""
     try:
         svc = _service_client()
         svc.schema("private").from_("prompt_versions").delete().eq("prompt_id", prompt_id).execute()
@@ -71,8 +71,10 @@ def _discard_new_prompt(ctx: UserContext, prompt_id: Any) -> None:
             .eq("organisation_id", ctx.org_id)
             .execute()
         )
+        return True
     except Exception:
         logger.exception("Could not remove prompt %s after a failed create", prompt_id)
+        return False
 
 
 @router.post("/prompts", status_code=201)
@@ -96,20 +98,31 @@ async def create_prompt(
     version_id: str | None = None
     version_number = 1
     if body.tags or body.initial_version:
+        step = "tags_failed"
+        tags_applied = False
         try:
             if body.tags:
                 db.schema("api").rpc("update_prompt", {"p_id": prompt_id, "p_tags": body.tags}).execute()
+                tags_applied = True
             if body.initial_version:
+                step = "version_failed"
                 version_id, version_number = _create_version(ctx, prompt_id, body.initial_version)
                 if not version_id:
                     raise RuntimeError("version RPC returned no id")
         except Exception as exc:
             logger.exception("Creating prompt %s failed after the prompt row was written", prompt_id)
-            _discard_new_prompt(ctx, prompt_id)
+            deleted = _discard_new_prompt(ctx, prompt_id)
+            # api.create_prompt (and update_prompt) already wrote immutable audit_log rows;
+            # record the compensation so the history is truthful. Never include template text.
+            record_audit_event(ctx, "prompt.create_rolled_back", "prompt", prompt_id,
+                               after={"slug": body.slug, "reason": step,
+                                      "prompt_deleted": deleted, "tags_applied": tags_applied})
             if isinstance(exc, HTTPException):
                 raise
             raise HTTPException(
-                status_code=502, detail="Could not create the prompt; nothing was saved"
+                status_code=502,
+                detail=("Could not create the prompt; nothing was saved" if deleted
+                        else "Could not create the prompt; a partial prompt may remain — contact support"),
             ) from exc
 
     record_audit_event(ctx, "prompt.create", "prompt", prompt_id,

@@ -90,6 +90,18 @@ def _deleted_tables(db):
     return [c.args[0] for c in db.from_.call_args_list]
 
 
+def _assert_only_rollback(audit, reason, *, prompt_deleted, tags_applied):
+    assert [c.args[1] for c in audit.call_args_list] == ["prompt.create_rolled_back"]
+    call = audit.call_args_list[0]
+    assert call.args[2:4] == ("prompt", "p-1")
+    assert call.kwargs["after"] == {
+        "slug": "my-slug",
+        "reason": reason,
+        "prompt_deleted": prompt_deleted,
+        "tags_applied": tags_applied,
+    }
+
+
 def test_create_with_initial_version_calls_both_rpcs_and_audits_twice():
     user_db = _user_db(version_data=[{"id": "v-1"}])
     resp, audit = _post(user_db, _service_db())
@@ -121,7 +133,7 @@ def test_version_rpc_raising_compensates_and_returns_502():
     service_db.eq.assert_any_call("prompt_id", "p-1")
     service_db.eq.assert_any_call("id", "p-1")
     service_db.eq.assert_any_call("organisation_id", "org-1")
-    audit.assert_not_called()
+    _assert_only_rollback(audit, "version_failed", prompt_deleted=True, tags_applied=True)
 
 
 def test_version_rpc_empty_data_compensates_and_returns_502():
@@ -130,7 +142,7 @@ def test_version_rpc_empty_data_compensates_and_returns_502():
     resp, audit = _post(user_db, service_db)
     assert resp.status_code == 502
     assert _deleted_tables(service_db)[-2:] == ["prompt_versions", "prompts"]
-    audit.assert_not_called()
+    _assert_only_rollback(audit, "version_failed", prompt_deleted=True, tags_applied=True)
 
 
 def test_tags_failure_compensates_and_returns_502():
@@ -139,16 +151,33 @@ def test_tags_failure_compensates_and_returns_502():
     resp, audit = _post(user_db, service_db)
     assert resp.status_code == 502
     assert _deleted_tables(service_db)[-2:] == ["prompt_versions", "prompts"]
-    audit.assert_not_called()
+    _assert_only_rollback(audit, "tags_failed", prompt_deleted=True, tags_applied=False)
 
 
-def test_compensation_failure_still_returns_502():
+def test_version_failure_without_tags_reports_tags_not_applied():
+    user_db = _user_db(version_effect=RuntimeError("boom"))
+    body = {**BODY, "tags": []}
+    resp, audit = _post(user_db, _service_db(), body)
+    assert resp.status_code == 502
+    _assert_only_rollback(audit, "version_failed", prompt_deleted=True, tags_applied=False)
+
+
+def test_compensation_failure_returns_partial_prompt_detail():
     user_db = _user_db(version_effect=RuntimeError("boom"))
     service_db = _service_db()
     service_db.execute.side_effect = RuntimeError("delete failed")
     resp, audit = _post(user_db, service_db)
     assert resp.status_code == 502
-    audit.assert_not_called()
+    assert resp.json()["detail"] == "Could not create the prompt; a partial prompt may remain — contact support"
+    _assert_only_rollback(audit, "version_failed", prompt_deleted=False, tags_applied=True)
+
+
+def test_rollback_audit_never_contains_template_or_error_text():
+    user_db = _user_db(version_effect=RuntimeError("boom SECRET TEMPLATE"))
+    resp, audit = _post(user_db, _service_db())
+    assert resp.status_code == 502
+    assert "SECRET TEMPLATE" not in str(audit.call_args_list)
+    assert "boom" not in str(audit.call_args_list)
 
 
 def test_duplicate_slug_returns_409():
