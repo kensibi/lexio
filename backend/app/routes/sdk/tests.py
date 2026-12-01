@@ -20,6 +20,13 @@ router = APIRouter()
 _TEMPLATE_VAR_RE = re.compile(r"\{\{(\w+)\}\}")
 
 
+_ASYNC_BYOK_DETAIL = (
+    "Inline BYOK keys (byok_keys) cannot be used for asynchronous runs. "
+    "Omit byok_keys for this run to use the provider key saved in the dashboard (Settings \u2192 Provider Keys), "
+    "or keep the run to at most 4 prompt \u00d7 model invocations so it runs synchronously."
+)
+
+
 class RunTestsBody(BaseModel):
     prompts: list[dict]
     models: list[str]
@@ -77,8 +84,11 @@ def _missing_vars(template: str, variables: dict) -> list[str]:
 
 
 async def _resolve_byok_key(db: Any, org_id: str, provider: str, byok_keys: dict | None) -> str | None:
-    if byok_keys and provider in byok_keys:
-        return byok_keys[provider]
+    if byok_keys:
+        wanted = (provider or "").lower()
+        for name, value in byok_keys.items():
+            if name.lower() == wanted:
+                return value
     res = (
         db.schema("private")
         .from_("api_keys")
@@ -177,6 +187,16 @@ async def run_tests(
 
     total_invocations = len(resolved_prompts) * len(body.models)
     run_async = body.async_ or total_invocations > 4
+
+    # Inline BYOK keys are never forwarded to queued jobs; reject rather than silently drop.
+    # Runs before any DB write or enqueue. Only keys for providers actually used by a
+    # requested model count (a globally configured unused key must not block the run).
+    if run_async and body.byok_keys:
+        used_providers = {
+            (models[m].get("provider") or "").lower() for m in body.models if m in models
+        }
+        if any(p.lower() in used_providers for p in body.byok_keys):
+            raise HTTPException(status_code=400, detail=_ASYNC_BYOK_DETAIL)
 
     # Create test_run record
     run_id = str(uuid.uuid4())

@@ -245,3 +245,179 @@ def test_run_tests_quota_exhausted_returns_429():
     resp = _post_with_redis(r)
     assert resp.status_code == 429
     assert resp.json() == {"detail": "Rate limit exceeded"}
+
+
+# ---------------------------------------------------------------------------
+# Inline BYOK keys are rejected on asynchronous runs (#115)
+# ---------------------------------------------------------------------------
+ASYNC_BYOK_DETAIL = (
+    "Inline BYOK keys (byok_keys) cannot be used for asynchronous runs. "
+    "Omit byok_keys for this run to use the provider key saved in the dashboard (Settings → Provider Keys), "
+    "or keep the run to at most 4 prompt × model invocations so it runs synchronously."
+)
+SECRET = "sk-inline-secret-value"
+
+
+def _byok_db(providers: dict[str, str]):
+    """Mock db: prompt lookup, model configs for `providers` (model_id -> provider)."""
+    pv_row = {
+        "id": "pv-1",
+        "version_number": 1,
+        "system_prompt": None,
+        "template_text": "Say hello",
+        "prompts": {"id": "p-1", "slug": "my-prompt", "organisation_id": "org-1"},
+    }
+    cfgs = [
+        {"model_id": m, "provider": p, "invocation_url": "https://x/v1", "input_cost_per_1k": 0.01,
+         "output_cost_per_1k": 0.03}
+        for m, p in providers.items()
+    ]
+    db = MagicMock()
+    for name in ("schema", "from_", "select", "eq", "in_", "is_", "limit", "order",
+                 "insert", "update", "upsert", "rpc"):
+        getattr(db, name).return_value = db
+    state = {"n": 0}
+
+    def execute():
+        state["n"] += 1
+        r = MagicMock()
+        if state["n"] == 1:
+            r.data = [pv_row]
+        elif state["n"] == 2:
+            r.data = cfgs
+        else:
+            r.data = []
+        return r
+
+    db.execute.side_effect = execute
+    return db
+
+
+def _post_byok(db, payload, invoke=None):
+    from app.auth.dependencies import get_any_context
+
+    app.dependency_overrides[get_any_context] = lambda: MOCK_CTX
+    try:
+        with patch("app.routes.sdk.tests._service_client", return_value=db), \
+             patch("app.routes.sdk.tests._enqueue_job", new_callable=AsyncMock) as enq, \
+             patch("app.routes.sdk.tests._invoke_model", new_callable=AsyncMock,
+                   return_value={"output_text": "hi", "input_tokens": 1, "output_tokens": 1,
+                                 "latency_ms": 1}) as inv:
+            app.state.redis = None
+            resp = TestClient(app, raise_server_exceptions=False).post("/sdk/tests", json=payload)
+            return resp, enq, inv
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _no_writes(db):
+    db.insert.assert_not_called()
+
+
+def test_run_tests_async_with_matching_inline_key_rejected():
+    db = _byok_db({"gpt-4": "openai"})
+    # The SDK's wire key "async" is currently not mapped by RunTestsBody (pre-existing, tracked separately).
+    resp, enq, _ = _post_byok(db, {
+        "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"], "async_": True,
+        "byok_keys": {"openai": SECRET},
+    })
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": ASYNC_BYOK_DETAIL}
+    assert SECRET not in resp.text
+    _no_writes(db)
+    enq.assert_not_called()
+
+
+def test_run_tests_implicit_async_with_matching_inline_key_rejected():
+    db = _byok_db({"gpt-4": "openai"})
+    # 5 prompt refs x 1 model = 5 invocations -> implicit async
+    db_prompts = [{"slug": "my-prompt"}] * 5
+    resp, enq, _ = _post_byok(_multi(db), {
+        "prompts": db_prompts, "models": ["gpt-4"], "async": False,
+        "byok_keys": {"openai": SECRET},
+    })
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": ASYNC_BYOK_DETAIL}
+    enq.assert_not_called()
+
+
+def _multi(db):
+    """Make every prompt lookup succeed, then model configs, for a 5-prompt run."""
+    pv_row = {
+        "id": "pv-1", "version_number": 1, "system_prompt": None, "template_text": "Say hello",
+        "prompts": {"id": "p-1", "slug": "my-prompt", "organisation_id": "org-1"},
+    }
+    cfg = {"model_id": "gpt-4", "provider": "openai", "invocation_url": "https://x/v1",
+           "input_cost_per_1k": 0.01, "output_cost_per_1k": 0.03}
+    state = {"n": 0}
+
+    def execute():
+        state["n"] += 1
+        r = MagicMock()
+        r.data = [pv_row] if state["n"] <= 5 else ([cfg] if state["n"] == 6 else [])
+        return r
+
+    db.execute.side_effect = execute
+    return db
+
+
+def test_run_tests_async_with_unrelated_inline_key_proceeds():
+    db = _byok_db({"gpt-4": "openai"})
+    resp, enq, _ = _post_byok(db, {
+        "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"], "async_": True,
+        "byok_keys": {"anthropic": SECRET},
+    })
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "queued"
+    enq.assert_called_once()
+
+
+def test_run_tests_sync_with_inline_key_unchanged():
+    db = _byok_db({"gpt-4": "openai"})
+    resp, enq, inv = _post_byok(db, {
+        "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"],
+        "byok_keys": {"openai": SECRET},
+    })
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "complete"
+    inv.assert_called_once()
+    assert inv.call_args.args[2] == SECRET
+
+
+def test_run_tests_async_inline_key_provider_case_insensitive():
+    db = _byok_db({"gpt-4": "openai"})
+    resp, enq, _ = _post_byok(db, {
+        "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"], "async_": True,
+        "byok_keys": {"OpenAI": SECRET},
+    })
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": ASYNC_BYOK_DETAIL}
+    _no_writes(db)
+    enq.assert_not_called()
+
+
+def test_run_tests_validation_error_does_not_echo_byok_keys():
+    from app.auth.dependencies import get_any_context
+    from app.main import app as real_app
+
+    real_app.dependency_overrides[get_any_context] = lambda: MOCK_CTX
+    try:
+        resp = TestClient(real_app, raise_server_exceptions=False).post(
+            "/sdk/tests", json={"models": ["m"], "byok_keys": {"openai": "sk-SECRET1"}}
+        )
+    finally:
+        real_app.dependency_overrides.clear()
+    assert resp.status_code == 422
+    assert "sk-SECRET" not in resp.text
+    detail = resp.json()["detail"]
+    assert detail and all("loc" in d and "msg" in d for d in detail)
+
+
+def test_run_tests_sync_inline_key_provider_case_insensitive():
+    db = _byok_db({"gpt-4": "openai"})
+    resp, enq, inv = _post_byok(db, {
+        "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"], "byok_keys": {"OpenAI": SECRET},
+    })
+    assert resp.status_code == 200, resp.text
+    inv.assert_called()
+    assert SECRET in (list(inv.call_args.args) + list(inv.call_args.kwargs.values()))

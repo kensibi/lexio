@@ -31,7 +31,7 @@ Two credential types share the `get_any_context` dependency (`backend/app/auth/d
 - **User JWT**: Supabase session token, verified against the project's JWKS (ES256, audience `authenticated`). The organisation and role come from the token's `app_metadata` (`organisation_id`, `org_role`). Yields `UserContext`.
 - **API key**: `x-api-key: lx_live_...`, looked up by SHA-256 hash in `private.api_keys`, ignoring revoked keys. Yields `ApiKeyContext` with the key's scopes (`read`, `write`, `admin`). Mutating SDK routes check for `write`.
 
-`get_user_context` accepts JWTs only. `require_role(...)` enforces `owner > admin > member > viewer`. Dashboard routes (`/dashboard/*`) are JWT-only; SDK routes (`/sdk/*`) accept either.
+`get_user_context` accepts JWTs only. `require_role(...)` enforces `owner > admin > member > viewer`. Dashboard routes (`/dashboard/*`) are JWT-only; SDK routes (`/sdk/*`) accept either. The exception is the suggestion routes (`/dashboard/suggestions*`), which accept either and use `get_unrestricted_context`, so a prompt-restricted key gets 403. `generate`, `apply` and `feedback` also call `require_write_access`: a JWT user below `member`, or an API key without the `write` scope, gets 403; listing suggestions stays readable by viewers and read-only keys.
 
 Sign-in methods: email/password, Google and GitHub through Supabase Auth, with the redirect handled by `frontend/app/(auth)/callback/route.ts`.
 
@@ -63,6 +63,8 @@ All application tables are in the `private` schema. The `api` schema exposes rea
 `api` functions: `create_prompt`, `update_prompt`, `delete_prompt`, `restore_prompt`, `create_prompt_version`, `promote_version`, `revoke_api_key`, `update_member_role`, `remove_member`, `record_feedback`.
 
 **Prompt storage.** Template text is encrypted in `vault.secrets`. Always read it through the `private.prompt_versions_with_template` view (column `template_text`) and write it with `private.create_prompt_version_with_vault(...)`. The dashboard prompt page gets decrypted templates from `GET /dashboard/prompts/{id}/versions`.
+
+**Creating a prompt.** `POST /dashboard/prompts` accepts optional `tags` and an optional `initial_version` (`user_prompt_template`, `system_prompt`, `label`, `variable_definitions`). The prompt and its first version are created all-or-nothing: if applying tags or creating the version fails, the new prompt and any version row are hard-deleted and the call returns 502 ("Could not create the prompt; nothing was saved", or "...a partial prompt may remain — contact support" if the cleanup itself failed). Success returns 201 `{id}`, plus `version_id` when a version was created, and the backend's `prompt.create` / `prompt_version.create` audit events are written only after success. A rolled-back create records a `prompt.create_rolled_back` audit event (`slug`, `reason` `tags_failed` or `version_failed`, `prompt_deleted`, `tags_applied`; never template text).
 
 **Model configuration.** `private.model_configurations` defines each runnable model: provider, `invocation_url`, auth header and prefix, `request_format` (`openai_chat`, `anthropic_messages` or `google_generate`), per-1k token costs and limits. Adding a model is a row insert (ship it as a migration). Active models today: Anthropic `claude-haiku-4-5-20251001`, DeepSeek `deepseek-chat` / `deepseek-reasoner`, Groq `openai/gpt-oss-20b` / `openai/gpt-oss-120b`, plus OpenRouter and self-hosted rows that cannot be run (see [known limitations](known-limitations.md)).
 

@@ -31,7 +31,7 @@ pytest -k "test_health"                # single test
 
 Requires `.env` with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`. Optional: `REDIS_URL` (set `REDIS_URL=none` to run without Redis; rate limits and quota then fail open) and `QUEUE_BACKEND` (`arq` default, `vercel`, or `inline` to run jobs in-process with no worker or Redis).
 
-Backend suite: 147 tests, all passing (coverage ~67%). No CI workflow runs them, so run `pytest` yourself before opening a PR.
+Backend suite: ~450 tests, all passing (coverage ~77%). `deploy-production.yml` runs it (and the frontend `tsc` type-check) in its `checks` job before migrating. `pr.yml` also has a `Backend Tests` job plus frontend `tsc` and lint, but the `PR Checks` workflow is currently disabled in the repository settings, so those do not run until it is re-enabled; run `pytest` yourself before opening a PR.
 
 ### Frontend
 
@@ -41,6 +41,7 @@ npm run dev        # :3000 with Turbopack
 npm run build
 npm run lint
 npx tsc --noEmit   # type-check
+npm test           # vitest unit tests
 npx playwright test e2e/lexio-smoke.spec.ts  # smoke test (not yet in CI)
 ```
 
@@ -165,7 +166,7 @@ Response shapes use `{ data: [...] }` for list endpoints. Single-prompt fetch re
 
 ### Deployment
 
-Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`: pre-deploy checks → Supabase migrations → edge functions → email templates → smoke test → frontend and backend to Vercel. Do not deploy by hand unless the pipeline is broken. The stack runs on the Vercel **Hobby** plan on purpose (cost is the priority): 300 s function limit, no sub-daily Vercel crons.
+Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`: pre-deploy checks → Supabase migrations → edge functions → email templates → smoke test → frontend and backend to Vercel. Before migrating it runs backend `pytest` and frontend `tsc --noEmit`; destructive migrations need the manual `APPLY-DESTRUCTIVE` dispatch (`docs/operations.md`). Do not deploy by hand unless the pipeline is broken. The stack runs on the Vercel **Hobby** plan on purpose (cost is the priority): 300 s function limit, no sub-daily Vercel crons.
 
 - **Frontend**: Vercel project `lexio` (`lexio.studio`), deployed from `frontend/` (`cd frontend && vercel --prod` if by hand). The `.vercel/project.json` at the repo root is stale; always run from `frontend/`.
 - **Backend**: Vercel project `lexio-backend` (Root Directory `backend/`, region `dub1`, `api.lexio.studio`). The FastAPI app is auto-detected from `app/main.py`; a second function, `_py_subscribers/app-queue__consumer`, is the Vercel Queues consumer (declared in `backend/pyproject.toml`). Avoid a package or directory named `public` under `backend/` — Vercel drops it from the bundle. By hand: `cd backend && vercel deploy --prod`. The Oracle VM is retired; `backend/deploy/` is historical.
@@ -189,10 +190,10 @@ Everything deploys from GitHub Actions `deploy-production.yml` on push to `main`
 
 ## Known constraints
 
-- BYOK inline keys are not forwarded to async jobs (queue payloads) — only registered vault keys work for async runs
+- BYOK inline keys are never forwarded to async jobs; the API rejects them with HTTP 400 on async runs (`POST /sdk/tests` when async and the key matches a requested model's provider; `POST /sdk/comparisons` whenever `byok_keys` is present). Only registered vault keys work for async runs
 - Billing/subscription UI is intentionally disabled (Day 2 feature)
 - SDKs published at 1.1.0: `@kenlexio/sdk` on npm, `lexio-sdk` on PyPI, released by `sdk-publish.yml` (steps in `docs/operations.md`). npm trusted publishing still has to be configured for the next release, and the npm package has no provenance because the repo is private
-- Backend test coverage ~67% (target 80%); backend tests are not run in CI
+- Backend test coverage ~77% (target 80%); `deploy-production.yml` runs the backend suite and frontend type-check before migrating; `pr.yml` has the same checks plus lint, but the `PR Checks` workflow is currently disabled in repository settings
 - The Playwright smoke test (`frontend/e2e/lexio-smoke.spec.ts`) is run by hand; there is no Playwright config, and the PR workflow's E2E step runs `npx playwright test` from the repo root
 - Webhooks fire only for promotions/rollbacks, product emails are produced only by the daily health check, and the SDK `runTests` flow is broken: full list in `docs/known-limitations.md`
 

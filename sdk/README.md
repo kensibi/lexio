@@ -147,7 +147,7 @@ for r in result.results:
 
 - Status moves `pending` → `running` → `complete` | `failed`. It is `failed` only when every model fails; each result's error message says why (for example no key saved for that provider).
 - **Scoring is opt-in:** without `eval_criteria` / `evalCriteria`, no judge scoring happens. With criteria, each output gets a 1–5 score per criterion with written reasoning, written by a separate asynchronous job; poll again if `evaluatorScore` is still empty when the comparison completes.
-- Inline BYOK keys passed to the client (`byokKeys`) are used for synchronous runs only; asynchronous runs need keys saved in the dashboard.
+- Inline BYOK keys (`byokKeys`) work only for synchronous `runTests` calls (at most 4 prompt × model invocations). An asynchronous run that would use an inline key is rejected with HTTP 400 and surfaces as a normal API error; save the key in the dashboard (Settings → Provider Keys) for async runs. A client-level `byokKeys` is sent with every `runTests` call, so to use a saved key on a run with more than 4 invocations, use a client created without inline keys. Before this change such runs silently used the saved key instead. Inline keys for providers the run does not use are ignored.
 - `listComparisons(promptSlug?, limit = 20)` / `list_comparisons(prompt_slug=None, limit=20)` returns recent comparisons.
 
 ---

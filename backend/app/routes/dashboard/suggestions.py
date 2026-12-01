@@ -8,7 +8,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from app.auth.dependencies import _service_client, _user_client, get_any_context, get_user_context
+from app.auth.dependencies import (
+    _service_client,
+    _user_client,
+    get_unrestricted_context,
+    require_write_access,
+)
 from app.config import get_settings
 from app.evaluator.judge import invoke_judge
 from app.models.auth import ApiKeyContext, UserContext
@@ -36,8 +41,9 @@ class GenerateSuggestionsBody(BaseModel):
 @router.post("/suggestions/generate")
 async def generate_suggestions(
     body: GenerateSuggestionsBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
+    require_write_access(ctx)
     org_id = ctx.org_id
     db = _service_client()
     settings = get_settings()
@@ -135,7 +141,7 @@ Suggest 2-3 prompt improvements. For each suggestion, output JSON with keys: rev
 
 @router.get("/suggestions")
 async def list_suggestions(
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
     comparison_id: str = Query(...),
 ):
     db = _service_client()
@@ -153,8 +159,9 @@ async def list_suggestions(
 @router.post("/suggestions/{suggestion_id}/apply")
 async def apply_suggestion(
     suggestion_id: str,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
+    require_write_access(ctx)
     org_id = ctx.org_id
     user_id = ctx.user_id if isinstance(ctx, UserContext) else None
 
@@ -254,8 +261,9 @@ async def apply_suggestion(
 async def record_feedback(
     suggestion_id: str,
     body: FeedbackBody,
-    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_any_context)],
+    ctx: Annotated[UserContext | ApiKeyContext, Depends(get_unrestricted_context)],
 ):
+    require_write_access(ctx)
     if body.event_type not in VALID_EVENT_TYPES:
         raise HTTPException(status_code=400, detail=f"event_type must be one of: {', '.join(VALID_EVENT_TYPES)}")
 

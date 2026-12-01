@@ -1,10 +1,12 @@
 """Dashboard routes: prompt CRUD."""
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError
 from pydantic import BaseModel, Field
 
 from app.auth.dependencies import _service_client, _user_client, get_user_context, require_role
@@ -14,19 +16,7 @@ from app.services.audit import record_audit_event
 from app.services.promotion import PromotionError
 
 router = APIRouter()
-
-
-class CreatePromptBody(BaseModel):
-    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9\-_]{0,63}$')
-    name: str
-    description: str | None = None
-    tags: list[str] = []
-
-
-class UpdatePromptBody(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    tags: list[str] | None = None
+logger = logging.getLogger(__name__)
 
 
 class CreateVersionBody(BaseModel):
@@ -34,6 +24,20 @@ class CreateVersionBody(BaseModel):
     system_prompt: str | None = None
     label: str | None = None
     variable_definitions: list[dict[str, Any]] = []
+
+
+class CreatePromptBody(BaseModel):
+    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9-]{0,63}$')
+    name: str
+    description: str | None = None
+    tags: list[str] = []
+    initial_version: CreateVersionBody | None = None
+
+
+class UpdatePromptBody(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    tags: list[str] | None = None
 
 
 @router.get("/prompts")
@@ -53,20 +57,85 @@ async def list_prompts(
     return {"data": result.data or [], "total": len(result.data or [])}
 
 
+def _discard_new_prompt(ctx: UserContext, prompt_id: Any) -> bool:
+    """Hard-delete a prompt created moments ago (versions first: prompt_versions.prompt_id has
+    no ON DELETE CASCADE) so the slug is free for a retry. Never raises; returns whether it worked."""
+    try:
+        svc = _service_client()
+        svc.schema("private").from_("prompt_versions").delete().eq("prompt_id", prompt_id).execute()
+        (
+            svc.schema("private")
+            .from_("prompts")
+            .delete()
+            .eq("id", prompt_id)
+            .eq("organisation_id", ctx.org_id)
+            .execute()
+        )
+        return True
+    except Exception:
+        logger.exception("Could not remove prompt %s after a failed create", prompt_id)
+        return False
+
+
 @router.post("/prompts", status_code=201)
 async def create_prompt(
     body: CreatePromptBody,
     ctx: Annotated[UserContext, Depends(get_user_context)],
 ):
     db = _user_client(ctx.jwt_token)
-    result = db.schema("api").rpc("create_prompt", {
-        "p_slug": body.slug,
-        "p_name": body.name,
-        "p_description": body.description,
-    }).execute()
-    record_audit_event(ctx, "prompt.create", "prompt", result.data,
-                       after={"slug": body.slug, "name": body.name, "description": body.description})
-    return {"id": result.data}
+    try:
+        result = db.schema("api").rpc("create_prompt", {
+            "p_slug": body.slug,
+            "p_name": body.name,
+            "p_description": body.description,
+        }).execute()
+    except APIError as exc:
+        if exc.code == "23505":
+            raise HTTPException(status_code=409, detail="A prompt with this slug already exists") from exc
+        raise
+    prompt_id = result.data
+
+    version_id: str | None = None
+    version_number = 1
+    if body.tags or body.initial_version:
+        step = "tags_failed"
+        tags_applied = False
+        try:
+            if body.tags:
+                db.schema("api").rpc("update_prompt", {"p_id": prompt_id, "p_tags": body.tags}).execute()
+                tags_applied = True
+            if body.initial_version:
+                step = "version_failed"
+                version_id, version_number = _create_version(ctx, prompt_id, body.initial_version)
+                if not version_id:
+                    raise RuntimeError("version RPC returned no id")
+        except Exception as exc:
+            logger.exception("Creating prompt %s failed after the prompt row was written", prompt_id)
+            deleted = _discard_new_prompt(ctx, prompt_id)
+            # api.create_prompt (and update_prompt) already wrote immutable audit_log rows;
+            # record the compensation so the history is truthful. Never include template text.
+            record_audit_event(ctx, "prompt.create_rolled_back", "prompt", prompt_id,
+                               after={"slug": body.slug, "reason": step,
+                                      "prompt_deleted": deleted, "tags_applied": tags_applied})
+            if isinstance(exc, HTTPException):
+                raise
+            raise HTTPException(
+                status_code=502,
+                detail=("Could not create the prompt; nothing was saved" if deleted
+                        else "Could not create the prompt; a partial prompt may remain — contact support"),
+            ) from exc
+
+    record_audit_event(ctx, "prompt.create", "prompt", prompt_id,
+                       after={"slug": body.slug, "name": body.name,
+                              "description": body.description, "tags": body.tags})
+    response: dict[str, Any] = {"id": prompt_id}
+    if body.initial_version:
+        # Never log template text — version metadata only.
+        record_audit_event(ctx, "prompt_version.create", "prompt_version", version_id,
+                           after={"prompt_id": prompt_id, "version_number": version_number,
+                                  "label": body.initial_version.label or "stable"})
+        response["version_id"] = version_id
+    return response
 
 
 @router.put("/prompts/{prompt_id}")
@@ -138,6 +207,34 @@ async def list_versions(
     return {"data": result.data or []}
 
 
+def _create_version(ctx: UserContext, prompt_id: str, body: CreateVersionBody) -> tuple[str | None, int]:
+    """Create the next version through the user-path RPC; returns (version_id, version_number)."""
+    reader = _service_client()
+    db = _user_client(ctx.jwt_token)
+    version_count = (
+        reader.schema("private")
+        .from_("prompt_versions")
+        .select("id", count="exact")
+        .eq("prompt_id", prompt_id)
+        .execute()
+    )
+    next_version = (version_count.count or 0) + 1
+
+    variable_schema = {v["name"]: {"type": v.get("type", "string")} for v in body.variable_definitions} if body.variable_definitions else {}
+
+    result = db.schema("private").rpc("create_prompt_version_with_vault", {
+        "p_prompt_id": prompt_id,
+        "p_version_number": next_version,
+        "p_label": body.label or "stable",
+        "p_template_text": body.user_prompt_template,
+        "p_variable_schema": variable_schema,
+    }).execute()
+
+    rows = result.data or []
+    version_id = rows[0]["id"] if rows else None
+    return version_id, next_version
+
+
 @router.post("/prompts/{prompt_id}/versions", status_code=201)
 async def create_version(
     prompt_id: str,
@@ -161,28 +258,7 @@ async def create_version(
     if not prompt_check or not prompt_check.data:
         raise HTTPException(status_code=404, detail="Prompt not found")
 
-    db = _user_client(ctx.jwt_token)
-    version_count = (
-        reader.schema("private")
-        .from_("prompt_versions")
-        .select("id", count="exact")
-        .eq("prompt_id", prompt_id)
-        .execute()
-    )
-    next_version = (version_count.count or 0) + 1
-
-    variable_schema = {v["name"]: {"type": v.get("type", "string")} for v in body.variable_definitions} if body.variable_definitions else {}
-
-    result = db.schema("private").rpc("create_prompt_version_with_vault", {
-        "p_prompt_id": prompt_id,
-        "p_version_number": next_version,
-        "p_label": body.label or "stable",
-        "p_template_text": body.user_prompt_template,
-        "p_variable_schema": variable_schema,
-    }).execute()
-
-    rows = result.data or []
-    version_id = rows[0]["id"] if rows else None
+    version_id, next_version = _create_version(ctx, prompt_id, body)
     # Never log template text — version metadata only.
     record_audit_event(ctx, "prompt_version.create", "prompt_version", version_id,
                        after={"prompt_id": prompt_id, "version_number": next_version, "label": body.label or "stable"})
