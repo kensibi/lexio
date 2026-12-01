@@ -19,7 +19,7 @@ def _require_write(ctx: UserContext | ApiKeyContext) -> None:
 
 
 class CreatePromptBody(BaseModel):
-    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9\-_]{0,63}$')
+    slug: str = Field(pattern=r'^[a-z0-9][a-z0-9-]{0,63}$')
     name: str
     description: str | None = None
     tags: list[str] = []
