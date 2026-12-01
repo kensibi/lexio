@@ -7,9 +7,12 @@
 # Notes for callers:
 # - Matching is a text search (case-insensitive, whitespace normalised so
 #   newlines/tabs count as spaces) for: DROP TABLE|COLUMN|SCHEMA; any
-#   "ALTER TABLE ... DROP " (so ALTER TABLE t DROP c, DROP IF EXISTS c, and also
+#   "ALTER TABLE ... DROP" within one statement (so ALTER TABLE t DROP c, DROP IF
+#   EXISTS c, ADD x int,DROP y, /*c*/DROP y, and also
 #   DROP CONSTRAINT/DEFAULT/NOT NULL, which are flagged on purpose: safe
-#   direction); and TRUNCATE. Text inside SQL comments (e.g. "-- DROP TABLE") is
+#   direction); and TRUNCATE. Keywords are delimited by any non-identifier
+#   character (not only whitespace), so ",DROP" and "*/DROP" match while
+#   identifiers such as dropped_at do not. Text inside SQL comments (e.g. "-- DROP TABLE") is
 #   also flagged: it just forces a manual run.
 # - Files that are not regular files (mode other than 100644/100755, e.g.
 #   symlinks) are flagged without reading content (fail closed).
@@ -28,7 +31,8 @@ fi
 
 BASE_SHA="$1"
 HEAD_SHA="$2"
-PATTERN='(DROP[[:space:]]+(TABLE|COLUMN|SCHEMA)|ALTER[[:space:]]+TABLE[^;]*[[:space:]]DROP[[:space:]]|(^|[^[:alnum:]_])TRUNCATE([^[:alnum:]_]|$))'
+B='[^[:alnum:]_]'
+PATTERN="((^|${B})DROP${B}+(TABLE|COLUMN|SCHEMA)(${B}|\$)|(^|${B})ALTER${B}+TABLE[^;]*${B}DROP(${B}|\$)|(^|${B})TRUNCATE(${B}|\$))"
 
 if ! git rev-parse --verify --quiet "${HEAD_SHA}^{commit}" >/dev/null; then
   echo "HEAD_SHA is not a commit: $HEAD_SHA" >&2

@@ -185,6 +185,19 @@ set -e
 if [ "$RC" -ne 0 ]; then echo "PASS: 21 newline in path exits non-zero ($RC)"; else echo "FAIL: 21 newline in path exited 0"; FAILS=$((FAILS + 1)); fi
 cd "$TMP/repo"
 
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+mig 002_a.sql "ALTER TABLE t ADD x int,DROP y;"
+mig 003_b.sql "alter table t add x int,drop column y;"
+mig 004_c.sql "ALTER TABLE t /*c*/DROP y;"
+mig 005_d.sql "ALTER TABLE t ADD dropped_at timestamptz;"
+mig 006_e.sql "ALTER TABLE t RENAME COLUMN a TO b; SELECT 1;"
+H=$(commit boundaries)
+EXP=$(printf '%s\n%s\n%s' supabase/migrations/002_a.sql supabase/migrations/003_b.sql supabase/migrations/004_c.sql)
+check "22 punctuation-bounded DROP flagged; dropped_at and RENAME not" "$EXP" "$(run2 "$B" "$H" | sort)"
+cd "$TMP/repo"
+
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failure(s)"
   exit 1
