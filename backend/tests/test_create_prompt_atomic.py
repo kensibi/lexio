@@ -1,0 +1,150 @@
+"""POST /dashboard/prompts creating a prompt and its first version in one request."""
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.auth.dependencies import get_user_context
+from app.models.auth import UserContext
+from app.routes.dashboard import router as dashboard_router
+
+app = FastAPI()
+app.include_router(dashboard_router)
+
+CTX = UserContext(user_id="user-1", org_id="org-1", role="admin", jwt_token="tok")
+MOD = "app.routes.dashboard.prompts"
+
+BODY = {
+    "slug": "my-slug",
+    "name": "My Prompt",
+    "description": "d",
+    "tags": ["a", "b"],
+    "initial_version": {
+        "user_prompt_template": "SECRET TEMPLATE {{x}}",
+        "variable_definitions": [{"name": "x", "type": "string"}],
+        "label": "draft",
+    },
+}
+
+
+def _result(data=None, count=None):
+    r = MagicMock()
+    r.data = data
+    r.count = count
+    return r
+
+
+def _user_db(version_effect=None, version_data=None, tags_effect=None):
+    """User client: create_prompt -> id, update_prompt -> ok, version RPC configurable."""
+    db = MagicMock()
+    db.schema.return_value = db
+
+    def rpc(name, params):
+        call = MagicMock()
+        if name == "create_prompt":
+            call.execute.return_value = _result("p-1")
+        elif name == "update_prompt":
+            if tags_effect:
+                call.execute.side_effect = tags_effect
+            else:
+                call.execute.return_value = _result(None)
+        else:
+            if version_effect:
+                call.execute.side_effect = version_effect
+            else:
+                call.execute.return_value = _result(version_data)
+        return call
+
+    db.rpc.side_effect = rpc
+    return db
+
+
+def _service_db():
+    db = MagicMock()
+    for m in ("schema", "from_", "select", "eq", "is_", "maybe_single", "delete"):
+        getattr(db, m).return_value = db
+    db.execute.return_value = _result({"id": "p-1"}, count=0)
+    return db
+
+
+def _post(user_db, service_db, body=BODY):
+    app.dependency_overrides[get_user_context] = lambda: CTX
+    try:
+        with patch(f"{MOD}._user_client", return_value=user_db), \
+             patch(f"{MOD}._service_client", return_value=service_db), \
+             patch(f"{MOD}.record_audit_event") as audit:
+            resp = TestClient(app).post("/dashboard/prompts", json=body)
+    finally:
+        app.dependency_overrides.clear()
+    return resp, audit
+
+
+def _rpc_names(db):
+    return [c.args[0] for c in db.rpc.call_args_list]
+
+
+def _deleted_tables(db):
+    return [c.args[0] for c in db.from_.call_args_list]
+
+
+def test_create_with_initial_version_calls_both_rpcs_and_audits_twice():
+    user_db = _user_db(version_data=[{"id": "v-1"}])
+    resp, audit = _post(user_db, _service_db())
+    assert resp.status_code == 201
+    assert resp.json() == {"id": "p-1", "version_id": "v-1"}
+    assert "create_prompt" in _rpc_names(user_db)
+    assert "create_prompt_version_with_vault" in _rpc_names(user_db)
+    assert [c.args[1] for c in audit.call_args_list] == ["prompt.create", "prompt_version.create"]
+    assert audit.call_args_list[0].kwargs["after"]["tags"] == ["a", "b"]
+    assert "SECRET TEMPLATE" not in str(audit.call_args_list)
+
+
+def test_create_with_tags_calls_update_prompt():
+    user_db = _user_db()
+    body = {"slug": "my-slug", "name": "N", "tags": ["a"]}
+    resp, _ = _post(user_db, _service_db(), body)
+    assert resp.status_code == 201
+    assert resp.json() == {"id": "p-1"}
+    user_db.rpc.assert_any_call("update_prompt", {"p_id": "p-1", "p_tags": ["a"]})
+
+
+def test_version_rpc_raising_compensates_and_returns_502():
+    user_db = _user_db(version_effect=RuntimeError("boom"))
+    service_db = _service_db()
+    resp, audit = _post(user_db, service_db)
+    assert resp.status_code == 502
+    assert resp.json()["detail"] == "Could not create the first version; nothing was saved"
+    assert _deleted_tables(service_db)[-2:] == ["prompt_versions", "prompts"]
+    service_db.eq.assert_any_call("prompt_id", "p-1")
+    service_db.eq.assert_any_call("id", "p-1")
+    service_db.eq.assert_any_call("organisation_id", "org-1")
+    audit.assert_not_called()
+
+
+def test_version_rpc_empty_data_compensates_and_returns_502():
+    user_db = _user_db(version_data=[])
+    service_db = _service_db()
+    resp, audit = _post(user_db, service_db)
+    assert resp.status_code == 502
+    assert _deleted_tables(service_db)[-2:] == ["prompt_versions", "prompts"]
+    audit.assert_not_called()
+
+
+def test_tags_failure_compensates_and_returns_502():
+    user_db = _user_db(tags_effect=RuntimeError("boom"))
+    service_db = _service_db()
+    resp, audit = _post(user_db, service_db)
+    assert resp.status_code == 502
+    assert _deleted_tables(service_db)[-2:] == ["prompt_versions", "prompts"]
+    audit.assert_not_called()
+
+
+def test_compensation_failure_still_returns_502():
+    user_db = _user_db(version_effect=RuntimeError("boom"))
+    service_db = _service_db()
+    service_db.execute.side_effect = RuntimeError("delete failed")
+    resp, audit = _post(user_db, service_db)
+    assert resp.status_code == 502
+    audit.assert_not_called()
