@@ -316,6 +316,7 @@ def _no_writes(db):
 
 def test_run_tests_async_with_matching_inline_key_rejected():
     db = _byok_db({"gpt-4": "openai"})
+    # The SDK's wire key "async" is currently not mapped by RunTestsBody (pre-existing, tracked separately).
     resp, enq, _ = _post_byok(db, {
         "prompts": [{"slug": "my-prompt"}], "models": ["gpt-4"], "async_": True,
         "byok_keys": {"openai": SECRET},
@@ -332,7 +333,7 @@ def test_run_tests_implicit_async_with_matching_inline_key_rejected():
     # 5 prompt refs x 1 model = 5 invocations -> implicit async
     db_prompts = [{"slug": "my-prompt"}] * 5
     resp, enq, _ = _post_byok(_multi(db), {
-        "prompts": db_prompts, "models": ["gpt-4"], "async_": False,
+        "prompts": db_prompts, "models": ["gpt-4"], "async": False,
         "byok_keys": {"openai": SECRET},
     })
     assert resp.status_code == 400

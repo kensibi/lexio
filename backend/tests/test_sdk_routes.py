@@ -305,3 +305,14 @@ def test_create_comparison_without_inline_keys_unchanged(extra):
     assert resp.status_code == 200
     assert resp.json() == {"comparison_id": "cmp-1", "status": "pending"}
     enq.assert_called_once()
+
+
+def test_create_comparison_malformed_byok_keys_does_not_echo_value():
+    resp, db, enq = _post_create_comparison({
+        "raw_prompt_text": "hi", "model_ids": ["gpt-4"], "byok_keys": "sk-SECRET",
+    })
+    assert resp.status_code == 400
+    assert resp.json()["detail"].startswith("Inline BYOK keys (byok_keys) are not supported")
+    assert "sk-SECRET" not in resp.text
+    db.insert.assert_not_called()
+    enq.assert_not_called()

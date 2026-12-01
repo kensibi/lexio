@@ -1,7 +1,7 @@
 """SDK routes: list comparisons, get comparison, get result."""
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from app.queue import enqueue
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -21,7 +21,9 @@ class CreateComparisonBody(BaseModel):
     variables: dict | None = None
     eval_criteria: list[dict] | None = None
     sample_inputs: list[dict] | None = None
-    byok_keys: dict[str, str] | None = None
+    # Untyped on purpose: any truthy value is rejected with a 400, so a malformed value
+    # never reaches FastAPI's 422 (which would echo the input, i.e. the key).
+    byok_keys: Any = None
 
 
 @router.post("/comparisons")
