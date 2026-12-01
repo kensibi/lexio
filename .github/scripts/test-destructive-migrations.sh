@@ -141,6 +141,50 @@ set -e
 check "16 unknown HEAD exits 2" "2" "$RC"
 cd "$TMP/repo"
 
+# ---- final review cases ----
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+mig 002_a.sql "ALTER TABLE t DROP c;"
+mig 003_b.sql "alter table t drop if exists c;"
+printf 'ALTER TABLE t\n  DROP c;\n' >supabase/migrations/004_c.sql
+mig 005_d.sql "TRUNCATE t;"
+mig 006_e.sql "CREATE TABLE t (id int);"
+mig 007_f.sql "alter table t alter column c set not null;"
+H=$(commit drops)
+EXP=$(printf '%s\n%s\n%s\n%s' supabase/migrations/002_a.sql supabase/migrations/003_b.sql supabase/migrations/004_c.sql supabase/migrations/005_d.sql)
+check "17 bare DROP, DROP IF EXISTS, multi-line, TRUNCATE flagged; CREATE TABLE and ALTER COLUMN not" "$EXP" "$(run2 "$B" "$H" | sort)"
+
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+mkdir -p supabase/snippets
+echo "drop table x;" >supabase/snippets/drop.sql
+ln -s ../snippets/drop.sql supabase/migrations/002_link.sql
+H=$(commit symlink)
+check "18 added symlink flagged (diff)" "supabase/migrations/002_link.sql" "$(run2 "$B" "$H")"
+check "19 added symlink flagged (fallback)" "supabase/migrations/002_link.sql" "$(run2 "" "$H")"
+
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+rm supabase/migrations/001_a.sql
+ln -s ../elsewhere.sql supabase/migrations/001_a.sql
+H=$(commit typechange)
+check "20 regular file changed to symlink flagged" "supabase/migrations/001_a.sql" "$(run2 "$B" "$H")"
+
+newrepo
+mig 001_a.sql "select 1;"
+B=$(commit b)
+mig $'002_a\nb.sql' "select 1;"
+H=$(commit newline)
+set +e
+(cd "$TMP/r2" && "$SCRIPT" "$B" "$H" >/dev/null 2>&1)
+RC=$?
+set -e
+if [ "$RC" -ne 0 ]; then echo "PASS: 21 newline in path exits non-zero ($RC)"; else echo "FAIL: 21 newline in path exited 0"; FAILS=$((FAILS + 1)); fi
+cd "$TMP/repo"
+
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failure(s)"
   exit 1

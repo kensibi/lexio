@@ -33,11 +33,14 @@ Current as of 2026-11-28. Architecture is in [`architecture.md`](architecture.md
 
 ### Destructive migrations
 
-`pre-deploy` runs `.github/scripts/destructive-migrations.sh` (local test: `.github/scripts/test-destructive-migrations.sh`). It only inspects migrations added or modified since the last successful production deploy (the head commit of the last successful `deploy-production.yml` run on `main`; renames count as delete plus add). It flags `DROP TABLE`, `DROP COLUMN` and `DROP SCHEMA` (case-insensitive, any whitespace, including inside SQL comments).
+`pre-deploy` runs `.github/scripts/destructive-migrations.sh` (local test: `.github/scripts/test-destructive-migrations.sh`). It only inspects migrations added or modified since the last successful production deploy (the head commit of the last successful `deploy-production.yml` run on `main`; renames count as delete plus add). It flags (case-insensitive, any whitespace) `DROP TABLE/COLUMN/SCHEMA`, any `ALTER TABLE … DROP …` (this deliberately includes dropped constraints, defaults and NOT NULL), `TRUNCATE`, files that are not regular files (symlinks), and the same text inside SQL comments. A path containing a newline fails the check.
 
 - A push run that finds one fails with an error before any migration or deploy.
 - To apply it: Actions → Deploy to Production → Run workflow on `main`, and type `APPLY-DESTRUCTIVE` in `confirm_destructive`. The run summary records who approved, the commit and the files.
 - Fail-closed: if no previous successful run exists, the base is not usable, or any git command fails, every migration is checked (or the run fails).
+- Scope and honesty: this guards against accidents, not a determined collaborator. Anyone with write access can dispatch the workflow, edit the workflow or script in a PR, or deploy by hand. The "approver" is whoever dispatches (possibly the migration's author), recorded as `github.actor` and `github.triggering_actor` in the run summary. Approval covers whatever is pending at dispatch time.
+- Detection covers migrations changed since the last successful production deploy. After a database restore or point-in-time recovery, or a manual `supabase migration repair`, migrations re-applied by `db push` are not re-checked (a follow-up will compare against the remote migration state).
+- If an approved deploy fails in a later job, the base does not move, so the next push flags the same (already applied) migration again and needs another `APPLY-DESTRUCTIVE` run.
 - The old `approve-destructive` job and `prod-destructive` environment are unused; the environment can be deleted in repo settings.
 
 Other workflows: `pr.yml` (PR checks), `deploy-staging.yml` (push to `develop`), `rotate-secrets.yml` and `revoke-secrets.yml` (see [`../ops/README.md`](../ops/README.md)), `sdk-publish.yml` (below).

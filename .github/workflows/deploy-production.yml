@@ -63,11 +63,12 @@ jobs:
           # A non-zero exit from the script fails this step (never read as "safe")
           files="$(.github/scripts/destructive-migrations.sh "$BASE_SHA" "$HEAD_SHA")"
           if [ -n "$files" ]; then
-            echo "has_destructive=true" >> "$GITHUB_OUTPUT"
+            delim="EOF_$(openssl rand -hex 8)"
             {
-              echo "files<<DESTRUCTIVE_FILES_EOF"
+              echo "files<<$delim"
               echo "$files"
-              echo "DESTRUCTIVE_FILES_EOF"
+              echo "$delim"
+              echo "has_destructive=true"
             } >> "$GITHUB_OUTPUT"
             echo "::warning::Pending migrations contain destructive statements:"
             echo "$files"
@@ -84,19 +85,21 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
           ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
           COMMIT: ${{ github.sha }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$REF" = "refs/heads/main" ] && [ "$CONFIRM" = "APPLY-DESTRUCTIVE" ]; then
             {
               echo "### Destructive migrations approved"
-              echo "- Approved by: $ACTOR"
+              echo "- Approved by (actor): $ACTOR"
+              echo "- Triggering actor: $TRIGGERING_ACTOR"
               echo "- Commit: $COMMIT"
               echo "- Files:"
               while IFS= read -r f; do echo "  - $f"; done <<< "$FILES"
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::Destructive migrations approved by $ACTOR for $COMMIT"
+            echo "::notice::Destructive migrations approved by $ACTOR (triggered by $TRIGGERING_ACTOR) for $COMMIT"
           else
-            echo "::error::Pending migrations contain destructive statements (DROP TABLE/COLUMN/SCHEMA) and were not approved:"
+            echo "::error::Pending migrations contain destructive statements (DROP TABLE/COLUMN/SCHEMA, ALTER TABLE ... DROP, TRUNCATE, non-regular files) and were not approved:"
             echo "$FILES"
             echo "::error::To proceed: Actions -> Deploy to Production -> Run workflow on main, and type APPLY-DESTRUCTIVE in confirm_destructive."
             exit 1
@@ -105,6 +108,7 @@ jobs:
   checks:
     name: Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
